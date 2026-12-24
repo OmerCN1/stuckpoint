@@ -110,7 +110,7 @@ def create_app(
         run = runs.get(run_id)
         if not run:
             return JSONResponse({"error": "Bu deneme bulunamadı."}, 404)
-        return begin(RunInput(*(run[k] for k in ("url", "task", "sign", "provider", "model"))))
+        return begin(RunInput(**{k: run[k] for k in ("url", "task", "sign", "provider", "model", "size") if k in run}))
 
     @app.post("/api/runs/{run_id}/stop")
     def stop(run_id: str):

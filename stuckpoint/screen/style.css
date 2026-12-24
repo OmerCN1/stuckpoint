@@ -48,6 +48,7 @@ form { display: grid; gap: 16px; }
   width: 100%; padding: 9px 13px; background: var(--sheet); border: 1.5px solid #8d98b5; border-radius: 8px;
 }
 .field textarea { resize: vertical; min-height: 68px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .message { border-left: 4px solid var(--stuck); background: var(--sheet); padding: 12px 16px; overflow-wrap: anywhere; }
 .message.note { border-color: #3d6bff; }
 .past h2 { margin: 6px 0 14px; }
@@ -66,7 +67,7 @@ form { display: grid; gap: 16px; }
 .Nermin { --who: var(--nermin); }
 .Mert { --who: var(--mert); }
 .who { color: var(--who); }
-.shot { position: relative; display: block; width: 100%; aspect-ratio: 10 / 7; background: #d5dbe9; overflow: hidden; border-radius: 4px; }
+.shot { position: relative; display: block; width: 100%; margin: 0 auto; background: #d5dbe9; overflow: hidden; border-radius: 4px; }
 .shot img { display: block; width: 100%; height: 100%; }
 .press { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid var(--stuck); background: rgb(200 64 31 / .22); pointer-events: none; }
 .press.fine { border-color: var(--who); background: transparent; }

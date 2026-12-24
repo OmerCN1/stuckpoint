@@ -6,14 +6,14 @@ import re
 import secrets
 import threading
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Error, sync_playwright
 
-from stuckpoint.browser import BrowserDriver
+from stuckpoint.browser import SIZES, BrowserDriver
 from stuckpoint.config import Settings
 from stuckpoint.measure import SuccessSign
 from stuckpoint.personas import PERSONAS
@@ -41,6 +41,7 @@ class RunInput:
     sign: str
     provider: str
     model: str
+    size: str = "laptop"
 
 
 def clean_input(given: RunInput) -> RunInput:
@@ -60,7 +61,9 @@ def clean_input(given: RunInput) -> RunInput:
         raise StartError("Görev boş. Kişinin ne yapmasını istediğini yaz.")
     if not given.sign.strip():
         raise StartError("Başarı işareti boş. Görev bitince sayfada çıkan bir yazıyı ya da adresi yaz.")
-    return RunInput(url, given.task.strip(), given.sign.strip(), given.provider, given.model)
+    if given.size not in SIZES:
+        raise StartError("Ekran boyutu laptop, tablet ya da telefon olabilir.")
+    return replace(given, url=url, task=given.task.strip(), sign=given.sign.strip())
 
 
 class RunManager:
@@ -165,7 +168,7 @@ class _ActiveRun:
 
     def _check_site(self, browser):
         try:
-            driver = BrowserDriver(browser, self.input.url, {})
+            driver = BrowserDriver(browser, self.input.url, {}, SIZES[self.input.size])
         except Error as e:
             log.info("could not open %s: %s", self.input.url, e)
             raise StartError(
@@ -187,6 +190,7 @@ class _ActiveRun:
             result = run_persona(
                 browser, self.client, persona, self.input.url, self.input.task,
                 SuccessSign(self.input.sign), self.folder / persona.name.lower(), self.stop.is_set,
+                SIZES[self.input.size],
             )
             if self.stop.is_set():
                 return self._save("stopped")

@@ -197,6 +197,22 @@ def test_run_cut_off_by_a_restart_is_not_shown_as_running(api, tmp_path):
     assert api.get("/api/runs").json()[0]["status"] == "failed"
 
 
+def test_screen_size_is_chosen_and_kept_for_a_repeat(api, site):
+    assert api.post("/api/runs", json=order(site, size="watch")).status_code == 400
+    first = finished(api, api.post("/api/runs", json=order(site, size="phone")).json()["id"])
+    assert first["personas"][0]["viewport"] == [390, 844]
+    second = finished(api, api.post(f"/api/runs/{first['id']}/repeat").json()["id"])
+    assert second["size"] == "phone"
+
+
+def test_runs_from_before_sizes_can_be_repeated(api, site, tmp_path):
+    first = finished(api, api.post("/api/runs", json=order(site)).json()["id"])
+    path = tmp_path / "runs" / first["id"] / "run.json"
+    path.write_text(json.dumps({k: v for k, v in json.loads(path.read_text()).items() if k != "size"}))
+    again = finished(api, api.post(f"/api/runs/{first['id']}/repeat").json()["id"])
+    assert again["size"] == "laptop" and again["personas"][0]["viewport"] == [1280, 800]
+
+
 @pytest.mark.parametrize("path", ["/api/runs/..", "/api/runs/nope", "/runs/..%2f..%2fx/nermin/step-01.png",
                                   "/runs/20260101-000000-abcd/nermin/log.json"])
 def test_only_run_pictures_are_served(api, path):

@@ -25,7 +25,8 @@ const DOING = {
   scroll_down: 'Aşağı kaydırıyor', scroll_up: 'Yukarı kaydırıyor', back: 'Geri dönüyor',
   done: '“Bitti” diyor', give_up: 'Vazgeçiyor',
 };
-let draft = {url: '', task: '', sign: '', model: ''};
+const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Telefon (390 × 844)'};
+let draft = {url: '', task: '', sign: '', model: '', size: 'laptop'};
 let visit = 0; // grows on every page change, so old timers know to stop
 
 function el(tag, props = {}, ...children) {
@@ -99,6 +100,10 @@ async function startPage(turn) {
   picker.addEventListener('change', explain);
   explain();
 
+  const size = el('select', {id: 'size', onchange: () => { draft.size = size.value; }},
+    Object.entries(SIZES).map(([value, label]) => el('option', {value}, label)));
+  size.value = draft.size;
+
   const errors = el('div', {class: 'errors'}, problem ? alertBox(problem) : null);
   const button = el('button', {class: 'button', type: 'submit'}, 'Denemeyi başlat');
   const form = el('form', {novalidate: true, onsubmit: async event => {
@@ -109,7 +114,7 @@ async function startPage(turn) {
     const m = setup.models[picker.value] || {provider: 'ollama', model: ''};
     try {
       const {id} = await call('api/runs', {
-        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model,
+        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model, size: draft.size,
       });
       location.hash = '#/run/' + id;
     } catch (e) {
@@ -122,9 +127,11 @@ async function startPage(turn) {
     el('input', {type: 'text', inputmode: 'url', placeholder: 'http://localhost:3000', autocomplete: 'off', spellcheck: 'false'})),
   input('task', 'Görev', 'Kişinin sitede yapmasını istediğin tek iş.',
     el('textarea', {rows: '2', placeholder: '1 adet mavi kupa satın al'})),
-  input('sign', 'Başarı işareti', 'Yalnızca görev bitince çıkan bir yazı ya da /tamam gibi bir adres. Bitip bitmediğine araç buna bakarak karar verir.',
+  input('sign', 'Başarı işareti', 'Yalnızca görev bitince çıkan bir yazı, /tamam gibi bir adres ya da varılacak dış sitenin adresi. Kararı araç buna bakarak verir.',
     el('input', {type: 'text', placeholder: 'Siparişiniz alındı', autocomplete: 'off'})),
-  el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker, where),
+  el('div', {class: 'pair'},
+    el('div', {class: 'field'}, el('label', {for: 'size'}, 'Ekran'), size),
+    el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker, where)),
   errors, el('div', {}, button));
 
   show(el('div', {class: 'start'},
@@ -183,7 +190,7 @@ async function runPage(id, turn) {
 function heading(run, ...actions) {
   return el('div', {class: 'run-head'},
     el('div', {}, el('h1', {}, run.task),
-      el('p', {class: 'quiet break'}, `${run.url} adresinde, ${when(run.created)}. Başarı işareti: “${run.sign}”. Model: ${run.model}`)),
+      el('p', {class: 'quiet break'}, `${run.url} adresinde, ${when(run.created)}. Başarı işareti: “${run.sign}”. Model: ${run.model}. Ekran: ${(SIZES[run.size] ?? 'eski boyut').split(' (')[0].toLocaleLowerCase('tr')}`)),
     el('div', {class: 'actions'}, actions));
 }
 
@@ -218,7 +225,7 @@ function live(run, stage, person, acting = null) {
   const image = el('img', {alt: `${PEOPLE[person.persona].of} baktığı ekran`, src: picture(run, person, shot)});
   const old = stage.querySelector('.shot img');
   stage.replaceChildren(el('div', {class: `live ${person.persona}`},
-    el('div', {class: 'shot'}, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
+    shotFrame(person, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
     el('div', {class: 'now'},
       el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, PEOPLE[person.persona].about)),
       el('p', {}, `Adım ${number} / ${person.step_limit}`),
@@ -227,6 +234,16 @@ function live(run, stage, person, acting = null) {
       step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Düşüncesi' : 'Son düşüncesi'),
         el('p', {class: 'thought'}, step.thought || ACTIONS[step.kind])) : null,
       el('p', {class: 'queue quiet'}, next))));
+}
+
+const viewport = person => person.viewport ?? [1000, 700]; // older runs did not note it
+
+// Keeps the shape of the persona's window. Tall phone pictures stay within the screen.
+function shotFrame(person, ...children) {
+  const [w, h] = viewport(person), frame = el('div', {class: 'shot'}, children);
+  frame.style.aspectRatio = `${w} / ${h}`;
+  frame.style.maxWidth = `calc(72vh * ${w / h})`;
+  return frame;
 }
 
 // A ring on the picture. The model counts 0 to 1000 across it, so percentages fit any width.
@@ -274,7 +291,7 @@ function player(run, person) {
   let index = 0;
   const frames = person.steps.length + 1; // the last one is the page the persona left behind
   const image = el('img', {});
-  const frame = el('div', {class: 'shot'}, image);
+  const frame = shotFrame(person, image);
   const count = el('span', {role: 'status'});
   const line = el('div');
   const thought = el('p', {class: 'thought'});
@@ -305,8 +322,8 @@ function player(run, person) {
   return {
     node, go, frames, get index() { return index; },
     blur(on) {
-      // The picture is 1000 pixels wide; scale the blur to the size it is shown at.
-      image.style.filter = on && person.blur ? `blur(${person.blur * image.clientWidth / 1000}px)` : '';
+      // The blur is in pixels of the original picture; scale it to the size shown.
+      image.style.filter = on && person.blur ? `blur(${person.blur * image.clientWidth / viewport(person)[0]}px)` : '';
     },
   };
 }
@@ -315,7 +332,7 @@ function describe(step) {
   const r = step.result;
   const extra = [
     ...(r?.dialogs ?? []).map(d => `Site uyarı gösterdi: “${d}”`),
-    r?.blocked_url ? 'Bağlantı başka bir siteye gidiyordu, araç engelledi.' : '',
+    r?.blocked_url ? `Bu, dış siteye giden bağlantı (${r.blocked_url}). Araç oraya gitmedi.` : '',
   ].filter(Boolean).join(' ');
   return [el('strong', {}, actionLine(step, ACTIONS)), el('br'), step.thought, extra ? el('br') : '', extra];
 }
@@ -373,15 +390,19 @@ function report(run, turn) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = f.kind !== 'repeated_click';
+  spot.hidden = !['repeated_click', 'external_link'].includes(f.kind);
   spot.style.left = (step?.x ?? 0) / 10 + '%';
   spot.style.top = (step?.y ?? 0) / 10 + '%';
+  const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${PEOPLE[person.persona].of} ${f.step}. adımını oynatıcıda göster`, onclick: () => {
+    itsPlayer.go(f.step - 1);
+    itsPlayer.node.scrollIntoView({block: 'start'});
+  }}, el('img', {alt: '', src: picture(run, person, f.screenshot)}), spot);
+  const [w, h] = viewport(person);
+  picked.style.aspectRatio = `${w} / ${h}`;
+  if (h > w) picked.style.maxWidth = '180px';
   const path = f.url.replace(/^https?:\/\/[^/]+/, '') || '/';
   return el('article', {class: `finding ${person.persona}`},
-    el('button', {class: 'shot', type: 'button', 'aria-label': `${PEOPLE[person.persona].of} ${f.step}. adımını oynatıcıda göster`, onclick: () => {
-      itsPlayer.go(f.step - 1);
-      itsPlayer.node.scrollIntoView({block: 'start'});
-    }}, el('img', {alt: '', src: picture(run, person, f.screenshot)}), spot),
+    picked,
     el('div', {},
       el('p', {}, el('span', {class: `tag ${f.kind === 'comment' ? 'opinion' : 'measured'}`}, f.label),
         el('strong', {class: 'who'}, person.persona)),
