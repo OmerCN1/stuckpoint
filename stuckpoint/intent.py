@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 
 from stuckpoint.text import fold
 
-# An opening quote never follows a letter, so the apostrophe in "Ömer'in" is not one.
+# An opening quote never follows a letter, so the apostrophe in "Ayşe'nin" is not one.
 QUOTED = re.compile(r"""(?<!\w)['"“‘«]([^'"“”‘’«»]{2,60})['"”’»]""")
 ALIKE = 0.8  # blurred text is misread by a letter or two
 SHORTEST = 3  # letters in a label that is looked for outside quotes

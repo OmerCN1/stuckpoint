@@ -2,16 +2,16 @@ import pytest
 
 from stuckpoint.intent import compare
 
-MENU = ["Play", "About", "Projects", "Experience", "Contact", "Read more : DolabımAI"]
+MENU = ["Play", "About", "Projects", "Experience", "Contact", "Read more : Weather app"]
 
 
 @pytest.mark.parametrize(
     "thought, wanted",
     [
-        ("Ömer'in e-posta adresini bulmak için 'Contact' kısmına gitmem gerekiyor.", "Contact"),
+        ("Ayşe'nin e-posta adresini bulmak için 'Contact' kısmına gitmem gerekiyor.", "Contact"),
         ("“Contact” bağlantısına basıyorum", "Contact"),
         ("Contact menüsüne tıklamalıyım", "Contact"),
-        ("'Read more' düğmesine basacağım", "Read more : DolabımAI"),
+        ("'Read more' düğmesine basacağım", "Read more : Weather app"),
     ],
 )
 def test_wanting_a_control_and_hitting_something_else_is_a_miss(thought, wanted):
