@@ -247,6 +247,7 @@ def test_screen_from_form_to_report(screen, site, model):
     screen.get_by_role("heading", name="Bulgular").wait_for(timeout=40000)
     body = screen.locator("body")
     assert "gerçek insanların yerini tutmaz" in body.inner_text()
+    assert "null" not in body.inner_text() and "undefined" not in body.inner_text()
     assert "Ölçüldü" in body.inner_text() and "Modelin yorumu" in body.inner_text()
     assert "<img src=x onerror" in body.inner_text()  # shown as text
     assert screen.evaluate("window.hacked") is None
@@ -268,6 +269,12 @@ def test_screen_shows_problems_next_to_the_form_and_keeps_what_was_typed(screen,
     alert = screen.get_by_role("alert")
     alert.filter(has_text="zaten").wait_for()
     assert screen.get_by_label("Görev").input_value() == "Sipariş ver"
+
+
+def test_whole_form_fits_a_laptop_screen(screen):
+    screen.set_viewport_size({"width": 1280, "height": 800})
+    box = screen.get_by_role("button", name="Denemeyi başlat").bounding_box()
+    assert box["y"] + box["height"] <= 790
 
 
 def test_stop_button(screen, site, model):

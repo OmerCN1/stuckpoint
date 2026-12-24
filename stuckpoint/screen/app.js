@@ -53,7 +53,7 @@ const alertBox = text => el('p', {class: 'message', role: 'alert'}, text);
 const when = iso => new Date(iso).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
 
 function show(...nodes) {
-  view.replaceChildren(...nodes);
+  view.replaceChildren(...nodes.filter(Boolean));
 }
 
 // ---- Start page
@@ -94,7 +94,7 @@ async function startPage(turn) {
   picker.addEventListener('change', explain);
   explain();
 
-  const errors = el('div', {}, problem ? alertBox(problem) : null);
+  const errors = el('div', {class: 'errors'}, problem ? alertBox(problem) : null);
   const button = el('button', {class: 'button', type: 'submit'}, 'Denemeyi başlat');
   const form = el('form', {novalidate: true, onsubmit: async event => {
     event.preventDefault();
