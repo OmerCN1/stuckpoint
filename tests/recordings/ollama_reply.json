@@ -1,0 +1,25 @@
+{
+ "id": "chatcmpl-BVO34B4YLNI52WECKKKOICSRLO",
+ "object": "chat.completion",
+ "created": 1798108491,
+ "model": "qwen3-vl:8b-instruct",
+ "system_fingerprint": "fp_ollama",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "{\n  \"thought\": \"Sipariş tamamlama butonu görünüyor, ancak mesafeli satış sözleşmesini onaylamam gerekiyor. Bu onay kutusunu işaretlemeliyim.\",\n  \"action\": \"click\",\n  \"x\": 82,\n  \"y\": 585\n}"
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 1101,
+  "prompt_tokens_details": {
+   "cached_tokens": 1100
+  },
+  "completion_tokens": 75,
+  "total_tokens": 1176
+ }
+}

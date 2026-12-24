@@ -1,0 +1,10 @@
+# Copy to stuckpoint.local.toml, which Git ignores. Without that file the local model is used.
+
+# Free and local (the default):
+provider = "ollama"
+model = "qwen3-vl:8b"
+
+# Your own key. Screenshots then go to that company. Not tested yet.
+# provider = "gemini"   # or "openai"
+# model = "..."         # a model that can read pictures
+# api_key = "..."

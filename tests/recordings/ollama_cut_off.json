@@ -1,0 +1,26 @@
+{
+ "id": "chatcmpl-SC72ID63VOTA66FMOCG2Y6PXTZ",
+ "object": "chat.completion",
+ "created": 1798108500,
+ "model": "qwen3-vl:8b",
+ "system_fingerprint": "fp_ollama",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "",
+    "reasoning": "So, let's see. The user is at the checkout page for \"Fincan Dükkani\". They need to complete the order. The task is to fill in x and y as 0-1000, but wait, the actual request is to complete the order. The"
+   },
+   "finish_reason": "length"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 1103,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  },
+  "completion_tokens": 60,
+  "total_tokens": 1163
+ }
+}
