@@ -32,7 +32,7 @@ SNAPSHOT_JS = """() => {
         e.value ?? '', e.checked ?? '', e.disabled ?? '', e.currentSrc ?? '', ...aria].join('|'),
       !!(focused && focused !== document.body && focused.contains(e)),
       s.color + s.backgroundColor + s.backgroundImage,
-      e.getAttribute('class') + '|' + e.getAttribute('style'),
+      (e.getAttribute('class') ?? '') + '|' + (e.getAttribute('style') ?? ''),
     ];
   });
   walk(document, '');
@@ -248,7 +248,11 @@ class BrowserDriver:
         if self._idle and len(self._idle) == len(now):
             moving = self._moving.setdefault(self.page.url, set())
             for i, (a, b) in enumerate(zip(self._idle, now)):
-                moving |= {(i, path) for path in a.keys() | b.keys() if a.get(path) != b.get(path)}
+                # Only shape and colour: taking a picture leaves an empty style attribute on fields.
+                moving |= {
+                    (i, path) for path in a.keys() | b.keys()
+                    if a.get(path, "")[0:3:2] != b.get(path, "")[0:3:2]
+                }
         self._idle = None
 
     def _differs(self, a: list[dict], b: list[dict]) -> bool:

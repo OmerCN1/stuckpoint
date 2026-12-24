@@ -161,6 +161,13 @@ def test_personal_field_gets_the_fake_value_whatever_was_asked(form):
     assert form.page.input_value("#name") == r.typed == "Mert Örnek"
 
 
+def test_taking_a_picture_does_not_make_fields_look_as_if_they_move(form):
+    form.screenshot()
+    assert form.perform(at("name", "type", "x")).changed is True
+    form.screenshot()
+    assert form.perform(at("search", "type", "mavi kupa")).changed is True
+
+
 def test_search_field_gets_the_models_text(form):
     r = form.perform(at("search", "type", "mavi kupa"))
     assert form.page.input_value("#search") == r.typed == "mavi kupa"
