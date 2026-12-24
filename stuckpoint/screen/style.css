@@ -5,8 +5,6 @@
   --sheet: #ffffff;
   --line: #c9d1e3;
   --stuck: #c8401f;
-  --nermin: #7b3f98;
-  --mert: #0f6f86;
   --body: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -59,13 +57,35 @@ form { display: grid; gap: 16px; }
 .past strong { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .past span { font-size: 14px; color: var(--quiet); overflow-wrap: anywhere; }
 
+.title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.who-takes-part { margin-bottom: 32px; }
+.who-takes-part ul { display: grid; gap: 10px; margin: 12px 0; }
+.choice { display: flex; gap: 12px; align-items: flex-start; }
+.choice input { width: 20px; height: 20px; margin: 3px 0 0; flex: none; }
+.choice label { font-weight: 600; }
+.choice small { display: block; font-size: 14px; color: var(--quiet); }
+.estimate { font-size: 14px; }
+
+/* Personas */
+.people-title { align-items: center; margin-bottom: 18px; }
+.people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: start; margin-top: 24px; }
+.persona { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; padding: 18px 0; border-top: 1px solid var(--line); }
+.persona .errors { grid-column: 1 / -1; }
+.row-actions { display: flex; gap: 14px; align-items: flex-start; }
+.text-button { border: 0; background: none; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 600; }
+.text-button.danger { color: var(--stuck); }
+.editor form { background: var(--sheet); border-radius: 12px; padding: 24px; }
+.editor .field input[type=range] { padding: 0; border: 0; accent-color: var(--ink); }
+.sample-frame { border: 1.5px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow: hidden; background: #fff; }
+.sample { display: grid; gap: 6px; color: #222; font: 16px/1.4 Arial, sans-serif; }
+.sample strong { font-size: 20px; }
+.sample small { font-size: 12px; color: #aaa; }
+
 /* One run */
 .run-head { display: flex; gap: 32px; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
 .run-head h1 { font-size: 28px; max-width: 26em; overflow-wrap: anywhere; }
 .run-head p { margin-top: 6px; }
 .actions { display: flex; gap: 12px; flex: none; }
-.Nermin { --who: var(--nermin); }
-.Mert { --who: var(--mert); }
 .who { color: var(--who); }
 .shot { position: relative; display: block; width: 100%; margin: 0 auto; background: #d5dbe9; overflow: hidden; border-radius: 4px; }
 .shot img { display: block; width: 100%; height: 100%; }
@@ -118,7 +138,7 @@ form { display: grid; gap: 16px; }
 
 @media (max-width: 900px) {
   main, .top { padding-left: 18px; padding-right: 18px; }
-  .start, .live, .players, .finding { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .start, .live, .players, .finding, .people { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .run-head { flex-direction: column; gap: 16px; }
 }
 @media (prefers-reduced-motion: no-preference) {

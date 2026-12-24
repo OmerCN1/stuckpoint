@@ -1,11 +1,10 @@
 // Everything from sites and the model goes in as text, never as HTML.
 const view = document.getElementById('view');
 const newLink = document.querySelector('.new-link');
-const LIMITS = 'Nermin ve Mert yapay kişilerdir, gerçek insanların yerini tutmaz. Bulguları kendi gözünle doğrula.';
-const PEOPLE = {
-  Nermin: {about: '68 yaşında, az görüyor', of: 'Nermin’in'},
-  Mert: {about: 'Aceleci öğrenci', of: 'Mert’in'},
-};
+const LIMITS = 'Bu kişiler yapaydır, gerçek insanların yerini tutmaz. Bulguları kendi gözünle doğrula.';
+const COLOURS = {nermin: '#7b3f98', mert: '#0f6f86', elif: '#3f6b1f'};
+const OTHER_COLOURS = ['#9a4a00', '#2f56b0', '#a02c5c', '#5b5b1a', '#4b4f9e'];
+const SECONDS_PER_STEP = 10.7; // measured in the benchmark with the default model on one Mac
 const OUTCOMES = {
   completed: 'Başarı işaretine ulaştı',
   claimed_done: '“Bitti” dedi, işaret çıkmadı',
@@ -26,7 +25,7 @@ const DOING = {
   done: '“Bitti” diyor', give_up: 'Vazgeçiyor',
 };
 const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Telefon (390 × 844)'};
-let draft = {url: '', task: '', sign: '', model: '', size: 'laptop'};
+let draft = {url: '', task: '', sign: '', model: '', size: 'laptop', personas: ['nermin', 'mert']};
 let visit = 0; // grows on every page change, so old timers know to stop
 
 function el(tag, props = {}, ...children) {
@@ -41,11 +40,11 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-async function call(path, body) {
+async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
   let response;
   try {
-    response = await fetch(path, body === undefined ? {} : {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+    response = await fetch(path, body === undefined ? {method} : {
+      method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
     });
   } catch {
     throw new Error('Stuckpoint’e ulaşılamıyor. Terminalde hâlâ çalıştığını kontrol et.');
@@ -58,6 +57,16 @@ async function call(path, body) {
 const alertBox = text => el('p', {class: 'message', role: 'alert'}, text);
 const when = iso => new Date(iso).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
 
+// Older runs only noted the name.
+const idOf = person => person.persona_id ?? person.persona.toLowerCase();
+const aboutOf = person => person.description ?? {nermin: 'Az görüyor, sabırlı', mert: 'Aceleci öğrenci'}[idOf(person)] ?? '';
+
+function colour(node, id) {
+  const sum = [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
+  node.style.setProperty('--who', COLOURS[id] ?? OTHER_COLOURS[sum % OTHER_COLOURS.length]);
+  return node;
+}
+
 function show(...nodes) {
   view.replaceChildren(...nodes.filter(Boolean));
 }
@@ -66,9 +75,9 @@ function show(...nodes) {
 
 async function startPage(turn) {
   newLink.hidden = true;
-  let setup = {models: [], ollama_running: true}, past = [], problem = '';
+  let setup = {models: [], ollama_running: true}, past = [], people = [], problem = '';
   try {
-    [setup, past] = await Promise.all([call('api/setup'), call('api/runs')]);
+    [setup, past, people] = await Promise.all([call('api/setup'), call('api/runs'), call('api/personas')]);
     if (!setup.ollama_running && setup.models.some(m => m.provider === 'ollama' && m.selected))
       problem = 'Ollama çalışmıyor. Ollama uygulamasını aç ve sayfayı yenile.';
   } catch (e) {
@@ -114,7 +123,7 @@ async function startPage(turn) {
     const m = setup.models[picker.value] || {provider: 'ollama', model: ''};
     try {
       const {id} = await call('api/runs', {
-        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model, size: draft.size,
+        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model, size: draft.size, personas: draft.personas,
       });
       location.hash = '#/run/' + id;
     } catch (e) {
@@ -135,10 +144,161 @@ async function startPage(turn) {
   errors, el('div', {}, button));
 
   show(el('div', {class: 'start'},
-    el('section', {}, el('h1', {}, 'Yayınlamadan önce siteni Nermin ve Mert denesin'), form),
+    el('section', {}, el('h1', {}, 'Yayınlamadan önce siteni yapay kişiler denesin'), form),
+    el('div', {}, whoTakesPart(people),
     el('section', {class: 'past'}, el('h2', {}, 'Önceki denemeler'),
       past.length ? el('ul', {}, past.map(pastRun))
-        : el('p', {class: 'quiet'}, 'Henüz deneme yok. İlk denemeyi başlatınca burada görünür.'))));
+        : el('p', {class: 'quiet'}, 'Henüz deneme yok. İlk denemeyi başlatınca burada görünür.')))));
+}
+
+function whoTakesPart(people) {
+  draft.personas = draft.personas.filter(id => people.some(p => p.id === id));
+  const estimate = el('p', {class: 'estimate', role: 'status'});
+  const update = () => {
+    const chosen = people.filter(p => draft.personas.includes(p.id));
+    const steps = chosen.reduce((n, p) => n + p.step_limit, 0);
+    const minutes = Math.max(1, Math.round((steps + chosen.length) * SECONDS_PER_STEP / 60));
+    estimate.textContent = chosen.length
+      ? `En çok yaklaşık ${minutes} dakika sürer. Kişiler sırayla çalışır, süre bilgisayara ve modele göre değişir.`
+      : 'En az bir kişi seç.';
+  };
+  const boxes = people.map(p => {
+    const box = el('input', {type: 'checkbox', id: 'who-' + p.id, checked: draft.personas.includes(p.id), onchange: () => {
+      draft.personas = people.filter(q => q.id === p.id ? box.checked : draft.personas.includes(q.id)).map(q => q.id);
+      update();
+    }, 'aria-describedby': 'about-' + p.id});
+    return colour(el('li', {class: 'choice'}, box, el('div', {},
+      el('label', {for: 'who-' + p.id, class: 'who'}, p.name),
+      el('small', {id: 'about-' + p.id}, describeLimits(p) + (p.tested || !p.builtin ? '' : '. Henüz denenmedi')))), p.id);
+  });
+  update();
+  return el('section', {class: 'who-takes-part'},
+    el('div', {class: 'title-row'}, el('h2', {}, 'Kimler denesin?'), el('a', {href: '#/personas'}, 'Kişiler')),
+    el('ul', {}, boxes), estimate);
+}
+
+const capital = text => text.charAt(0).toLocaleUpperCase('tr') + text.slice(1);
+const describeLimits = p => p.limits.length ? capital(p.limits.join(', ')) : 'Aracın uyguladığı bir sınırı yok';
+
+// ---- Personas
+
+const EXPERIENCE = {low: 'Az', medium: 'Orta', high: 'Çok'};
+const NEW_PERSONA = {name: '', age: 30, description: '', experience: 'medium', blur: 0, step_limit: 20, size: null};
+
+async function personasPage(turn) {
+  newLink.hidden = false;
+  let people;
+  try {
+    people = await call('api/personas');
+  } catch (e) {
+    if (turn === visit) show(alertBox(e.message));
+    return;
+  }
+  if (turn !== visit) return;
+  const editor = el('div', {class: 'editor'});
+  const refresh = () => personasPage(turn);
+  const edit = (persona, id) => {
+    editor.replaceChildren(personaForm(persona, id, refresh, () => editor.replaceChildren()));
+    editor.querySelector('input').focus();
+  };
+  show(el('div', {class: 'title-row people-title'}, el('h1', {}, 'Kişiler'),
+    el('button', {class: 'button', type: 'button', onclick: () => edit(NEW_PERSONA)}, 'Yeni kişi')),
+  el('p', {class: 'message note'}, 'Kişiyi asıl farklı kılan, aracın uyguladığı sınırdır: bulanıklık, adım hakkı ve ekran boyutu. Yaş ve tanım modele yalnızca yazıyla söylenir, tek başına davranışı pek değiştirmeyebilir.'),
+  el('div', {class: 'people'}, el('ul', {}, people.map(p => personaRow(p, edit, refresh))), editor));
+}
+
+function personaRow(p, edit, refresh) {
+  const errors = el('div', {class: 'errors'});
+  const actions = el('div', {class: 'row-actions'});
+  const copy = () => {
+    const name = `${p.name} kopyası`.slice(0, 30);
+    edit({...p, name});
+  };
+  const usual = () => actions.replaceChildren(
+    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: () => edit(p, p.id)}, 'Düzenle')]),
+    el('button', {class: 'text-button', type: 'button', onclick: copy}, 'Kopyala'),
+    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: ask}, 'Sil')]));
+  const ask = () => {
+    actions.replaceChildren(
+      el('button', {class: 'text-button danger', type: 'button', onclick: async () => {
+        try {
+          await call('api/personas/' + p.id, undefined, 'DELETE');
+          refresh();
+        } catch (e) {
+          errors.replaceChildren(alertBox(e.message));
+        }
+      }}, 'Evet, sil'),
+      el('button', {class: 'text-button', type: 'button', onclick: usual}, 'Vazgeç'));
+    actions.firstChild.focus();
+  };
+  usual();
+  const notes = [p.builtin ? 'Hazır kişi' : 'Senin kişin', p.builtin && !p.tested ? 'henüz denenmedi' : ''].filter(Boolean);
+  return colour(el('li', {class: 'persona'},
+    el('div', {}, el('h2', {class: 'who'}, `${p.name}, ${p.age}`), p.description ? el('p', {class: 'break'}, p.description) : null,
+      el('p', {}, describeLimits(p)), el('p', {class: 'quiet'}, notes.join(', '))),
+    actions, errors), p.id);
+}
+
+function blurWords(blur) {
+  if (!blur) return 'Bulanıklık yok, ekranı olduğu gibi görür.';
+  if (blur < 2) return 'Küçük yazılar zorlaşır, normal yazılar okunur.';
+  if (blur <= 3) return 'Küçük ve soluk yazıların çoğu okunmaz, normal yazıların bir kısmı kaçabilir.';
+  return 'Normal yazılar da zor okunur. Kişi çoğu sitede takılabilir.';
+}
+
+function personaForm(given, id, saved, cancel) {
+  const p = {...given};
+  const errors = el('div', {class: 'errors'});
+  const warning = el('p', {class: 'message', role: 'status'},
+    'Bu kişinin aracın uyguladığı bir sınırı yok. Diğer kişilerden pek farklı davranmayabilir. Bulanıklık ekle, adım hakkını azalt ya da küçük bir ekran seç.');
+  const sample = el('div', {class: 'sample', 'aria-hidden': 'true'},
+    el('strong', {}, 'Sipariş bilgileri'), el('span', {}, 'Teslimat adresini yaz ve devam et.'),
+    el('small', {}, 'Mesafeli satış sözleşmesini okudum, onaylıyorum'));
+  const blurSaid = el('small', {id: 'p-blur-hint'}), stepsSaid = el('small', {id: 'p-steps-hint'}), sizeSaid = el('small', {id: 'p-size-hint'});
+  const update = () => {
+    sample.style.filter = p.blur ? `blur(${p.blur}px)` : 'none';
+    blurSaid.textContent = `${p.blur.toLocaleString('tr')}: ${blurWords(p.blur)}`;
+    stepsSaid.textContent = `${p.step_limit} adım sonra deneme biter. Aceleci biri için az, sabırlı biri için çok ver. 20 ve üstü sınır sayılmaz.`;
+    sizeSaid.textContent = p.size ? 'Bu kişi siteyi her zaman bu boyutta görür.' : 'Denemeyi başlatırken seçtiğin ekranı kullanır.';
+    warning.hidden = p.blur > 0 || p.step_limit < 20 || ['tablet', 'phone'].includes(p.size);
+  };
+  const field = (key, label, node, hint, read = v => v) => {
+    node.id = 'p-' + key;
+    node.value = p[key] ?? '';
+    node.addEventListener('input', () => { p[key] = read(node.value); update(); });
+    if (hint) node.setAttribute('aria-describedby', hint.id);
+    return el('div', {class: 'field'}, el('label', {for: node.id}, label), node, hint);
+  };
+  const choices = (entries) => el('select', {}, entries.map(([value, label]) => el('option', {value}, label)));
+  const number = v => v === '' ? null : Number(v);
+  const form = el('form', {novalidate: true, onsubmit: async event => {
+    event.preventDefault();
+    const {name, age, description, experience, blur, step_limit, size} = p;
+    try {
+      await call('api/personas' + (id ? '/' + id : ''), {name, age, description, experience, blur, step_limit, size}, id ? 'PUT' : 'POST');
+      saved();
+    } catch (e) {
+      errors.replaceChildren(alertBox(e.message));
+    }
+  }},
+  el('h2', {}, id ? `${given.name}: düzenle` : 'Yeni kişi'),
+  el('div', {class: 'pair'},
+    field('name', 'Adı', el('input', {type: 'text', maxlength: '30', autocomplete: 'off'})),
+    field('age', 'Yaşı', el('input', {type: 'number', min: '5', max: '110'}), null, number)),
+  field('description', 'Kısa tanım', el('input', {type: 'text', maxlength: '200', autocomplete: 'off', placeholder: 'Muhasebeci, sabırsız'})),
+  field('experience', 'Teknoloji deneyimi', choices(Object.entries(EXPERIENCE))),
+  el('h3', {}, 'Aracın uyguladığı sınırlar'),
+  field('blur', 'Bulanıklık', el('input', {type: 'range', min: '0', max: '6', step: '0.5'}), blurSaid, Number),
+  el('div', {class: 'sample-frame'}, sample),
+  field('step_limit', 'Adım hakkı', el('input', {type: 'range', min: '3', max: '30'}), stepsSaid, Number),
+  field('size', 'Ekranı', choices([['', 'Denemede seçilen'], ...Object.entries(SIZES)]), sizeSaid, v => v || null),
+  warning,
+  el('p', {class: 'quiet'}, 'Formlara yazacağı sahte ad, adres ve telefon kendiliğinden hazırlanır.'),
+  errors,
+  el('div', {class: 'actions'}, el('button', {class: 'button', type: 'submit'}, 'Kaydet'),
+    el('button', {class: 'button plain', type: 'button', onclick: cancel}, 'Vazgeç')));
+  update();
+  return form;
 }
 
 function pastRun(run) {
@@ -194,7 +354,7 @@ function heading(run, ...actions) {
     el('div', {class: 'actions'}, actions));
 }
 
-const picture = (run, person, name) => `runs/${run.id}/${person.persona.toLowerCase()}/${name}`;
+const picture = (run, person, name) => `runs/${run.id}/${idOf(person)}/${name}`;
 
 // The heading and its stop button stay in place; only the returned part is redrawn.
 function liveFrame(run) {
@@ -218,22 +378,23 @@ function live(run, stage, person, acting = null) {
   const steps = acting ? person.steps.slice(0, acting.number) : person.steps;
   const shot = acting?.screenshot ?? person.current?.screenshot ?? 'final.png';
   const number = acting?.number ?? person.current?.number ?? person.steps.length;
-  const next = person.persona === 'Nermin' ? 'Sırada Mert var.' : 'Nermin denemesini bitirdi.';
+  const later = run.names.slice(run.chosen.indexOf(idOf(person)) + 1);
+  const next = later.length ? `Sırada: ${later.join(', ')}` : 'Son kişi.';
   const status = acting ? actionLine(acting, DOING)
     : person.outcome !== null ? 'Denemeyi yorumluyor' : 'Ekrana bakıp karar veriyor';
   // Keep the picture that is already there, so the view does not flash.
-  const image = el('img', {alt: `${PEOPLE[person.persona].of} baktığı ekran`, src: picture(run, person, shot)});
+  const image = el('img', {alt: `${person.persona}, baktığı ekran`, src: picture(run, person, shot)});
   const old = stage.querySelector('.shot img');
-  stage.replaceChildren(el('div', {class: `live ${person.persona}`},
+  stage.replaceChildren(colour(el('div', {class: 'live'},
     shotFrame(person, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
     el('div', {class: 'now'},
-      el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, PEOPLE[person.persona].about)),
+      el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
       el('p', {}, `Adım ${number} / ${person.step_limit}`),
       el('p', {class: acting ? 'doing' : 'doing waiting quiet', role: 'status'}, status),
       stuckLine(steps, acting ? steps.length - 1 : -1),
       step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Düşüncesi' : 'Son düşüncesi'),
         el('p', {class: 'thought'}, step.thought || ACTIONS[step.kind])) : null,
-      el('p', {class: 'queue quiet'}, next))));
+      el('p', {class: 'queue quiet'}, next))), idOf(person)));
 }
 
 const viewport = person => person.viewport ?? [1000, 700]; // older runs did not note it
@@ -303,7 +464,7 @@ function player(run, person) {
     index = Math.max(0, Math.min(frames - 1, to));
     const step = person.steps[index];
     image.src = picture(run, person, step ? step.screenshot : 'final.png');
-    image.alt = step ? `${PEOPLE[person.persona].of} ekranı, adım ${index + 1}` : `${PEOPLE[person.persona].of} son ekranı`;
+    image.alt = step ? `${person.persona}, ekran, adım ${index + 1}` : `${person.persona}, son ekran`;
     frame.replaceChildren(image, marker(step, piles[index] ? 'press' : 'press fine'));
     count.textContent = step ? `Adım ${index + 1} / ${person.steps.length}` : 'Son ekran';
     thought.replaceChildren(...(step ? describe(step) : [OUTCOMES[person.outcome] + '.']));
@@ -313,11 +474,11 @@ function player(run, person) {
     if (focusLine) line.querySelector('[aria-current]')?.focus();
   }
 
-  const node = el('section', {class: `player ${person.persona}`, 'aria-label': person.persona},
-    el('header', {}, el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, PEOPLE[person.persona].about)),
+  const node = colour(el('section', {class: 'player', 'aria-label': person.persona},
+    el('header', {}, el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
       el('strong', {}, OUTCOMES[person.outcome] ?? 'Yarıda kaldı')),
     frame, line,
-    el('div', {class: 'controls'}, back, count, next), thought);
+    el('div', {class: 'controls'}, back, count, next), thought), idOf(person));
   go(0);
   return {
     node, go, frames, get index() { return index; },
@@ -376,7 +537,7 @@ function report(run, turn) {
     status ? el('p', {class: 'message note', role: 'status'}, status) : null,
     ...(players.length ? [
       el('div', {class: 'together'}, play,
-        blurred ? el('label', {}, eyes, 'Nermin’in gördüğü gibi bulanık göster') : null),
+        blurred ? el('label', {}, eyes, 'Az gören kişinin gördüğü gibi bulanık göster') : null),
       el('div', {class: 'players'}, players.map(p => p.node)),
       el('section', {class: 'findings'}, el('h2', {}, 'Bulgular'),
         el('p', {class: 'quiet'}, findings.length
@@ -398,7 +559,7 @@ function finding(run, person, f, itsPlayer) {
   spot.hidden = !['repeated_click', 'missed_click', 'external_link'].includes(f.kind);
   spot.style.left = (step?.x ?? 0) / 10 + '%';
   spot.style.top = (step?.y ?? 0) / 10 + '%';
-  const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${PEOPLE[person.persona].of} ${f.step}. adımını oynatıcıda göster`, onclick: () => {
+  const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: ${f.step}. adımı oynatıcıda göster`, onclick: () => {
     itsPlayer.go(f.step - 1);
     itsPlayer.node.scrollIntoView({block: 'start'});
   }}, el('img', {alt: '', src: picture(run, person, f.screenshot)}), spot);
@@ -406,7 +567,7 @@ function finding(run, person, f, itsPlayer) {
   picked.style.aspectRatio = `${w} / ${h}`;
   if (h > w) picked.style.maxWidth = '180px';
   const path = f.url.replace(/^https?:\/\/[^/]+/, '') || '/';
-  return el('article', {class: `finding ${person.persona}`},
+  return colour(el('article', {class: 'finding'},
     picked,
     el('div', {},
       el('p', {}, tagOf(f),
@@ -419,7 +580,7 @@ function finding(run, person, f, itsPlayer) {
       f.comment ? el('div', {class: 'comment'},
         el('p', {}, el('span', {class: 'tag opinion'}, f.comment.label)),
         el('p', {}, f.comment.why),
-        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Önerisi: '), f.comment.fix) : null) : null));
+        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Önerisi: '), f.comment.fix) : null) : null)), idOf(person));
 }
 
 // ---- Pages
@@ -428,7 +589,8 @@ function open() {
   const turn = ++visit;
   const run = location.hash.match(/^#\/run\/([\w-]+)$/);
   scrollTo(0, 0);
-  run ? runPage(run[1], turn) : startPage(turn);
+  if (location.hash === '#/personas') personasPage(turn);
+  else run ? runPage(run[1], turn) : startPage(turn);
 }
 addEventListener('hashchange', open);
 open();

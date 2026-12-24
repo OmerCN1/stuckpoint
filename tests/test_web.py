@@ -58,7 +58,8 @@ def model():
 
 @pytest.fixture
 def app(model, tmp_path):
-    return create_app(tmp_path / "runs", tmp_path / "none.toml", model.make_client, model.list_models)
+    return create_app(tmp_path / "runs", tmp_path / "none.toml", model.make_client, model.list_models,
+                      tmp_path / "personas.local.json")
 
 
 @pytest.fixture
@@ -213,6 +214,51 @@ def test_runs_from_before_sizes_can_be_repeated(api, site, tmp_path):
     assert again["size"] == "laptop" and again["personas"][0]["viewport"] == [1280, 800]
 
 
+AYSE = {"name": "Ayşe", "age": 45, "description": "Muhasebeci <img src=x onerror=window.hacked=1>",
+        "experience": "low", "blur": 1, "step_limit": 4, "size": "tablet"}
+
+
+def test_personas_can_be_made_changed_and_deleted(api):
+    ready = api.get("/api/personas").json()
+    assert [p["id"] for p in ready[:2]] == ["nermin", "mert"] and "identity" not in ready[0]
+    made = api.post("/api/personas", json=AYSE).json()
+    assert made["builtin"] is False and made["limits"]
+    assert api.put(f"/api/personas/{made['id']}", json={**AYSE, "age": 46}).json()["age"] == 46
+    assert api.put("/api/personas/nermin", json=AYSE).status_code == 400
+    bad = api.post("/api/personas", json={**AYSE, "name": "Can", "blur": 99})
+    assert bad.status_code == 400 and "bulanıklık" in bad.json()["error"].lower()
+    assert api.delete(f"/api/personas/{made['id']}").status_code == 200
+    assert api.delete("/api/personas/mert").status_code == 400
+    assert api.post("/api/personas", json=AYSE, headers={"Origin": "http://evil.test"}).status_code == 403
+
+
+def test_a_run_uses_the_chosen_personas_with_their_own_limits(api, site, model):
+    made = api.post("/api/personas", json=AYSE).json()
+    model.name = "step_limit"
+    first = finished(api, api.post("/api/runs", json=order(site, personas=[made["id"]])).json()["id"])
+    (ayse,) = first["personas"]
+    assert ayse["persona"] == "Ayşe" and len(ayse["steps"]) == 4 and ayse["viewport"] == [820, 1180]
+    assert ayse["steps"][0]["result"]["typed"] == "Ayşe Örnek"
+    assert api.get(f"/runs/{first['id']}/{made['id']}/step-01.png").status_code == 200
+    api.delete(f"/api/personas/{made['id']}")
+    assert api.get(f"/api/runs/{first['id']}").json()["personas"][0]["persona"] == "Ayşe"  # the past stays
+    again = api.post(f"/api/runs/{first['id']}/repeat")
+    assert again.status_code == 400 and "silinmiş" in again.json()["error"]
+
+
+@pytest.mark.parametrize("chosen", [[], ["nobody"], ["mert", "mert"], ["../x"]])
+def test_a_run_needs_known_personas(api, site, chosen):
+    assert api.post("/api/runs", json=order(site, personas=chosen)).status_code == 400
+
+
+def test_runs_from_before_the_choice_have_both(api, site, tmp_path):
+    first = finished(api, api.post("/api/runs", json=order(site)).json()["id"])
+    path = tmp_path / "runs" / first["id"] / "run.json"
+    old = {k: v for k, v in json.loads(path.read_text()).items() if k not in ("personas", "names")}
+    path.write_text(json.dumps(old))
+    assert [p["persona"] for p in api.get(f"/api/runs/{first['id']}").json()["personas"]] == ["Nermin", "Mert"]
+
+
 @pytest.mark.parametrize("path", ["/api/runs/..", "/api/runs/nope", "/runs/..%2f..%2fx/nermin/step-01.png",
                                   "/runs/20260101-000000-abcd/nermin/log.json"])
 def test_only_run_pictures_are_served(api, path):
@@ -260,7 +306,7 @@ def test_screen_from_form_to_report(screen, site, model):
     fill(screen, site, task="Sipariş ver <img src=x onerror=window.hacked=1>")
     screen.get_by_role("button", name="Durdur").wait_for()
     screen.get_by_text("Adım 1 / 20").wait_for()
-    screen.get_by_role("img", name="Nermin’in baktığı ekran").wait_for()
+    screen.get_by_role("img", name="Nermin, baktığı ekran").wait_for()
     model.hold.set()
     screen.get_by_role("heading", name="Bulgular").wait_for(timeout=40000)
     body = screen.locator("body")
@@ -322,6 +368,38 @@ def test_whole_form_fits_a_laptop_screen(screen):
     screen.set_viewport_size({"width": 1280, "height": 800})
     box = screen.get_by_role("button", name="Denemeyi başlat").bounding_box()
     assert box["y"] + box["height"] <= 790
+
+
+def test_making_a_persona_on_the_screen(screen, site):
+    screen.get_by_role("link", name="Kişiler").click()
+    screen.get_by_role("heading", name="Kişiler", exact=True).wait_for()
+    nermin = screen.get_by_role("listitem").filter(has_text="Nermin")
+    assert nermin.get_by_role("button", name="Sil").count() == 0
+    assert "henüz denenmedi" in screen.locator("main").inner_text()
+    screen.get_by_role("button", name="Yeni kişi").click()
+    screen.get_by_label("Adı", exact=True).fill("Ayşe")
+    screen.get_by_label("Yaşı").fill("45")
+    screen.get_by_label("Kısa tanım").fill("Muhasebeci <img src=x onerror=window.hacked=1>")
+    assert "sınırı yok" in screen.locator("main").inner_text()  # nothing enforced yet
+    screen.get_by_label("Bulanıklık").fill("2.5")
+    assert "sınırı yok" not in screen.locator("main").inner_text()
+    assert "blur(2.5px)" in screen.locator(".sample").evaluate("e => getComputedStyle(e).filter")
+    screen.get_by_role("button", name="Kaydet").click()
+    ayse = screen.get_by_role("listitem").filter(has_text="Ayşe")
+    ayse.wait_for()
+    assert "<img src=x" in ayse.inner_text() and screen.evaluate("window.hacked") is None
+    ayse.get_by_role("button", name="Kopyala").click()
+    assert screen.get_by_label("Adı", exact=True).input_value() == "Ayşe kopyası"
+    screen.get_by_role("button", name="Vazgeç").click()
+    screen.get_by_role("link", name="Yeni deneme").click()
+    screen.get_by_role("checkbox", name="Ayşe").check()
+    before = screen.locator(".estimate").inner_text()
+    screen.get_by_role("checkbox", name="Nermin").uncheck()
+    assert screen.locator(".estimate").inner_text() != before
+    screen.get_by_role("link", name="Kişiler").click()
+    ayse.get_by_role("button", name="Sil").click()
+    ayse.get_by_role("button", name="Evet, sil").click()
+    ayse.wait_for(state="detached")
 
 
 def test_stop_button(screen, site, model):
