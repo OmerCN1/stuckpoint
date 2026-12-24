@@ -11,7 +11,7 @@ from playwright.sync_api import Browser
 
 from stuckpoint.actions import POINT_ACTIONS, InvalidReply, parse_reply
 from stuckpoint.browser import BrowserDriver
-from stuckpoint.comment import COMMENT_SCHEMA, build_comment_prompt, comment_finding
+from stuckpoint.comment import COMMENT_SCHEMA, add_comment, build_comment_prompt
 from stuckpoint.measure import Finding, StepRecord, SuccessSign, find_problems
 from stuckpoint.model import ModelClient, ModelError
 from stuckpoint.personas import Persona, build_prompt
@@ -125,11 +125,10 @@ def run_persona(
         reply = _unless_stopped(lambda: client.ask(*prompt, picture, COMMENT_SCHEMA), should_stop)
     except (ModelError, Stopped):
         return session
-    if comment := comment_finding(reply, session.steps[-1]):
-        session.findings.append(comment)
-        log = json.loads((run_dir / LOG).read_text(encoding="utf-8"))
-        _write_log(run_dir, {**log, "findings": [asdict(f) for f in session.findings]})
-    return session
+    findings = add_comment(reply, session.findings, session.steps[-1])
+    log = json.loads((run_dir / LOG).read_text(encoding="utf-8"))
+    _write_log(run_dir, {**log, "findings": [asdict(f) for f in findings]})
+    return SessionResult(session.outcome, session.steps, findings)
 
 
 def _write_log(run_dir: Path, data: dict):

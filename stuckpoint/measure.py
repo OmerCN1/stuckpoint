@@ -1,5 +1,5 @@
 """What the tool decides by itself, without asking the model."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import parse_qsl, urlsplit
 
 from stuckpoint.browser import Result
@@ -57,6 +57,8 @@ class Finding:
     screenshot: str
     thought: str
     fix: str
+    persona_mistake: bool = False  # possibly not a problem of the site
+    comment: dict | None = None  # the model's opinion on this finding
 
 
 def _finding(kind: str, message: str, fix: str, step: StepRecord, place: str = "") -> Finding:
@@ -75,6 +77,7 @@ def _is_dead_click(step: StepRecord) -> bool:
 
 
 def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
+    """One finding per problem: an ending caused by a dead spot belongs to that spot's finding."""
     findings = []
     dead: dict[tuple, list[StepRecord]] = {}
     for s in filter(_is_dead_click, steps):
@@ -95,20 +98,33 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
             "repeated_click", f"{where} {len(clicks)} kez basıldı, sayfa hiç değişmedi.",
             fix, clicks[REPEAT_LIMIT - 1], target.label,
         ))
-    if steps and outcome == "claimed_done":
+    if not steps:
+        return findings
+    last = steps[-1]
+    cause = next((i for i, f in enumerate(findings) if f.url == last.url), None)
+    if outcome == "claimed_done":
         message = "Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok."
-        fix = "İşlemin tamamlanıp tamamlanmadığını ekranda açıkça yaz."
-        if not findings:  # nothing on the site held the persona up
-            message += " Sitede takıldığı bir yer ölçülmedi, bu kişinin kendi hatası olabilir."
-            fix = "Önce denemeyi izle. Kişi erken bıraktıysa sitede bir şey değiştirmen gerekmez."
-        findings.append(_finding("claimed_done_without_sign", message, fix, steps[-1]))
-    if steps and outcome == "step_limit":
+        if cause is not None:
+            findings[cause] = _with_ending(findings[cause], message)
+        else:
+            findings.append(replace(_finding(
+                "claimed_done_without_sign",
+                message + " Bu sayfada takıldığı bir yer ölçülmedi, bu kişinin kendi hatası olabilir.",
+                "Önce denemeyi izle. Kişi erken bıraktıysa sitede bir şey değiştirmen gerekmez.", last,
+            ), persona_mistake=True))
+    if outcome == "step_limit":
         message = f"{len(steps)} adımlık hak bitti, görev tamamlanmadı."
         if wasted := sum(s.kind == "invalid" for s in steps):
             message += f" Bu adımların {wasted} tanesinde model kullanılabilir bir cevap vermedi."
-        findings.append(_finding(
-            "step_limit", message,
-            "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.",
-            steps[-1],
-        ))
+        if cause is not None:
+            findings[cause] = _with_ending(findings[cause], message)
+        else:
+            findings.append(_finding(
+                "step_limit", message,
+                "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.", last,
+            ))
     return findings
+
+
+def _with_ending(finding: Finding, message: str) -> Finding:
+    return replace(finding, message=f"{finding.message} {message}")

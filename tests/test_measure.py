@@ -110,16 +110,29 @@ def test_claiming_done_without_the_sign_is_a_finding():
     assert kinds(found) == ["claimed_done_without_sign"] and found[0].label == "Ölçüldü"
 
 
-def test_done_without_being_stuck_is_worded_as_a_possible_mistake_of_the_persona():
+def test_done_without_being_stuck_is_marked_as_a_possible_mistake_of_the_persona():
     alone = find_problems([step(1, None, kind="done")], "claimed_done")[0]
-    assert "kendi hatası olabilir" in alone.message
-    stuck = find_problems([step(i) for i in range(1, 4)] + [step(4, None, kind="done")], "claimed_done")
-    assert "kendi hatası" not in stuck[1].message
+    assert alone.persona_mistake and "kendi hatası olabilir" in alone.message
+
+
+def test_what_follows_from_a_dead_button_is_part_of_the_same_finding():
+    clicks = [step(i) for i in range(1, 5)]
+    (limit,) = find_problems(clicks, "step_limit")
+    assert limit.kind == "repeated_click" and "4 adımlık hak" in limit.message
+    (done,) = find_problems(clicks + [step(5, None, kind="done")], "claimed_done")
+    assert done.kind == "repeated_click" and "bitirdiğini söyledi" in done.message
+    assert not done.persona_mistake
+
+
+def test_an_ending_on_another_page_is_a_finding_of_its_own():
+    elsewhere = step(4, None, kind="scroll_down", url=PAGE + "2")
+    found = find_problems([step(i) for i in range(1, 4)] + [elsewhere], "step_limit")
+    assert kinds(found) == ["repeated_click", "step_limit"]
 
 
 def test_every_finding_suggests_a_fix():
-    found = find_problems([step(i, t) for t in (BUTTON, EMPTY) for i in range(1, 4)], "step_limit")
-    assert len(found) == 3 and all(f.fix for f in found)
+    found = find_problems([step(i, t) for t in (BUTTON, EMPTY) for i in range(1, 4)], "gave_up")
+    assert len(found) == 2 and all(f.fix for f in found)
 
 
 def test_running_out_of_steps_is_a_finding():

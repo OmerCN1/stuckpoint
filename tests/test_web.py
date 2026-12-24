@@ -251,6 +251,7 @@ def test_screen_from_form_to_report(screen, site, model):
     assert "Ölçüldü" in body.inner_text() and "Modelin yorumu" in body.inner_text()
     assert "<img src=x onerror" in body.inner_text()  # shown as text
     assert screen.evaluate("window.hacked") is None
+    model.name = "step_limit"
     player = screen.get_by_role("region", name="Mert")
     player.get_by_role("button", name="Sonraki adım").click()
     assert "Adım 2 / 4" in player.inner_text()
@@ -258,6 +259,8 @@ def test_screen_from_form_to_report(screen, site, model):
     screen.get_by_role("button", name="Yeniden çalıştır").click()
     screen.get_by_role("heading", name="Bulgular").wait_for(state="detached")
     screen.get_by_role("heading", name="Bulgular").wait_for(timeout=40000)
+    mert = screen.get_by_role("article").filter(has_text="Mert")
+    assert mert.count() == 1 and "Modelin yorumu" in mert.inner_text() and "Ölçüldü" in mert.inner_text()
     screen.get_by_role("link", name="Yeni deneme").click()
     runs = screen.get_by_role("listitem").filter(has_text="Sipariş ver")
     runs.first.wait_for()

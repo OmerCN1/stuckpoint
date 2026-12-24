@@ -358,7 +358,11 @@ function finding(run, person, f, itsPlayer) {
       el('dl', {},
         el('dt', {}, 'Yer'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, adım ${f.step}`),
         f.thought ? [el('dt', {}, 'Düşüncesi'), el('dd', {}, f.thought)] : null,
-        f.fix ? [el('dt', {}, 'Öneri'), el('dd', {}, f.fix)] : null)));
+        f.fix ? [el('dt', {}, 'Öneri'), el('dd', {}, f.fix)] : null),
+      f.comment ? el('div', {class: 'comment'},
+        el('p', {}, el('span', {class: 'tag opinion'}, f.comment.label)),
+        el('p', {}, f.comment.why),
+        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Önerisi: '), f.comment.fix) : null) : null));
 }
 
 // ---- Pages

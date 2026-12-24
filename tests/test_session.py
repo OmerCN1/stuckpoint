@@ -41,7 +41,7 @@ def test_false_done_claim_is_caught(open_driver, site, recording, tmp_path):
 def test_dead_button_and_step_limit_are_measured(open_driver, site, recording, tmp_path):
     r = run(open_driver, site, recording("step_limit"), tmp_path, limit=10)
     assert r.outcome == "step_limit" and len(r.steps) == 10
-    assert kinds(r) == ["repeated_click", "step_limit"]
+    assert kinds(r) == ["repeated_click"] and "10 adımlık hak" in r.findings[0].message
     assert r.findings[0].place == "Siparişi tamamla" and "8 kez" in r.findings[0].message
 
 
@@ -136,9 +136,18 @@ def test_mert_runs_out_of_steps_after_ten(chromium, site, recording, tmp_path):
     c = FakeClient(recording("step_limit"))
     r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
     assert r.outcome == "step_limit" and len(r.steps) == 10
-    assert r.findings[-1].label == "Modelin yorumu"
-    assert (r.findings[-1].message, r.findings[-1].fix) == ("Düğme cevap vermedi.", "Eksik alanı göster.")
+    (f,) = r.findings  # one problem, one finding, with the comment inside
+    assert f.kind == "repeated_click"
+    assert f.comment == {"label": "Modelin yorumu", "why": "Düğme cevap vermedi.", "fix": "Eksik alanı göster."}
+    assert json.loads((tmp_path / "log.json").read_text())["findings"][0]["comment"] == f.comment
     assert "not completed" in c.comment_prompt
+
+
+def test_comment_stands_alone_when_nothing_on_the_site_was_measured(chromium, site, recording, tmp_path):
+    c = FakeClient(recording("false_done"))
+    r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
+    assert kinds(r) == ["claimed_done_without_sign", "comment"]
+    assert r.findings[0].comment is None and r.findings[1].label == "Modelin yorumu"
 
 
 @pytest.mark.parametrize(

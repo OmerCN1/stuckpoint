@@ -1,5 +1,6 @@
 """After a session, the persona says why it struggled. This is opinion, not measurement."""
 import json
+from dataclasses import replace
 
 from stuckpoint.measure import Finding, StepRecord
 from stuckpoint.personas import Persona
@@ -36,16 +37,23 @@ def build_comment_prompt(
     return f"{persona.about}\n{INSTRUCTIONS}", "\n".join(lines)
 
 
-def comment_finding(reply: str, step: StepRecord) -> Finding | None:
-    """The comment as a finding, or None if there is no complaint or no usable answer."""
+def add_comment(reply: str, findings: list[Finding], step: StepRecord) -> list[Finding]:
+    """Put the comment inside the last problem measured on the site, or alone if there is none.
+
+    No complaint, or an answer that cannot be read, changes nothing.
+    """
     try:
         data = json.loads(reply)
         struggled, why, fix = data["struggled"], data["why"], data["fix"]
     except (ValueError, KeyError, TypeError):
-        return None
+        return findings
     if struggled is not True or not isinstance(why, str) or not isinstance(fix, str) or not why.strip():
-        return None
-    return Finding(
-        "comment", MODEL_OPINION, why.strip(), "", step.url, step.number, step.screenshot,
-        step.thought, fix.strip(),
-    )
+        return findings
+    why, fix = why.strip(), fix.strip()
+    for i in reversed(range(len(findings))):
+        if not findings[i].persona_mistake:
+            comment = {"label": MODEL_OPINION, "why": why, "fix": fix}
+            return findings[:i] + [replace(findings[i], comment=comment)] + findings[i + 1:]
+    return findings + [Finding(
+        "comment", MODEL_OPINION, why, "", step.url, step.number, step.screenshot, step.thought, fix
+    )]
