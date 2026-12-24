@@ -1,6 +1,6 @@
 # Stuckpoint tasarımı
 
-Dec 24, 2026 · @Ömer Ünlü · Onay bekliyor
+Dec 24, 2026 · @Ömer Ünlü · Onaylandı (2026-12-24)
 
 ## Kısaca
 
