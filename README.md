@@ -1,15 +1,56 @@
 # Stuckpoint
 
-Stuckpoint, yapay kişilere siteni gerçek bir tarayıcıda denetir ve nerede takıldıklarını gösterir. Siteyi yayınlamadan önce kendi bilgisayarında çalıştırırsın. Ücretsizdir; varsayılan modelde ekran görüntüleri bilgisayarından çıkmaz.
+Stuckpoint lets synthetic personas try one task on your website in a real browser, and shows where they got stuck. You run it on your own computer before you publish. With the default local model it is free, and screenshots never leave your machine.
 
-- **Nermin**, 68 yaşında ve az görüyor. Ekranı bulanık görür, 20 adım hakkı var.
-- **Mert**, aceleci bir öğrenci. 10 adım hakkı var.
+![Stuckpoint replaying a run in which a persona presses a dead button again and again](docs/images/demo.gif)
 
-Görevin bitip bitmediğine model değil araç karar verir: yazdığın başarı işaretini sayfada arar. Bu kişiler gerçek insanların yerini tutmaz.
+*A replay of recorded model answers on one of our own practice sites, at 3× speed. The interface is in Turkish.*
 
-## Kurulum
+A vision model looks at screenshots and decides what to do. It does not decide whether things went well: in early trials it claimed success in nearly every run, including the ones that had failed. So Stuckpoint measures what it can by itself, and keeps the model's opinion separate.
 
-[uv](https://docs.astral.sh/uv/) ve [Ollama](https://ollama.com) gerekir.
+## What you get
+
+You enter an address, a task and a **success sign**: text or an address that appears only when the task is done. The personas then try it one after another while you watch. The report replays the runs side by side and lists the findings.
+
+![The report: two runs side by side, and a finding about a button that was pressed 11 times without effect](docs/images/report.png)
+
+*The same recorded run. The red bars grow while a persona keeps pressing the same dead spot.*
+
+Each finding carries a label (shown in Turkish on the screen):
+
+| Label | Meaning |
+| --- | --- |
+| Measured (*Ölçüldü*) | The tool saw it: a control pressed three times with no change, going round in circles, running out of steps |
+| Unclear (*Belirsiz*) | Something was dead, but it is not clear that the persona meant to press it |
+| Persona's mistake (*Kişinin hatası*) | The persona named one control and pressed somewhere else, or stopped too early |
+| Model's comment (*Modelin yorumu*) | Only the model says so, and it is often wrong |
+
+## Personas
+
+What makes a persona different is a limit that the tool enforces, not the description:
+
+| Persona | Enforced limit |
+| --- | --- |
+| Nermin, 68, low vision | The model gets blurred screenshots |
+| Mert, a student in a hurry | 10 steps instead of 20 |
+| Elif, on her phone | Phone-sized screen (**not tried with a real model yet**) |
+
+You can add your own with a blur level, a step limit and a screen size. They are kept in a local file that Git ignores.
+
+![Making a persona, with a live preview of the blur](docs/images/personas.png)
+
+## How it works
+
+1. **Look.** Playwright opens the site and takes a screenshot. Low-vision personas get it blurred.
+2. **Ask.** The model answers with one action (click, type, scroll, and so on) and a short thought.
+3. **Act.** The tool performs it. Personal fields only ever receive the persona's made-up details, whatever the model asked for. The persona cannot leave your site.
+4. **Measure.** The tool compares the page before and after, ignoring parts that move by themselves. It compares what the persona said it would press with what was really under the pointer, and looks for the success sign.
+
+The server listens on `127.0.0.1` only. The code is Python with FastAPI and Playwright, and plain HTML and JavaScript for the screen.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
 
 ```bash
 uv run playwright install chromium
@@ -19,82 +60,76 @@ uv run playwright install chromium
 ollama pull qwen3-vl:8b-instruct
 ```
 
-## Başlatma
-
 ```bash
 uv run stuckpoint
 ```
 
-Ekran `http://127.0.0.1:8765` adresinde açılır. Denemeler `runs/` klasöründe durur.
+The screen opens at `http://127.0.0.1:8765`. The model is about 6 GB. On the Mac used for development a step took about 11 seconds, so a run with two personas takes up to about 6 minutes.
 
-Siteyi laptop, tablet ya da telefon boyutunda denetebilirsin. Başarı işareti sayfadaki bir yazı, sitedeki bir adres ya da kişinin varacağı dış sitenin adresi olabilir. Araç dış siteye geçmez, yalnızca kişinin o bağlantıya bastığını not eder.
+Use it only on your own sites, or on sites you have permission to test.
 
-Araç yalnızca kendi siten ya da denemeye iznin olan siteler içindir. Kişiler girdiğin sitenin adresinde kalır ve kişisel alanlara yalnızca sahte bilgi yazar.
+To use another model, copy `stuckpoint.example.toml` to `stuckpoint.local.toml` and edit it. Git ignores that file. With an external model, screenshots go to that company.
 
-## Başka bir model
+## How accurate is it?
 
-`stuckpoint.example.toml` dosyasını `stuckpoint.local.toml` adıyla kopyala ve düzenle. Git bu dosyayı eklemez. Gemini ve OpenAI bağlantısı yazıldı ama henüz gerçek anahtarla test edilmedi. Dış bir model seçersen ekran görüntüleri o şirkete gider.
+> These numbers belong to an **earlier version** (commit `24cdde9`). Several things have changed since, and the current version has not been measured again.
 
-## Ne kadar isabetli?
+We built three small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version three times: 36 runs with `qwen3-vl:8b-instruct`, 63 minutes, on 24 December 2026. The [scoring rules](benchmark/RULES.md) (in Turkish) were committed before the first counted run. Every text and score is in [results.json](benchmark/results.json).
 
-> **Bu sayılar aracın eski sürümüne ait** (commit `24cdde9`). O sürüm siteleri 1000×700 boyutunda açıyordu, dış siteye giden bağlantıları ve aynı yerde dönmeyi ayrı bulgu olarak göstermiyordu. Yeni sürüm henüz yeniden ölçülmedi.
+| | Measured findings | Model's comments |
+| --- | --- | --- |
+| Pointed at the planted defect (18 faulty runs) | 6 | 4, and 2 unclear |
+| False alarms (18 clean runs) | 0 | 6, and 1 unclear |
 
-Aracı, bilerek kusur koyduğumuz üç küçük sitede denedik. Her sitenin bir de düzgün hali var. İki kişi her hali üçer kez denedi: toplam 36 deneme, 63 dakika, `qwen3-vl:8b-instruct` (24 Aralık 2026). [Puanlama kuralları](benchmark/RULES.md) denemelerden önce yazıldı. Bütün metinler ve puanlar [results.json](benchmark/results.json) içinde.
+Per defect, out of 3 runs each:
 
-**Kusurlu siteler.** Her hücre 3 denemede kaç kez olduğunu gösterir.
-
-| Site ve kusur | Kişi | Görevi bitirdi | Ölçülen bulgu kusuru gösterdi | Model yorumu kusuru gösterdi |
+| Planted defect | Persona | Finished the task | Measured hits | Comment hits |
 | --- | --- | --- | --- | --- |
-| Mağaza: düğme uyarı vermeden çalışmıyor | Nermin | 2 | 3 | 2 (1 belirsiz) |
+| Shop: the order button silently does nothing | Nermin | 2 | 3 | 2 |
 | | Mert | 3 | 0 | 0 |
-| Etkinlik: gerekli kod küçük ve soluk | Nermin | 0 | 0 (3 dolaylı) | 2 (1 belirsiz) |
+| Event: a needed code is small and pale | Nermin | 0 | 0 | 2 |
 | | Mert | 3 | 0 | 0 |
-| Randevu: gereksiz uzun yol | Nermin | 1 | 0 (1 dolaylı, 1 belirsiz) | 0 (1 dolaylı) |
-| | Mert | 0 | 3 (kurulum gereği) | 0 |
-| **Toplam (18)** | | **9** | **6** | **4** |
+| Appointment: a needlessly long path | Nermin | 1 | 0 | 0 |
+| | Mert | 0 | 3 | 0 |
 
-**Düzgün siteler.**
+- **It misses more than it finds.** Measured findings pointed at the defect in a third of the faulty runs. Three of those six hits follow from the setup: Mert's 10 steps cannot cover a 13-step path.
+- **A defect that a persona does not run into stays invisible.** Mert ticked the box before pressing the order button, so the silent button never showed.
+- **Pale text did stop the low-vision persona:** 0 of 3 sign-ups with the pale code, 3 of 3 with the readable one. We could not show that the long path was harder for Mert in particular.
+- **The model's comments are weak evidence.** All six false alarms came from Nermin's runs on clean sites. The model also sees the tool's measurements when it writes a comment, so its hits are not independent.
 
-| Site | Kişi | Görevi bitirdi | Ölçülen yanlış alarm | Yorumda yanlış alarm |
-| --- | --- | --- | --- | --- |
-| Mağaza | Nermin | 3 | 0 | 3 |
-| | Mert | 2 | 0 | 0 (1 belirsiz) |
-| Etkinlik | Nermin | 3 | 0 | 1 |
-| | Mert | 3 | 0 | 0 |
-| Randevu | Nermin | 1 | 0 | 2 |
-| | Mert | 3 | 0 | 0 |
-| **Toplam (18)** | | **15** | **0** | **6** |
+Three sites and three runs per cell are few. The same project made the sites, the tool and the scores, and nobody compared the results with real users.
 
-"Dolaylı", takılmayı gösterip kusurun kendisini söylemeyen bulgudur ve isabet sayılmaz.
+## What two real sites taught us
 
-Sonuçlardan çıkanlar:
+We also tried it on local copies of two real websites, six runs each. It found **no problem that was clearly worth fixing**, and most of what it reported was the tool's own fault:
 
-- **Ölçülen bulgular** düzgün sitelerde hiç yanlış alarm vermedi, ama kusurlu denemelerin üçte birinde kusuru gösterdi. Bu 6 isabetin 3'ü kurulumun sonucudur: Mert'in 10 adımı 13 adımlık yola zaten yetmez.
-- **Model yorumları** daha az güvenilir. Nermin'in 9 düzgün denemesinin 6'sında olmayan bir sorundan söz ettiler. Yorum yazılırken model, aracın ölçtüklerini de görür; yani yorumdaki isabet bağımsız bir kanıt değildir.
-- **Soluk yazı** Nermin'i zorladı: kusurlu sitede 3 denemenin hiçbirinde kaydolamadı, düzgün sitede 3'ünde de kaydoldu. Mert ikisinde de 3'te 3 yaptı.
-- **Uzun yolun** özellikle Mert'i zorladığı gösterilemedi. Mert adım hakkı yüzünden bitiremedi. Nermin de çoğunlukla bitiremedi, ama başka nedenlerle. Düzgün sitede bile iki kez, listede duran saati "yok" sayıp vazgeçti.
-- **Mert mağazadaki kusura hiç rastlamadı**, çünkü onay kutusunu düğmeye basmadan işaretledi. Kişinin yoluna çıkmayan kusuru araç göremez.
+- On the first site no run finished. The task was unnatural for that site, the window was narrower than a laptop so the menu was hidden, and the tool counted a correct link to another site as a failure.
+- On the second, with a natural task and those faults fixed, five of six runs finished. Three of the four measured findings were false alarms: the model named the right menu item but pointed far below it.
 
-Bu ölçümün sınırları:
+That last fault led to the comparison between what a persona names and what it hits. Replaying the old recordings under the new rule, without a model, turned those three false alarms into persona's mistakes and kept all three findings about the dead shop button. This is a replay of old recordings, not a new measurement.
 
-- Üç küçük site ve hücre başına üç deneme azdır. Sayılar genel bir isabet oranı değildir.
-- Siteleri, aracı ve puanları aynı proje hazırladı. Bağımsız bir değerlendirme yapılmadı, gerçek kullanıcılarla karşılaştırma da yok.
-- Bazı adımlar sitenin değil modelin hatasıyla harcandı. Örneğin model, düz düğmeleri birkaç kez açılır liste sandı.
+## Not tested yet
 
-## Benzer projeler
+- The current version as a whole on the benchmark
+- Elif, the phone persona, and personas you make yourself
+- Gemini and OpenAI: the connection is written, but has never run with a real key
+- Drop-down lists with a real model
+- Sites that need a login, which are not supported
 
-Fikir yeni değil. [UXAgent](https://arxiv.org/abs/2504.09407) ve ux-validate de siteleri yapay kullanıcılarla deniyor. Stuckpoint, aracın ölçtüğü sorunu modelin yorumundan ayırmaya ve kendi isabetini yayınlamaya odaklanır.
+Synthetic personas do not replace real people. Treat a finding as a reason to look, and "nothing found" as no proof that all is well.
 
-## Testler
+## Development
 
 ```bash
 uv run pytest
 ```
 
-Testler kaydedilmiş model cevaplarıyla çalışır, model gerekmez.
-
-İsabet ölçümünü yeniden çalıştırmak için (yaklaşık bir saat sürer, yarıda kalırsa kaldığı yerden devam eder):
+The tests use recorded model answers and need no model. To repeat the benchmark (about an hour with the model; it resumes if interrupted):
 
 ```bash
 uv run python -m benchmark.run
 ```
+
+## Related work
+
+The idea is not new. [UXAgent](https://arxiv.org/abs/2504.09407) and ux-validate also let simulated users try websites. Stuckpoint concentrates on separating what the tool measured from what the model says, and on publishing its own accuracy.
