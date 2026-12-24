@@ -16,7 +16,8 @@ SETTLE_WAIT = 3.0  # further seconds it gets to stop changing
 POLL = 0.15
 
 # What a person could see: structure (text, position, state) and colours apart, because
-# focus styles recolour a control without the page having reacted.
+# focus styles recolour a control without the page having reacted. In a focused control a new
+# colour only counts when its class or style attribute changed too.
 SNAPSHOT_JS = """() => {
   const shape = [], colours = [], focused = document.activeElement;
   const walk = root => {
@@ -31,7 +32,8 @@ SNAPSHOT_JS = """() => {
         Math.round(r.height), e.value ?? '', e.checked ?? '', e.disabled ?? '',
         e.currentSrc ?? '', ...aria].join('|'));
       const inFocus = focused && focused !== document.body && focused.contains(e);
-      colours.push(inFocus ? null : s.color + s.backgroundColor + s.backgroundImage);
+      colours.push([!!inFocus, s.color + s.backgroundColor + s.backgroundImage,
+        e.getAttribute('class') + '|' + e.getAttribute('style')]);
     }
   };
   walk(document);
@@ -314,8 +316,7 @@ def _differs(a: list[tuple], b: list[tuple]) -> bool:
     if [shape for shape, _ in a] != [shape for shape, _ in b]:
         return True
     return any(
-        x != y
+        colour != new_colour and (not (focused or now_focused) or marks != new_marks)
         for (_, before), (_, after) in zip(a, b)
-        for x, y in zip(before, after)
-        if x is not None and y is not None
+        for (focused, colour, marks), (now_focused, new_colour, new_marks) in zip(before, after)
     )

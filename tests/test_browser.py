@@ -4,7 +4,7 @@ from stuckpoint.actions import Action
 
 ROWS = {
     "dead": 35, "live": 85, "external": 135, "popup": 185, "external-popup": 235,
-    "alert": 285, "redirect": 335, "field": 385, "colour": 435, "card": 585,
+    "alert": 285, "redirect": 335, "field": 385, "colour": 435, "card": 585, "pick": 635,
 }
 
 
@@ -28,6 +28,11 @@ def test_dead_button_changes_nothing_despite_its_focus_style(driver):
     r = driver.perform(click("dead"))
     assert r.changed is False
     assert r.target.label == "Etkisiz" and r.target.interactive
+
+
+def test_a_button_that_marks_itself_as_picked_has_answered(driver):
+    assert driver.perform(click("pick")).changed is True
+    assert driver.perform(click("pick")).changed is False
 
 
 def test_hover_style_is_not_a_change(driver):
