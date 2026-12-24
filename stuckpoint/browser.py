@@ -38,10 +38,11 @@ SNAPSHOT_JS = """() => {
   return {shape: shape.join('\\n'), colours};
 }"""
 
-TARGET_JS = """([x, y]) => {
-  let e = document.elementFromPoint(x, y);
-  while (e?.shadowRoot?.elementFromPoint(x, y) && e.shadowRoot.elementFromPoint(x, y) !== e)
+TARGET_JS = """([x, y, selected]) => {
+  let e = selected ? document.activeElement : document.elementFromPoint(x, y);
+  while (!selected && e?.shadowRoot?.elementFromPoint(x, y) && e.shadowRoot.elementFromPoint(x, y) !== e)
     e = e.shadowRoot.elementFromPoint(x, y);
+  while (selected && e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
   if (!e) return null;
   const control = e.closest('a,button,input,select,textarea,label,summary,iframe,[onclick],'
     + '[contenteditable=""],[contenteditable=true],[role=button],[role=link],[role=checkbox],'
@@ -166,23 +167,33 @@ class BrowserDriver:
         if action.kind in ("click", "type"):
             x = min(action.x / 1000 * VIEWPORT["width"], VIEWPORT["width"] - 1)
             y = min(action.y / 1000 * VIEWPORT["height"], VIEWPORT["height"] - 1)
-            found = self.page.evaluate(TARGET_JS, [x, y])
+            # Someone who has just clicked a field types without pointing at it again.
+            selected = action.kind == "type" and action.x == action.y == 0
+            found = self.page.evaluate(TARGET_JS, [x, y, selected])
             hints = found.pop("hints") if found else None
             target = Target(**{**found, "options": tuple(found["options"])}) if found else None
-            self.page.mouse.move(x, y)
-            time.sleep(POLL)
-            before = [(shape, now[1]) for (shape, _), now in zip(before, self._snapshot())]
+            if not selected:
+                self.page.mouse.move(x, y)
+                time.sleep(POLL)
+                before = [(shape, now[1]) for (shape, _), now in zip(before, self._snapshot())]
             if target and target.options:
                 # A real click would open the system's own menu, which no screenshot shows.
-                self._open_list = self.page.evaluate_handle(LIST_JS, [x, y]).as_element()
-                self._open_list.focus()
-            else:
+                self._open_list = open_list if selected else (
+                    self.page.evaluate_handle(LIST_JS, [x, y]).as_element()
+                )
+                if self._open_list:
+                    self._open_list.focus()
+            elif not selected:
                 self.page.mouse.click(x, y)
             if action.kind == "type" and target and target.editable:
                 typed, note = self._text_for(hints, action.text)
                 if typed:
                     self.page.keyboard.press("ControlOrMeta+A")
                     self.page.keyboard.type(typed)
+            elif action.kind == "type" and target and target.options:
+                note = "This is a list. Use choose to pick an option."
+            elif action.kind == "type":
+                note = "There was no text field there, so nothing was typed."
         elif action.kind == "choose":
             note = self._choose(open_list, action.text)
         elif action.kind == "scroll_down":

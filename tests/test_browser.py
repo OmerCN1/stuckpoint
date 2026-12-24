@@ -189,3 +189,24 @@ def test_choosing_needs_an_open_list(form):
 
 def test_disabled_list_offers_nothing(form):
     assert form.perform(at("off")).target.options == ()
+
+
+def test_typing_without_a_place_goes_to_the_selected_field(form):
+    form.perform(at("name"))
+    r = form.perform(Action("type", "", 0, 0, "Gerçek Kişi"))
+    assert form.page.input_value("#name") == r.typed == "Mert Örnek"
+    assert r.target.label == "Ad soyad"
+
+
+def test_typing_where_there_is_no_field_says_so(form):
+    r = form.perform(Action("type", "", 0, 0, "yazı"))
+    assert r.typed == "" and r.note
+    r = form.perform(Action("type", "", 900, 900, "yazı"))
+    assert r.typed == "" and r.note
+
+
+def test_typing_into_an_open_list_points_to_choosing(form):
+    form.perform(at("city"))
+    r = form.perform(Action("type", "", 0, 0, "Ankara"))
+    assert r.typed == "" and "choose" in r.note and r.target.options
+    assert form.perform(Action("choose", "", text="Ankara")).changed
