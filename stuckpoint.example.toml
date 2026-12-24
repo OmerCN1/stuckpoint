@@ -2,7 +2,7 @@
 
 # Free and local (the default):
 provider = "ollama"
-model = "qwen3-vl:8b"
+model = "qwen3-vl:8b-instruct"
 
 # Your own key. Screenshots then go to that company. Not tested yet.
 # provider = "gemini"   # or "openai"

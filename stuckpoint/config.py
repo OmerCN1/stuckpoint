@@ -10,7 +10,7 @@ BASE_URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "openai": "https://api.openai.com/v1",
 }
-DEFAULT_MODEL = "qwen3-vl:8b"
+DEFAULT_MODEL = "qwen3-vl:8b-instruct"
 TESTED = {("ollama", "qwen3-vl:8b"), ("ollama", "qwen3-vl:8b-instruct")}
 
 
