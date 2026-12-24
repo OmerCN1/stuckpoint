@@ -4,13 +4,25 @@ import json
 import pytest
 
 from stuckpoint.measure import SuccessSign
-from stuckpoint.session import SignAlreadyPresent, run_session
+from stuckpoint.model import ModelError
+from stuckpoint.personas import MERT, NERMIN
+from stuckpoint.session import SignAlreadyPresent, run_persona, run_session
 
 SIGN = SuccessSign("Siparişiniz alındı")
 
 
+IDENTITY = {"name": "Deneme Kisi", "address": "Ornek Sokak 5"}
+
+
+@pytest.fixture(autouse=True)
+def quick_pages(monkeypatch):
+    """The test page answers at once, so dead clicks need no long wait. test_browser keeps the real one."""
+    monkeypatch.setattr("stuckpoint.browser.RESPONSE_WAIT", 0.4)
+
+
 def run(open_driver, site, ask, tmp_path, limit=20, sign=SIGN):
-    return run_session(open_driver(site.url + "/checkout.html"), ask, sign, limit, tmp_path)
+    driver = open_driver(site.url + "/checkout.html", IDENTITY)
+    return run_session(driver, ask, sign, limit, tmp_path)
 
 
 def kinds(result):
@@ -65,3 +77,54 @@ def test_invalid_replies_use_up_steps_and_are_logged(open_driver, site, tmp_path
 def test_giving_up_ends_the_session(open_driver, site, tmp_path):
     r = run(open_driver, site, lambda *_: '{"thought":"Olmuyor","action":"give_up"}', tmp_path)
     assert r.outcome == "gave_up" and len(r.steps) == 1
+
+
+def failing(*_):
+    raise ModelError("cevap yok")
+
+
+def test_a_model_that_keeps_failing_ends_the_session_without_findings(open_driver, site, tmp_path):
+    r = run(open_driver, site, failing, tmp_path)
+    assert r.outcome == "model_error" and r.findings == [] and len(r.steps) == 3
+    assert r.steps[0].error == "cevap yok" and (tmp_path / "log.json").exists()
+
+
+def test_one_model_failure_does_not_end_the_session(open_driver, site, recording, tmp_path):
+    good, calls = recording("false_done"), []
+
+    def ask(*args):
+        calls.append(1)
+        return failing() if len(calls) == 2 else good(*args)
+
+    r = run(open_driver, site, ask, tmp_path)
+    assert r.outcome == "claimed_done" and [s.kind for s in r.steps].count("invalid") == 1
+
+
+class FakeClient:
+    """Replays recorded replies and keeps the pictures it was shown."""
+
+    def __init__(self, ask):
+        self.replay, self.pictures = ask, []
+
+    def ask(self, system, user, picture):
+        self.pictures.append(picture)
+        return self.replay(picture, [])
+
+
+def test_nermin_is_shown_the_blurred_picture_and_the_clear_one_is_saved(
+    chromium, site, recording, tmp_path
+):
+    c = FakeClient(recording("false_done"))
+    r = run_persona(chromium, c, NERMIN, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
+    clear = (tmp_path / r.steps[0].screenshot).read_bytes()
+    assert c.pictures[0] == NERMIN.view(clear) != clear
+    typed = [s.result.typed for s in r.steps if s.kind == "type"]
+    assert typed == [NERMIN.identity["name"], NERMIN.identity["address"]]
+    log = json.loads((tmp_path / "log.json").read_text())
+    assert log["persona"] == "Nermin" and log["steps"][0]["seconds"] >= 0
+
+
+def test_mert_runs_out_of_steps_after_ten(chromium, site, recording, tmp_path):
+    c = FakeClient(recording("step_limit"))
+    r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
+    assert r.outcome == "step_limit" and len(r.steps) == 10
