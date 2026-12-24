@@ -3,7 +3,7 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from playwright.sync_api import Browser, Error, Page
+from playwright.sync_api import Browser, Error, Page, Playwright
 
 from stuckpoint.actions import Action
 from stuckpoint.fields import personal_kind
@@ -13,6 +13,7 @@ SCROLL_PART = 0.64  # of the window height
 RESPONSE_WAIT = 1.5  # seconds a page gets to start reacting
 SETTLE_WAIT = 3.0  # further seconds it gets to stop changing
 POLL = 0.15
+BESIDE_PX = 40  # a click this close to a control was probably meant for it
 
 # What a person could see of each element: [shape, focused, colour, class and style]. Focus
 # styles recolour a control without the page having reacted, so in a focused control a new
@@ -45,9 +46,10 @@ TARGET_JS = """([x, y, selected]) => {
     e = e.shadowRoot.elementFromPoint(x, y);
   while (selected && e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
   if (!e) return null;
-  const control = e.closest('a,button,input,select,textarea,label,summary,iframe,[onclick],'
+  const CONTROLS = 'a,button,input,select,textarea,label,summary,iframe,[onclick],'
     + '[contenteditable=""],[contenteditable=true],[role=button],[role=link],[role=checkbox],'
-    + '[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch]');
+    + '[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch]';
+  const control = e.closest(CONTROLS);
   const interactive = !!control || getComputedStyle(e).cursor === 'pointer';
   e = control || e;
   const path = [];
@@ -61,9 +63,20 @@ TARGET_JS = """([x, y, selected]) => {
   const editable = !e.disabled && !e.readOnly && (e.isContentEditable || e.tagName === 'TEXTAREA'
     || (e.tagName === 'INPUT' && !notText.includes(e.type)));
   const buttonText = e.tagName === 'INPUT' && !editable ? e.value : '';
+  const tidy = text => text.trim().replace(/\\s+/g, ' ').slice(0, 80);
   const label = !interactive ? '' : e.getAttribute('aria-label') || e.labels?.[0]?.innerText
     || e.innerText || e.placeholder || (['on', ''].includes(buttonText) ? '' : buttonText)
     || e.title || e.name || e.id || '';
+  let beside = '', nearest = BESIDE_PX;
+  if (!interactive) for (const c of document.querySelectorAll(CONTROLS)) {
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height || getComputedStyle(c).visibility !== 'visible') continue;
+    const away = Math.hypot(Math.max(r.x - x, 0, x - r.right), Math.max(r.y - y, 0, y - r.bottom));
+    if (away <= nearest) {
+      nearest = away;
+      beside = tidy(c.getAttribute('aria-label') || c.innerText || c.value || c.id || '') || c.tagName.toLowerCase();
+    }
+  }
   const options = e.tagName === 'SELECT' && !e.disabled
     ? [...e.options].filter(o => !o.disabled).map(o => o.label.trim()) : [];
   let nearby = e.getAttribute('aria-label') || e.labels?.[0]?.innerText || '';
@@ -71,9 +84,8 @@ TARGET_JS = """([x, y, selected]) => {
     nearby = e.parentElement.innerText;
   const hints = {type: e.type || 'text', autocomplete: e.getAttribute('autocomplete') || '',
     label: nearby, placeholder: e.placeholder || '', name: e.getAttribute('name') || '', id: e.id || ''};
-  return {key: path.join('.'), label: label.trim().replace(/\\s+/g, ' ').slice(0, 80),
-    interactive, editable, options, hints};
-}"""
+  return {key: path.join('.'), label: tidy(label), interactive, editable, options, beside, hints};
+}""".replace("BESIDE_PX", str(BESIDE_PX))
 
 
 LIST_JS = """([x, y]) => {
@@ -93,6 +105,7 @@ class Target:
     interactive: bool
     editable: bool
     options: tuple[str, ...] = ()  # of a list: the browser draws them outside the screenshot
+    beside: str = ""  # the control that was narrowly missed
 
 
 @dataclass(frozen=True)
@@ -106,6 +119,14 @@ class Result:
     typed: str = ""  # what really went into the field
     note: str = ""  # why nothing was done, for the persona
     repeat: bool = False  # the same action had already led to the same state
+
+
+def open_browser(playwright: Playwright) -> Browser:
+    """The full browser can use the graphics card, which pages with a 3D scene need badly."""
+    try:
+        return playwright.chromium.launch(channel="chromium")
+    except Error:
+        return playwright.chromium.launch()
 
 
 @dataclass(frozen=True)

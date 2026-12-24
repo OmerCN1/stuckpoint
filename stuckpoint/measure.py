@@ -92,6 +92,13 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
         reported |= {s.number for s in clicks}
         target = clicks[0].result.target
         where = f"“{target.label}” öğesine" if target.label else "Aynı öğeye"
+        if target.beside:
+            findings.append(replace(_finding(
+                "missed_click",
+                f"Kişi “{target.beside}” öğesinin yanına {len(clicks)} kez bastı, öğenin kendisine değil. Bu kişinin kendi hatası.",
+                "Sitede bir şey değiştirmen gerekmez.", clicks[REPEAT_LIMIT - 1], target.beside,
+            ), persona_mistake=True))
+            continue
         fix = (
             "Bir koşul eksik olduğu için çalışmıyorsa bunu yanında yaz ve eksik yeri göster. "
             "Koşul yoksa bu öğenin gerçekten çalıştığını kontrol et."
@@ -130,7 +137,9 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
             "Görev bu bağlantıda bitiyorsa başarı işareti olarak bu adresi yaz.",
             left[-1], left[-1].result.target.label if left[-1].result.target else "",
         )]
-    cause = next((i for i, f in enumerate(findings) if f.url == last.url), None)
+    cause = next(
+        (i for i, f in enumerate(findings) if f.url == last.url and not f.persona_mistake), None
+    )
     if outcome == "claimed_done":
         message = "Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok."
         if cause is not None:

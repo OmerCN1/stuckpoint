@@ -174,3 +174,15 @@ def test_a_link_to_another_site_is_not_a_failure():
 def test_success_sign_can_be_the_address_of_another_site():
     sign = SuccessSign("https://www.example.org/education/")
     assert sign.present(OUT, "") and not sign.present(PAGE, "")
+
+
+def test_clicking_beside_a_button_is_the_personas_own_miss():
+    miss = Target("p1", "", interactive=False, editable=False, beside="İncele")
+    (f,) = find_problems([step(i, miss) for i in range(1, 5)], "completed")
+    assert f.kind == "missed_click" and f.persona_mistake
+    assert "“İncele”" in f.message and "4 kez" in f.message and "kendi hatası" in f.message
+
+
+def test_running_out_of_steps_is_not_hidden_inside_a_miss():
+    miss = Target("p1", "", interactive=False, editable=False, beside="İncele")
+    assert kinds(find_problems([step(i, miss) for i in range(1, 5)], "step_limit")) == ["missed_click", "step_limit"]

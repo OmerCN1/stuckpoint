@@ -268,7 +268,7 @@ function pileUp(steps) {
   const seen = {};
   return steps.map(s => {
     const r = s.result, t = r?.target;
-    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length) return 0;
+    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length || t.beside) return 0;
     const key = s.url + ' ' + t.key;
     return seen[key] = (seen[key] || 0) + 1;
   });
@@ -390,7 +390,7 @@ function report(run, turn) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = !['repeated_click', 'external_link'].includes(f.kind);
+  spot.hidden = !['repeated_click', 'missed_click', 'external_link'].includes(f.kind);
   spot.style.left = (step?.x ?? 0) / 10 + '%';
   spot.style.top = (step?.y ?? 0) / 10 + '%';
   const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${PEOPLE[person.persona].of} ${f.step}. adımını oynatıcıda göster`, onclick: () => {

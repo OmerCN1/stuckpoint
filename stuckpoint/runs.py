@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Error, sync_playwright
 
-from stuckpoint.browser import SIZES, BrowserDriver
+from stuckpoint.browser import SIZES, BrowserDriver, open_browser
 from stuckpoint.config import Settings
 from stuckpoint.measure import SuccessSign
 from stuckpoint.personas import PERSONAS
@@ -77,6 +77,8 @@ class RunManager:
 
     def start(self, given: RunInput, settings: Settings) -> str:
         with self._lock:
+            if self._active and self._active.ended.is_set():
+                self._active.thread.join(15)  # only its browser is still closing
             if self._active and self._active.thread.is_alive():
                 raise Busy
             run_id = f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
@@ -139,7 +141,7 @@ class RunManager:
 class _ActiveRun:
     def __init__(self, run_id: str, given: RunInput, folder: Path, client):
         self.id, self.input, self.folder, self.client = run_id, given, folder, client
-        self.stop, self.checked = threading.Event(), threading.Event()
+        self.stop, self.checked, self.ended = (threading.Event() for _ in range(3))
         self.start_error = ""
         self.created = datetime.now().isoformat(timespec="seconds")
         self.thread = threading.Thread(target=self._work, daemon=True)
@@ -147,7 +149,7 @@ class _ActiveRun:
     def _work(self):
         try:
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch()
+                browser = open_browser(playwright)
                 self._check_site(browser)
                 self._save("running")
                 self.checked.set()
@@ -203,4 +205,6 @@ class _ActiveRun:
         data = {"id": self.id, "created": self.created, "status": status, "error": error, **asdict(self.input)}
         draft = self.folder / "run.json.new"
         draft.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        if status != "running":
+            self.ended.set()
         os.replace(draft, self.folder / "run.json")

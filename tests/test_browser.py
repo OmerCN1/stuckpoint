@@ -1,7 +1,8 @@
 import pytest
+from playwright.sync_api import Error
 
 from stuckpoint.actions import Action
-from stuckpoint.browser import SIZES, Size
+from stuckpoint.browser import SIZES, Size, open_browser
 
 ROWS = {
     "dead": 35, "live": 85, "external": 135, "popup": 185, "external-popup": 235,
@@ -58,6 +59,29 @@ def test_same_element_has_the_same_target_key(driver):
 def test_click_on_empty_space_is_not_interactive(driver):
     r = driver.perform(Action("click", "", 900, 900))
     assert r.changed is False and r.target.interactive is False
+
+
+def test_click_just_beside_a_control_names_that_control(driver):
+    r = driver.perform(Action("click", "", 270, 50))  # 20 pixels right of "Etkisiz"
+    assert r.target.interactive is False and r.target.beside == "Etkisiz"
+    assert driver.perform(Action("click", "", 900, 900)).target.beside == ""
+    assert driver.perform(click("dead")).target.beside == ""
+
+
+def test_browser_opens_even_without_the_full_build():
+    calls = []
+
+    class Chromium:
+        def launch(self, **options):
+            calls.append(options)
+            if options:
+                raise Error("Chromium distribution 'chromium' is not found")
+            return "plain"
+
+    class Playwright:
+        chromium = Chromium()
+
+    assert open_browser(Playwright()) == "plain" and calls == [{"channel": "chromium"}, {}]
 
 
 def test_typing_replaces_the_old_value(driver):
