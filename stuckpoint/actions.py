@@ -3,7 +3,20 @@ import json
 from dataclasses import dataclass
 
 POINT_ACTIONS = {"click", "type"}
-ACTIONS = POINT_ACTIONS | {"scroll_down", "scroll_up", "back", "done", "give_up"}
+ACTIONS = POINT_ACTIONS | {"choose", "scroll_down", "scroll_up", "back", "done", "give_up"}
+
+REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "thought": {"type": "string"},
+        "action": {"type": "string", "enum": sorted(ACTIONS)},
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "text": {"type": "string"},
+    },
+    "required": ["thought", "action", "x", "y", "text"],
+    "additionalProperties": False,
+}
 
 
 class InvalidReply(ValueError):
@@ -33,12 +46,14 @@ def parse_reply(reply: str) -> Action:
         raise InvalidReply(f"unknown action: {kind!r}")
     if not isinstance(thought, str) or not isinstance(text, str):
         raise InvalidReply("thought and text must be strings")
+    if kind in ("type", "choose") and not text:
+        raise InvalidReply(f"{kind} needs text")
+    if kind == "choose":
+        return Action(kind, thought, text=text)
     if kind not in POINT_ACTIONS:
         return Action(kind, thought)
     x, y = data.get("x"), data.get("y")
     for value in (x, y):
         if type(value) is not int or not 0 <= value <= 1000:
             raise InvalidReply(f"coordinate outside 0-1000: {value!r}")
-    if kind == "type" and not text:
-        raise InvalidReply("nothing to type")
     return Action(kind, thought, x, y, text if kind == "type" else "")

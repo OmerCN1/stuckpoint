@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Browser, Error, Page
 
 from stuckpoint.actions import Action
+from stuckpoint.fields import personal_kind
+from stuckpoint.text import fold
 
 VIEWPORT = {"width": 1000, "height": 700}
 SCROLL_PX = 450
@@ -54,14 +56,29 @@ TARGET_JS = """([x, y]) => {
   }
   if (e.tagName === 'IFRAME') path.push('at', Math.round(x / 20), Math.round(y / 20));
   const notText = ['button', 'submit', 'reset', 'image', 'checkbox', 'radio', 'file', 'range', 'color'];
-  const editable = e.isContentEditable || e.tagName === 'TEXTAREA'
-    || (e.tagName === 'INPUT' && !notText.includes(e.type));
+  const editable = !e.disabled && !e.readOnly && (e.isContentEditable || e.tagName === 'TEXTAREA'
+    || (e.tagName === 'INPUT' && !notText.includes(e.type)));
   const buttonText = e.tagName === 'INPUT' && !editable ? e.value : '';
   const label = !interactive ? '' : e.getAttribute('aria-label') || e.labels?.[0]?.innerText
     || e.innerText || e.placeholder || (['on', ''].includes(buttonText) ? '' : buttonText)
     || e.title || e.name || e.id || '';
+  const options = e.tagName === 'SELECT' && !e.disabled
+    ? [...e.options].filter(o => !o.disabled).map(o => o.label.trim()) : [];
+  let nearby = e.getAttribute('aria-label') || e.labels?.[0]?.innerText || '';
+  if (!nearby && !e.placeholder && e.parentElement?.innerText?.length < 60)
+    nearby = e.parentElement.innerText;
+  const hints = {type: e.type || 'text', autocomplete: e.getAttribute('autocomplete') || '',
+    label: nearby, placeholder: e.placeholder || '', name: e.getAttribute('name') || '', id: e.id || ''};
   return {key: path.join('.'), label: label.trim().replace(/\\s+/g, ' ').slice(0, 80),
-    interactive, editable};
+    interactive, editable, options, hints};
+}"""
+
+
+LIST_JS = """([x, y]) => {
+  let e = document.elementFromPoint(x, y);
+  while (e?.shadowRoot?.elementFromPoint(x, y) && e.shadowRoot.elementFromPoint(x, y) !== e)
+    e = e.shadowRoot.elementFromPoint(x, y);
+  return e.closest('select');
 }"""
 
 
@@ -73,6 +90,7 @@ class Target:
     label: str
     interactive: bool
     editable: bool
+    options: tuple[str, ...] = ()  # of a list: the browser draws them outside the screenshot
 
 
 @dataclass(frozen=True)
@@ -83,6 +101,8 @@ class Result:
     target: Target | None = None
     blocked_url: str | None = None
     dialogs: list[str] = field(default_factory=list)
+    typed: str = ""  # what really went into the field
+    note: str = ""  # why nothing was done, for the persona
 
 
 def origin(url: str) -> tuple:
@@ -93,11 +113,13 @@ def origin(url: str) -> tuple:
 class BrowserDriver:
     """One persona's browser. It starts clean and stays on the origin it was given."""
 
-    def __init__(self, browser: Browser, url: str):
+    def __init__(self, browser: Browser, url: str, identity: dict[str, str]):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError(f"Not a web address: {url!r}")
         self._origin = origin(url)
+        self._identity = identity
+        self._open_list = None
         self._blocked: str | None = None
         self._dialogs: list[str] = []
         self._pages: list[Page] = []
@@ -138,20 +160,31 @@ class BrowserDriver:
         page_before = self.page
         url_before = self.page.url
         before = self._snapshot()
-        target = None
+        target, typed, note = None, "", ""
+        open_list, self._open_list = self._open_list, None
 
         if action.kind in ("click", "type"):
             x = min(action.x / 1000 * VIEWPORT["width"], VIEWPORT["width"] - 1)
             y = min(action.y / 1000 * VIEWPORT["height"], VIEWPORT["height"] - 1)
             found = self.page.evaluate(TARGET_JS, [x, y])
-            target = Target(**found) if found else None
+            hints = found.pop("hints") if found else None
+            target = Target(**{**found, "options": tuple(found["options"])}) if found else None
             self.page.mouse.move(x, y)
             time.sleep(POLL)
             before = [(shape, now[1]) for (shape, _), now in zip(before, self._snapshot())]
-            self.page.mouse.click(x, y)
+            if target and target.options:
+                # A real click would open the system's own menu, which no screenshot shows.
+                self._open_list = self.page.evaluate_handle(LIST_JS, [x, y]).as_element()
+                self._open_list.focus()
+            else:
+                self.page.mouse.click(x, y)
             if action.kind == "type" and target and target.editable:
-                self.page.keyboard.press("ControlOrMeta+A")
-                self.page.keyboard.type(action.text)
+                typed, note = self._text_for(hints, action.text)
+                if typed:
+                    self.page.keyboard.press("ControlOrMeta+A")
+                    self.page.keyboard.type(typed)
+        elif action.kind == "choose":
+            note = self._choose(open_list, action.text)
         elif action.kind == "scroll_down":
             self.page.mouse.wheel(0, SCROLL_PX)
         elif action.kind == "scroll_up":
@@ -171,7 +204,27 @@ class BrowserDriver:
             self.page is not page_before or _differs(before, self._snapshot())
         )
         self._last_url = self.page.url
-        return Result(changed, target, self._blocked, list(self._dialogs))
+        return Result(changed, target, self._blocked, list(self._dialogs), typed, note)
+
+    def _text_for(self, hints: dict, asked: str) -> tuple[str, str]:
+        """Personal fields only ever get the persona's fake value."""
+        kind = personal_kind(hints)
+        if kind is None:
+            return asked, ""
+        if kind not in self._identity:
+            return "", "You have no made-up value for this field, so it was left as it is."
+        return self._identity[kind], ""
+
+    def _choose(self, open_list, wanted: str) -> str:
+        if open_list is None:
+            return "No list is open. Click a list first."
+        options = open_list.evaluate("e => [...e.options].map(o => [o.index, o.label, o.disabled])")
+        names = [(i, fold(label)) for i, label, disabled in options if not disabled]
+        matches = [i for i, name in names if name == fold(wanted)]
+        if not matches:
+            return f"“{wanted[:60]}” is not in the list."
+        open_list.select_option(index=matches[0])
+        return ""
 
     def _wait(self, reacted):
         """Wait for a first reaction, then for the page to stop changing."""

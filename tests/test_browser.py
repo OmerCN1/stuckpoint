@@ -136,3 +136,56 @@ def test_visible_text_leaves_out_hidden_text(driver):
 def test_only_web_addresses_can_be_opened(open_driver, url):
     with pytest.raises(ValueError):
         open_driver(url)
+
+
+FIELDS = {"name": 35, "search": 85, "city": 135, "off": 185}
+
+
+def at(name, kind="click", text=""):
+    return Action(kind, "", 100, round(FIELDS[name] / 700 * 1000), text)
+
+
+@pytest.fixture
+def form(open_driver, site):
+    return open_driver(site.url + "/fields.html", {"name": "Mert Örnek"})
+
+
+def test_personal_field_gets_the_fake_value_whatever_was_asked(form):
+    r = form.perform(at("name", "type", "Gerçek Kişi"))
+    assert form.page.input_value("#name") == r.typed == "Mert Örnek"
+
+
+def test_search_field_gets_the_models_text(form):
+    r = form.perform(at("search", "type", "mavi kupa"))
+    assert form.page.input_value("#search") == r.typed == "mavi kupa"
+
+
+def test_personal_field_without_a_fake_value_stays_empty(open_driver, site):
+    d = open_driver(site.url + "/fields.html")
+    r = d.perform(at("name", "type", "Gerçek Kişi"))
+    assert d.page.input_value("#name") == "" and r.typed == "" and r.note
+
+
+def test_clicking_a_list_reports_its_options_and_one_can_be_chosen(form):
+    r = form.perform(at("city"))
+    assert r.target.options == ("Seçiniz", "Ankara", "İzmir")
+    r = form.perform(Action("choose", "", text="izmir"))
+    assert r.changed and form.page.input_value("#city") == "35"
+
+
+def test_choosing_something_not_in_the_list_does_nothing(form):
+    form.perform(at("city"))
+    r = form.perform(Action("choose", "", text="Paris"))
+    assert not r.changed and r.note and form.page.input_value("#city") == ""
+
+
+def test_choosing_needs_an_open_list(form):
+    r = form.perform(Action("choose", "", text="Ankara"))
+    assert not r.changed and r.note
+    form.perform(at("city"))
+    form.perform(at("search"))
+    assert form.perform(Action("choose", "", text="Ankara")).note
+
+
+def test_disabled_list_offers_nothing(form):
+    assert form.perform(at("off")).target.options == ()

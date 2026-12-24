@@ -3,16 +3,10 @@ from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlsplit
 
 from stuckpoint.browser import Result
+from stuckpoint.text import fold
 
 MEASURED = "Ölçüldü"
 REPEAT_LIMIT = 3
-
-
-def _fold(text: str) -> str:
-    """Ignore case and spacing. All forms of I are one letter: CSS uppercasing mixes them."""
-    for i in "İIı":
-        text = text.replace(i, "i")
-    return " ".join(text.casefold().split())
 
 
 class SuccessSign:
@@ -26,7 +20,7 @@ class SuccessSign:
 
     def present(self, url: str, text: str) -> bool:
         if not self.is_url:
-            return _fold(self.value) in _fold(text)
+            return fold(self.value) in fold(text)
         want, have = urlsplit(self.value), urlsplit(url)
         if want.netloc and (want.scheme, want.netloc) != (have.scheme, have.netloc):
             return False
@@ -49,6 +43,7 @@ class StepRecord:
     x: int | None = None  # 0-1000, only for click and type
     y: int | None = None
     error: str = ""
+    seconds: float = 0  # how long the model took
 
 
 @dataclass(frozen=True)
@@ -72,6 +67,7 @@ def _is_dead_click(step: StepRecord) -> bool:
     return bool(
         step.kind == "click" and r and r.target
         and not r.changed and not r.blocked_url and not r.target.editable
+        and not r.target.options
     )
 
 

@@ -86,6 +86,15 @@ def test_blocked_links_to_other_sites_are_not_dead_clicks():
     assert find_problems(steps, "gave_up") == []
 
 
+def test_opening_a_list_is_not_a_dead_click():
+    city = Target("s1", "Şehir", interactive=True, editable=False, options=("Ankara",))
+    assert find_problems([step(i, city) for i in range(1, 5)], "gave_up") == []
+
+
+def test_model_failure_is_not_blamed_on_the_site():
+    assert find_problems([step(1)], "model_error") == []
+
+
 def test_same_button_on_different_pages_is_counted_separately():
     steps = [step(1), step(2), step(3, url=PAGE + "2")]
     assert find_problems(steps, "gave_up") == []
