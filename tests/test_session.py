@@ -1,10 +1,13 @@
 """Whole sessions driven by replies recorded from a real qwen3-vl:8b run."""
 import json
+import threading
+import time
 
 import pytest
 
 from stuckpoint.measure import SuccessSign
 from stuckpoint.model import ModelError
+from stuckpoint.comment import COMMENT_SCHEMA
 from stuckpoint.personas import MERT, NERMIN
 from stuckpoint.session import SignAlreadyPresent, run_persona, run_session
 
@@ -106,9 +109,14 @@ class FakeClient:
     def __init__(self, ask):
         self.replay, self.pictures = ask, []
 
-    def ask(self, system, user, picture):
+    def ask(self, system, user, picture, schema=None):
+        if schema is COMMENT_SCHEMA:
+            self.comment_prompt = user
+            return self.comment
         self.pictures.append(picture)
         return self.replay(picture, [])
+
+    comment = json.dumps({"struggled": True, "why": "Düğme cevap vermedi.", "fix": "Eksik alanı göster."})
 
 
 def test_nermin_is_shown_the_blurred_picture_and_the_clear_one_is_saved(
@@ -128,3 +136,45 @@ def test_mert_runs_out_of_steps_after_ten(chromium, site, recording, tmp_path):
     c = FakeClient(recording("step_limit"))
     r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
     assert r.outcome == "step_limit" and len(r.steps) == 10
+    assert r.findings[-1].label == "Modelin yorumu"
+    assert (r.findings[-1].message, r.findings[-1].fix) == ("Düğme cevap vermedi.", "Eksik alanı göster.")
+    assert "not completed" in c.comment_prompt
+
+
+@pytest.mark.parametrize(
+    "comment", ["bozuk", '{"struggled": false, "why": "Kolaydı", "fix": ""}', '{"struggled": true}']
+)
+def test_no_complaint_or_a_broken_comment_adds_no_finding(chromium, site, recording, tmp_path, comment):
+    c = FakeClient(recording("false_done"))
+    c.comment = comment
+    r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
+    assert kinds(r) == ["claimed_done_without_sign"]
+
+
+def test_log_can_be_followed_while_the_session_runs(open_driver, site, recording, tmp_path):
+    replay, seen = recording("false_done"), []
+
+    def ask(*args):
+        seen.append(json.loads((tmp_path / "log.json").read_text()))
+        return replay(*args)
+
+    run(open_driver, site, ask, tmp_path)
+    assert [len(log["steps"]) for log in seen] == [0, 1, 2, 3]
+    assert seen[2]["outcome"] is None and seen[2]["current"] == {"number": 3, "screenshot": "step-03.png"}
+    assert json.loads((tmp_path / "log.json").read_text())["current"] is None
+
+
+def test_stopping_does_not_wait_for_the_model(chromium, site, tmp_path):
+    stop, release = threading.Event(), threading.Event()
+
+    class SlowClient:
+        def ask(self, *args):
+            threading.Timer(0.3, stop.set).start()
+            release.wait(30)
+
+    start = time.monotonic()
+    r = run_persona(
+        chromium, SlowClient(), MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path, stop.is_set
+    )
+    release.set()
+    assert r.outcome == "stopped" and r.findings == [] and time.monotonic() - start < 5

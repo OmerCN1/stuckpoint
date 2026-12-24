@@ -56,10 +56,13 @@ class Finding:
     step: int
     screenshot: str
     thought: str
+    fix: str
 
 
-def _finding(kind: str, message: str, step: StepRecord, place: str = "") -> Finding:
-    return Finding(kind, MEASURED, message, place, step.url, step.number, step.screenshot, step.thought)
+def _finding(kind: str, message: str, fix: str, step: StepRecord, place: str = "") -> Finding:
+    return Finding(
+        kind, MEASURED, message, place, step.url, step.number, step.screenshot, step.thought, fix
+    )
 
 
 def _is_dead_click(step: StepRecord) -> bool:
@@ -81,19 +84,31 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
             continue
         target = clicks[0].result.target
         where = f"“{target.label}” öğesine" if target.label else "Aynı öğeye"
+        fix = (
+            "Bir koşul eksik olduğu için çalışmıyorsa bunu yanında yaz ve eksik yeri göster. "
+            "Koşul yoksa bu öğenin gerçekten çalıştığını kontrol et."
+        )
         if not target.interactive:
             where = "Sayfada tıklanabilir olmayan bir yere"
+            fix = "Kişi burayı tıklanabilir sandı. Tıklanabilir yap ya da öyle görünmesini engelle."
         findings.append(_finding(
             "repeated_click", f"{where} {len(clicks)} kez basıldı, sayfa hiç değişmedi.",
-            clicks[REPEAT_LIMIT - 1], target.label,
+            fix, clicks[REPEAT_LIMIT - 1], target.label,
         ))
     if steps and outcome == "claimed_done":
-        findings.append(_finding(
-            "claimed_done_without_sign",
-            "Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok.", steps[-1],
-        ))
+        message = "Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok."
+        fix = "İşlemin tamamlanıp tamamlanmadığını ekranda açıkça yaz."
+        if not findings:  # nothing on the site held the persona up
+            message += " Sitede takıldığı bir yer ölçülmedi, bu kişinin kendi hatası olabilir."
+            fix = "Önce denemeyi izle. Kişi erken bıraktıysa sitede bir şey değiştirmen gerekmez."
+        findings.append(_finding("claimed_done_without_sign", message, fix, steps[-1]))
     if steps and outcome == "step_limit":
+        message = f"{len(steps)} adımlık hak bitti, görev tamamlanmadı."
+        if wasted := sum(s.kind == "invalid" for s in steps):
+            message += f" Bu adımların {wasted} tanesinde model kullanılabilir bir cevap vermedi."
         findings.append(_finding(
-            "step_limit", f"{len(steps)} adımlık hak bitti, görev tamamlanmadı.", steps[-1],
+            "step_limit", message,
+            "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.",
+            steps[-1],
         ))
     return findings

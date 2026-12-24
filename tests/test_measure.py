@@ -110,5 +110,17 @@ def test_claiming_done_without_the_sign_is_a_finding():
     assert kinds(found) == ["claimed_done_without_sign"] and found[0].label == "Ölçüldü"
 
 
+def test_done_without_being_stuck_is_worded_as_a_possible_mistake_of_the_persona():
+    alone = find_problems([step(1, None, kind="done")], "claimed_done")[0]
+    assert "kendi hatası olabilir" in alone.message
+    stuck = find_problems([step(i) for i in range(1, 4)] + [step(4, None, kind="done")], "claimed_done")
+    assert "kendi hatası" not in stuck[1].message
+
+
+def test_every_finding_suggests_a_fix():
+    found = find_problems([step(i, t) for t in (BUTTON, EMPTY) for i in range(1, 4)], "step_limit")
+    assert len(found) == 3 and all(f.fix for f in found)
+
+
 def test_running_out_of_steps_is_a_finding():
     assert kinds(find_problems([step(1)], "step_limit")) == ["step_limit"]

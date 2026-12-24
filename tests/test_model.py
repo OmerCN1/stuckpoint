@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from stuckpoint.config import ConfigError, load_settings
+from stuckpoint.config import DEFAULT_MODEL, ConfigError, load_settings
 from stuckpoint.model import ModelClient, ModelError
 
 RECORDINGS = Path(__file__).parent / "recordings"
@@ -40,7 +40,7 @@ def client(config, *answers):
 
 def test_without_a_file_the_local_model_is_used(tmp_path):
     s = load_settings(tmp_path / "missing.toml")
-    assert (s.provider, s.model) == ("ollama", "qwen3-vl:8b")
+    assert (s.provider, s.model) == ("ollama", DEFAULT_MODEL)
     assert s.base_url == "http://127.0.0.1:11434/v1"
     assert s.leaves_computer is False and s.tested is True
 
@@ -50,7 +50,7 @@ def test_sends_text_and_screenshot_and_returns_the_reply(tmp_path):
     assert json.loads(c.ask("system", "user", b"png"))["action"] == "click"
     body = json.loads(seen[0].content)
     assert str(seen[0].url) == "http://127.0.0.1:11434/v1/chat/completions"
-    assert body["model"] == "qwen3-vl:8b" and body["messages"][0]["content"] == "system"
+    assert body["model"] == DEFAULT_MODEL and body["messages"][0]["content"] == "system"
     text, image = body["messages"][1]["content"]
     assert text["text"] == "user"
     assert image["image_url"]["url"] == "data:image/png;base64,cG5n"

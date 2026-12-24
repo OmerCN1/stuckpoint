@@ -129,7 +129,8 @@ class BrowserDriver:
             self._context.on("page", self._add_page)
             self._context.route("**/*", self._guard)
             self._context.new_page()
-            self.page.goto(url)
+            response = self.page.goto(url)
+            self.first_status = response.status if response else 200
             self._origin = origin(self.page.url)  # follow http -> https or www redirects
             self._last_url = self.page.url
         except BaseException:
