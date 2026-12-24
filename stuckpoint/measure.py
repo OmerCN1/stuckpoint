@@ -1,4 +1,5 @@
 """What the tool decides by itself, without asking the model."""
+from collections import Counter
 from dataclasses import dataclass, replace
 from urllib.parse import parse_qsl, urlsplit
 
@@ -6,6 +7,7 @@ from stuckpoint.browser import Result
 from stuckpoint.text import fold
 
 MEASURED = "Ölçüldü"
+UNSURE = "Belirsiz"
 REPEAT_LIMIT = 3
 DID = {
     "click": "Tıkladı", "type": "Yazdı", "choose": "Listeden seçti", "scroll_down": "Aşağı kaydırdı",
@@ -84,21 +86,34 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
     """One finding per problem: an ending caused by a dead spot belongs to that spot's finding."""
     findings, reported = [], set()
     dead: dict[tuple, list[StepRecord]] = {}
-    for s in filter(_is_dead_click, steps):
-        dead.setdefault((s.url, s.result.target.key), []).append(s)
+    missed: dict[str, list[StepRecord]] = {}
+    clicks = list(filter(_is_dead_click, steps))
+    # A control that was meant even once is dead however the other presses were worded.
+    meant = {(s.url, s.result.target.key) for s in clicks if s.result.intent == "match"}
+    for s in clicks:
+        off = s.result.intent == "miss" or s.result.target.beside
+        if off and (s.url, s.result.target.key) not in meant:
+            missed.setdefault(s.url, []).append(s)
+            reported.add(s.number)  # nor is it a loop
+        else:
+            dead.setdefault((s.url, s.result.target.key), []).append(s)
+    for clicks in missed.values():
+        if len(clicks) < REPEAT_LIMIT:
+            continue
+        names = Counter(s.result.wanted or s.result.target.beside for s in clicks)
+        name = names.most_common(1)[0][0]
+        findings.append(replace(_finding(
+            "missed_click",
+            f"Kişi “{name}” öğesine basmak istedi ama {len(clicks)} kez başka bir yere bastı. "
+            "Bu kişinin kendi hatası, sitenin değil.",
+            "Sitede bir şey değiştirmen gerekmez.", clicks[REPEAT_LIMIT - 1], name,
+        ), persona_mistake=True))
     for clicks in dead.values():
         if len(clicks) < REPEAT_LIMIT:
             continue
         reported |= {s.number for s in clicks}
         target = clicks[0].result.target
         where = f"“{target.label}” öğesine" if target.label else "Aynı öğeye"
-        if target.beside:
-            findings.append(replace(_finding(
-                "missed_click",
-                f"Kişi “{target.beside}” öğesinin yanına {len(clicks)} kez bastı, öğenin kendisine değil. Bu kişinin kendi hatası.",
-                "Sitede bir şey değiştirmen gerekmez.", clicks[REPEAT_LIMIT - 1], target.beside,
-            ), persona_mistake=True))
-            continue
         fix = (
             "Bir koşul eksik olduğu için çalışmıyorsa bunu yanında yaz ve eksik yeri göster. "
             "Koşul yoksa bu öğenin gerçekten çalıştığını kontrol et."
@@ -106,10 +121,13 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
         if not target.interactive:
             where = "Sayfada tıklanabilir olmayan bir yere"
             fix = "Kişi burayı tıklanabilir sandı. Tıklanabilir yap ya da öyle görünmesini engelle."
-        findings.append(_finding(
-            "repeated_click", f"{where} {len(clicks)} kez basıldı, sayfa hiç değişmedi.",
-            fix, clicks[REPEAT_LIMIT - 1], target.label,
-        ))
+        message = f"{where} {len(clicks)} kez basıldı, sayfa hiç değişmedi."
+        sure = (clicks[0].url, target.key) in meant
+        if not sure:
+            message += " Kişinin gerçekten buraya basmak isteyip istemediği anlaşılmıyor."
+            fix = "Önce denemeyi izle. " + fix
+        found = _finding("repeated_click", message, fix, clicks[REPEAT_LIMIT - 1], target.label)
+        findings.append(found if sure else replace(found, label=UNSURE))
     if not steps:
         return findings
     repeats = [

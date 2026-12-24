@@ -10,6 +10,7 @@ PAGE = "http://127.0.0.1/odeme"
 
 
 def step(n, target=BUTTON, changed=False, kind="click", url=PAGE, **more):
+    more.setdefault("intent", "match")
     return StepRecord(n, kind, f"düşünce {n}", url, Result(changed, target, **more), f"step-{n:02}.png")
 
 
@@ -176,13 +177,46 @@ def test_success_sign_can_be_the_address_of_another_site():
     assert sign.present(OUT, "") and not sign.present(PAGE, "")
 
 
-def test_clicking_beside_a_button_is_the_personas_own_miss():
-    miss = Target("p1", "", interactive=False, editable=False, beside="İncele")
-    (f,) = find_problems([step(i, miss) for i in range(1, 5)], "completed")
+def miss(n, target=EMPTY, wanted="Contact", **more):
+    return step(n, target, intent="miss", wanted=wanted, **more)
+
+
+def test_wanting_one_thing_and_hitting_another_is_the_personas_own_miss():
+    other = Target("p2", "", interactive=False, editable=False)
+    steps = [miss(1), miss(2, other, repeat=True), miss(3, repeat=True), miss(4, other, repeat=True)]
+    (f,) = find_problems(steps, "completed")
     assert f.kind == "missed_click" and f.persona_mistake
-    assert "“İncele”" in f.message and "4 kez" in f.message and "kendi hatası" in f.message
+    assert "“Contact”" in f.message and "4 kez" in f.message and "kendi hatası" in f.message
 
 
-def test_running_out_of_steps_is_not_hidden_inside_a_miss():
-    miss = Target("p1", "", interactive=False, editable=False, beside="İncele")
-    assert kinds(find_problems([step(i, miss) for i in range(1, 5)], "step_limit")) == ["missed_click", "step_limit"]
+def test_a_near_miss_without_a_name_is_the_personas_own_too():
+    near = Target("p1", "", interactive=False, editable=False, beside="İncele")
+    (f,) = find_problems([step(i, near, intent="unsure") for i in range(1, 5)], "completed")
+    assert f.kind == "missed_click" and "“İncele”" in f.message
+
+
+def test_misses_are_no_loop_and_hide_no_ending():
+    found = find_problems([miss(i, repeat=i > 1) for i in range(1, 6)], "step_limit")
+    assert kinds(found) == ["missed_click", "step_limit"]
+
+
+def test_a_dead_button_that_was_meant_stays_measured():
+    (f,) = find_problems([step(1), step(2, intent="unsure"), step(3, intent="unsure")], "gave_up")
+    assert f.kind == "repeated_click" and f.label == "Ölçüldü"
+
+
+@pytest.mark.parametrize("target", [BUTTON, EMPTY])
+def test_a_dead_place_nobody_can_say_was_meant_is_unsure(target):
+    (f,) = find_problems([step(i, target, intent="unsure") for i in range(1, 4)], "gave_up")
+    assert f.kind == "repeated_click" and f.label == "Belirsiz" and not f.persona_mistake
+
+
+def test_a_button_that_was_meant_once_is_dead_for_every_press():
+    steps = [step(1), miss(2, BUTTON, "Kayıt kodu"), miss(3, BUTTON, "Kayıt kodu")]
+    (f,) = find_problems(steps, "gave_up")
+    assert f.kind == "repeated_click" and f.label == "Ölçüldü" and "3 kez" in f.message
+
+
+def test_a_button_that_was_never_meant_is_a_miss():
+    (f,) = find_problems([miss(i, BUTTON, "Contact") for i in range(1, 4)], "gave_up")
+    assert f.kind == "missed_click" and f.persona_mistake

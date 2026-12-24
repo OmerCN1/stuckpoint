@@ -310,3 +310,17 @@ def test_going_back_and_forth_is_a_repeat(busy):
 
 def test_back_with_nowhere_to_go_is_a_repeat(busy):
     assert [busy("back").repeat for _ in range(3)] == [False, True, True]
+
+
+def test_result_says_whether_the_named_control_was_hit(driver):
+    def press(thought, row):
+        return driver.perform(Action("click", thought, 100, round(row / 0.7)))
+
+    hit = press("'Etkisiz' düğmesine basıyorum", 35)
+    assert (hit.intent, hit.wanted) == ("match", "Etkisiz")
+    other = press("'Etkili' düğmesine basıyorum", 35)
+    assert (other.intent, other.wanted) == ("miss", "Etkili")
+    far = driver.perform(Action("click", "'Etkili' düğmesine basıyorum", 900, 900))
+    assert (far.intent, far.wanted) == ("miss", "Etkili")
+    assert press("Basıyorum", 35).intent == "unsure"
+    assert driver.page.inner_text("#out") == ""  # the click is never moved to the named control

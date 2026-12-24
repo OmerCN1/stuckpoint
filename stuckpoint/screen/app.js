@@ -268,7 +268,7 @@ function pileUp(steps) {
   const seen = {};
   return steps.map(s => {
     const r = s.result, t = r?.target;
-    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length || t.beside) return 0;
+    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length || r.intent === 'miss' || (t.beside && r.intent !== 'match')) return 0;
     const key = s.url + ' ' + t.key;
     return seen[key] = (seen[key] || 0) + 1;
   });
@@ -380,11 +380,16 @@ function report(run, turn) {
       el('div', {class: 'players'}, players.map(p => p.node)),
       el('section', {class: 'findings'}, el('h2', {}, 'Bulgular'),
         el('p', {class: 'quiet'}, findings.length
-          ? '“Ölçüldü” yazanları araç kendisi gördü. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
+          ? '“Ölçüldü” yazanları araç kendisi gördü. “Belirsiz” yazanlarda kişinin niyeti anlaşılmadı. “Kişinin hatası” sitenin sorunu değildir. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
           : complete ? 'Bu denemede takılma ölçülmedi. Bu, sitede sorun olmadığını kanıtlamaz.' : 'Deneme tamamlanmadığı için bulgu yok.'),
         findings),
     ] : []),
     el('p', {class: 'limits quiet'}, LIMITS));
+}
+
+function tagOf(f) {
+  if (f.persona_mistake) return el('span', {class: 'tag opinion'}, 'Kişinin hatası');
+  return el('span', {class: `tag ${f.label === 'Ölçüldü' ? 'measured' : 'opinion'}`}, f.label);
 }
 
 function finding(run, person, f, itsPlayer) {
@@ -404,7 +409,7 @@ function finding(run, person, f, itsPlayer) {
   return el('article', {class: `finding ${person.persona}`},
     picked,
     el('div', {},
-      el('p', {}, el('span', {class: `tag ${f.kind === 'comment' ? 'opinion' : 'measured'}`}, f.label),
+      el('p', {}, tagOf(f),
         el('strong', {class: 'who'}, person.persona)),
       el('h3', {}, f.message),
       el('dl', {},

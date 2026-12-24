@@ -7,6 +7,7 @@ from playwright.sync_api import Browser, Error, Page, Playwright
 
 from stuckpoint.actions import Action
 from stuckpoint.fields import personal_kind
+from stuckpoint.intent import compare
 from stuckpoint.text import fold
 
 SCROLL_PART = 0.64  # of the window height
@@ -68,13 +69,19 @@ TARGET_JS = """([x, y, selected]) => {
     || e.innerText || e.placeholder || (['on', ''].includes(buttonText) ? '' : buttonText)
     || e.title || e.name || e.id || '';
   let beside = '', nearest = BESIDE_PX;
-  if (!interactive) for (const c of document.querySelectorAll(CONTROLS)) {
+  const nameOf = c => tidy(c.getAttribute('aria-label') || c.labels?.[0]?.innerText || c.innerText
+    || c.placeholder || (c.type === 'button' || c.type === 'submit' ? c.value : '') || '');
+  const controls = [];
+  for (const c of document.querySelectorAll(CONTROLS)) {
     const r = c.getBoundingClientRect();
     if (!r.width || !r.height || getComputedStyle(c).visibility !== 'visible') continue;
+    if (r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && controls.length < 300)
+      controls.push(nameOf(c));
+    if (interactive) continue;
     const away = Math.hypot(Math.max(r.x - x, 0, x - r.right), Math.max(r.y - y, 0, y - r.bottom));
     if (away <= nearest) {
       nearest = away;
-      beside = tidy(c.getAttribute('aria-label') || c.innerText || c.value || c.id || '') || c.tagName.toLowerCase();
+      beside = nameOf(c) || c.tagName.toLowerCase();
     }
   }
   const options = e.tagName === 'SELECT' && !e.disabled
@@ -82,9 +89,10 @@ TARGET_JS = """([x, y, selected]) => {
   let nearby = e.getAttribute('aria-label') || e.labels?.[0]?.innerText || '';
   if (!nearby && !e.placeholder && e.parentElement?.innerText?.length < 60)
     nearby = e.parentElement.innerText;
+  const text = interactive || (e.innerText ?? '').length > 80 ? '' : tidy(e.innerText ?? '');
   const hints = {type: e.type || 'text', autocomplete: e.getAttribute('autocomplete') || '',
     label: nearby, placeholder: e.placeholder || '', name: e.getAttribute('name') || '', id: e.id || ''};
-  return {key: path.join('.'), label: tidy(label), interactive, editable, options, beside, hints};
+  return {key: path.join('.'), label: tidy(label), interactive, editable, options, beside, hints, controls, text};
 }""".replace("BESIDE_PX", str(BESIDE_PX))
 
 
@@ -119,6 +127,8 @@ class Result:
     typed: str = ""  # what really went into the field
     note: str = ""  # why nothing was done, for the persona
     repeat: bool = False  # the same action had already led to the same state
+    intent: str = ""  # of a click: "match", "miss" or "unsure", see intent.py
+    wanted: str = ""  # the control the persona named
 
 
 def open_browser(playwright: Playwright) -> Browser:
@@ -205,7 +215,7 @@ class BrowserDriver:
         before = self._snapshot()
         self._note_moving(before)
         start = before
-        target, typed, note = None, "", ""
+        target, typed, note, intent, wanted = None, "", "", "", ""
         open_list, self._open_list = self._open_list, None
 
         if action.kind in ("click", "type"):
@@ -215,8 +225,10 @@ class BrowserDriver:
             # Someone who has just clicked a field types without pointing at it again.
             selected = action.kind == "type" and action.x == action.y == 0
             found = self.page.evaluate(TARGET_JS, [x, y, selected])
-            hints = found.pop("hints") if found else None
+            hints, controls, text = (found.pop(k) if found else None for k in ("hints", "controls", "text"))
             target = Target(**{**found, "options": tuple(found["options"])}) if found else None
+            if target and action.kind == "click":
+                intent, wanted = compare(action.thought, target.label, text, controls)
             if not selected:
                 self.page.mouse.move(x, y)
                 time.sleep(POLL)
@@ -262,7 +274,7 @@ class BrowserDriver:
         self._last_url = self.page.url
         what = (action.kind, target.key if target else "", typed or action.text)
         repeat = self._seen_before(url_before, start, what, now)
-        return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat)
+        return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat, intent, wanted)
 
     def _note_moving(self, now: list[dict]):
         """Whatever changed while the persona was only looking changes by itself."""

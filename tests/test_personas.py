@@ -83,3 +83,12 @@ def test_an_old_list_is_not_offered_again():
 def test_prompt_says_neutrally_that_a_repeat_brought_nothing_new():
     _, user = build_prompt(MERT, "görev", [step(1), step(2, result=Result(True, repeat=True))])
     assert user.count("brought nothing new") == 1
+
+
+def test_prompt_says_neutrally_what_a_click_landed_on():
+    picture = Target("p", "", False, False)
+    _, user = build_prompt(MERT, "görev", [step(1, result=Result(False, picture, intent="miss", wanted="Contact"))])
+    assert "landed on a spot that is not a button or link" in user and "Contact" not in user
+    play = Target("b", "Play", True, False)
+    _, user = build_prompt(MERT, "görev", [step(1, result=Result(True, play, intent="miss", wanted="Contact"))])
+    assert "landed on “Play”" in user and "Contact" not in user

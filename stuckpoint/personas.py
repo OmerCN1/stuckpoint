@@ -99,6 +99,9 @@ def _describe(step: StepRecord) -> str:
         parts += [f"The page said: {message[:200]}" for message in r.dialogs]
         if r.blocked_url:
             parts.append("That link leads to another site, so you stayed here.")
+        if step.kind == "click" and r.target and (r.intent == "miss" or not r.target.interactive):
+            spot = f"“{r.target.label}”" if r.target.label else "a spot that is not a button or link"
+            parts.append(f"That click landed on {spot}.")
         if r.repeat:
             parts.append("You had done this before, and it brought nothing new.")
         if r.note:
