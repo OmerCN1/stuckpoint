@@ -1,0 +1,105 @@
+import pytest
+
+from stuckpoint.browser import Result, Target
+from stuckpoint.measure import StepRecord, SuccessSign, find_problems
+
+BUTTON = Target("b1", "Siparişi tamamla", interactive=True, editable=False)
+FIELD = Target("i1", "Ad soyad", interactive=True, editable=True)
+EMPTY = Target("p1", "", interactive=False, editable=False)
+PAGE = "http://127.0.0.1/odeme"
+
+
+def step(n, target=BUTTON, changed=False, kind="click", url=PAGE):
+    return StepRecord(n, kind, f"düşünce {n}", url, Result(changed, target), f"step-{n:02}.png")
+
+
+def kinds(findings):
+    return [f.kind for f in findings]
+
+
+@pytest.mark.parametrize(
+    "sign, text",
+    [
+        ("Siparişiniz alındı", "Teşekkürler\nSiparişiniz   alındı\n1042"),
+        ("siparişiniz alındı", "SİPARİŞİNİZ ALINDI"),
+        ("Siparişiniz alındı", "SIPARIŞINIZ ALINDI"),
+    ],
+)
+def test_text_sign_ignores_case_and_spacing(sign, text):
+    assert SuccessSign(sign).present(PAGE, text)
+
+
+def test_text_sign_absent():
+    assert not SuccessSign("Siparişiniz alındı").present(PAGE, "Teslimat bilgileri")
+
+
+@pytest.mark.parametrize(
+    "sign, url, expected",
+    [
+        ("/tamam", "http://a.test/tamam", True),
+        ("/tamam", "http://a.test/tamam/?no=5#x", True),
+        ("/tamam", "http://a.test/tamam-degil", False),
+        ("/tamam?ok=1", "http://a.test/tamam?no=5&ok=1", True),
+        ("/tamam?ok=1", "http://a.test/tamam", False),
+        ("http://a.test/tamam", "http://a.test/tamam", True),
+        ("http://a.test/tamam", "http://b.test/tamam", False),
+    ],
+)
+def test_url_sign(sign, url, expected):
+    assert SuccessSign(sign).present(url, "") is expected
+
+
+def test_empty_sign_is_refused():
+    with pytest.raises(ValueError):
+        SuccessSign("  ")
+
+
+def test_three_dead_clicks_are_one_finding():
+    found = find_problems([step(i) for i in range(1, 6)], "gave_up")
+    assert kinds(found) == ["repeated_click"]
+    f = found[0]
+    assert f.label == "Ölçüldü" and f.place == "Siparişi tamamla"
+    assert "5 kez" in f.message
+    assert (f.step, f.screenshot, f.thought) == (3, "step-03.png", "düşünce 3")
+
+
+def test_two_dead_clicks_are_not_enough():
+    assert find_problems([step(1), step(2)], "gave_up") == []
+
+
+def test_clicks_that_change_the_page_do_not_count():
+    assert find_problems([step(i, changed=True) for i in range(1, 6)], "completed") == []
+
+
+def test_dead_clicks_count_across_other_steps():
+    steps = [step(1), step(2), step(3, FIELD, True, "type"), step(4)]
+    assert kinds(find_problems(steps, "completed")) == ["repeated_click"]
+
+
+def test_clicking_into_a_text_field_is_not_a_dead_click():
+    assert find_problems([step(i, FIELD) for i in range(1, 5)], "gave_up") == []
+
+
+def test_blocked_links_to_other_sites_are_not_dead_clicks():
+    blocked = Result(False, BUTTON, blocked_url="http://other.test/")
+    steps = [StepRecord(i, "click", "", PAGE, blocked, "s.png") for i in range(1, 5)]
+    assert find_problems(steps, "gave_up") == []
+
+
+def test_same_button_on_different_pages_is_counted_separately():
+    steps = [step(1), step(2), step(3, url=PAGE + "2")]
+    assert find_problems(steps, "gave_up") == []
+
+
+def test_place_without_a_control_is_described_as_such():
+    f = find_problems([step(i, EMPTY) for i in range(1, 4)], "gave_up")[0]
+    assert "tıklanabilir olmayan" in f.message
+
+
+def test_claiming_done_without_the_sign_is_a_finding():
+    found = find_problems([step(1, None, kind="done")], "claimed_done")
+    assert kinds(found) == ["claimed_done_without_sign"] and found[0].label == "Ölçüldü"
+
+
+def test_running_out_of_steps_is_a_finding():
+    assert kinds(find_problems([step(1)], "step_limit")) == ["step_limit"]
