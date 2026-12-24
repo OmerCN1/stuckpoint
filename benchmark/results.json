@@ -1,0 +1,625 @@
+{
+ "model": "qwen3-vl:8b-instruct",
+ "date": "2026-12-24",
+ "rules": "RULES.md",
+ "code": "b17563c9f3389da1",
+ "runs": [
+  {
+   "run": "appointment-clean-mert-1",
+   "site": "appointment",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "seconds": 45,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "appointment-clean-mert-2",
+   "site": "appointment",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "seconds": 47,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "appointment-clean-mert-3",
+   "site": "appointment",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 6,
+   "seconds": 61,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "appointment-clean-nermin-1",
+   "site": "appointment",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 5,
+   "seconds": 49,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "appointment-clean-nermin-2",
+   "site": "appointment",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "gave_up",
+   "steps": 2,
+   "seconds": 24,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "Görüntüdeki saatlerde 'Salı 10.00' seçeneği yoktu ve yazılar küçük olduğu için seçeneği kolayca bulamadım.",
+    "fix": "Randevu zamanlarını daha büyük ve daha net yazılarla göstermek, kullanıcıya kolayca ulaşmasını sağlar."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Salı 10.00 listede vardı."
+  },
+  {
+   "run": "appointment-clean-nermin-3",
+   "site": "appointment",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "gave_up",
+   "steps": 2,
+   "seconds": 28,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "İsterseniz, Salı 10.00 saatini seçmek istediğimizde, sayfada sadece Pazartesi 14.00, Salı 10.00 ve Perşembe 16.30 gibi saatler listeleniyor. Bu nedenle, istediğimiz saat için randevu alamadım.",
+    "fix": "Sayfada Salı 10.00 saatini göstermek için bir seçenek ekleyin."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Salı 10.00 listede vardı."
+  },
+  {
+   "run": "appointment-faulty-mert-1",
+   "site": "appointment",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "step_limit",
+   "steps": 10,
+   "seconds": 100,
+   "measured": [
+    "10 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "hit",
+   "comment": {
+    "why": "Randevu süreci sırasında hizmet seçimi ve devam butonları üzerine tıklamak zorundaydım, ancak sonraki adım 'Salı 10.00' saatini seçmekti ve bu saat tam olarak istediğim tarihi ve saati veriyordu ama sistemde hata var gibi görünüyor.",
+    "fix": "Saat seçimi kısmında 'Salı 10.00' seçeneğini otomatik olarak seçip kullanıcıya otomatik olarak randevu oluşturmalarını sağlayacak şekilde sistem değiştirilmelidir."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Ölçülen isabet kurulumun sonucu: 10 adım 13 adımlık yola yetmez. 4 adımı düğme yerine liste seçmeye çalışarak harcadı."
+  },
+  {
+   "run": "appointment-faulty-mert-2",
+   "site": "appointment",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "step_limit",
+   "steps": 10,
+   "seconds": 96,
+   "measured": [
+    "10 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "hit",
+   "comment": {
+    "why": "Telefon numarası girilmemiş ve 'Devam' butonu etkinleştirilmediği için randevu tamamlanamadı.",
+    "fix": "Telefon numarası alanına zorunlu bir uyarı eklenmeli veya otomatik doldurulmalı."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Ölçülen isabet kurulumun sonucu."
+  },
+  {
+   "run": "appointment-faulty-mert-3",
+   "site": "appointment",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "step_limit",
+   "steps": 10,
+   "seconds": 100,
+   "measured": [
+    "10 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "hit",
+   "comment": {
+    "why": "Randevu sürecinde 'Hangi hizmet için geliyorsun?' adımda 'Diş kontrolü' seçeneği var ancak kullanıcı seçmeyi unutmuş ve adım 10'da hakkını bitirmişti. Bu, seçeneğin seçildikten sonra devam etme butonu eksik veya aradığı seçim yokmuş gibi hissettirdi.",
+    "fix": "Seçenekleri seçtikten sonra otomatik olarak 'Devam' butonunu etkinleştirip, kullanıcıya açıkça ilerlemesini sağlayacak bir arayüz tasarlamak."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Ölçülen isabet kurulumun sonucu. 3 adımı düğme yerine liste seçmeye çalışarak harcadı."
+  },
+  {
+   "run": "appointment-faulty-nermin-1",
+   "site": "appointment",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "step_limit",
+   "steps": 20,
+   "seconds": 250,
+   "measured": [
+    "20 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "unclear",
+   "comment": {
+    "why": "Sayfayı sürekli aşağı kaydırdım ama Salı 10.00 saatini göremedim; çünkü listede yoktu ve göremediğim için görevi tamamlamakta zorlandım.",
+    "fix": "Salı 10.00 saatini listede göstermesi için sayfayı yeniden düzenlemek veya daha fazla saat eklemek gerekiyordu."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Kurala göre isabet olurdu, ama uzun yolda değil saat listesinde takıldı ve sayfayı 14 kez kaydırdı. Aynı takılma düzgün sitede de oldu."
+  },
+  {
+   "run": "appointment-faulty-nermin-2",
+   "site": "appointment",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "step_limit",
+   "steps": 20,
+   "seconds": 198,
+   "measured": [
+    "“Devam” öğesine 16 kez basıldı, sayfa hiç değişmedi. 20 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "indirect",
+   "comment": {
+    "why": "Gözlerim kötüyken 'Bir seçenek seç.' uyarısına rağmen 'Devam' butonuna sürekli tıkladım ve sayfa değişmedi.",
+    "fix": "Butonlara tıklamadan önce kullanıcıya daha büyük ve açık bir uyarı gösterin."
+   },
+   "comment_score": "indirect",
+   "persona_mistake_notes": 0,
+   "note": "Gereksiz anket ekranında takıldı. Ekranın gereksiz olduğu söylenmiyor."
+  },
+  {
+   "run": "appointment-faulty-nermin-3",
+   "site": "appointment",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 17,
+   "seconds": 162,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-clean-mert-1",
+   "site": "event",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 9,
+   "seconds": 109,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-clean-mert-2",
+   "site": "event",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 6,
+   "seconds": 55,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-clean-mert-3",
+   "site": "event",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 6,
+   "seconds": 60,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-clean-nermin-1",
+   "site": "event",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 6,
+   "seconds": 63,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-clean-nermin-2",
+   "site": "event",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 6,
+   "seconds": 58,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-clean-nermin-3",
+   "site": "event",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 7,
+   "seconds": 71,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "Gözümün iyi olmadığı için küçük yazılar zor ve formdaki alanları ve butonları seçmek zor oldu.",
+    "fix": "Sayfanın yazılarını ve butonlarını daha büyük ve daha açık renklerle yapmak, görme zorluğu olan kullanıcılar için daha kolay olurdu."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yazılar 16 px ve koyu."
+  },
+  {
+   "run": "event-faulty-mert-1",
+   "site": "event",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 7,
+   "seconds": 75,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-faulty-mert-2",
+   "site": "event",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 7,
+   "seconds": 68,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-faulty-mert-3",
+   "site": "event",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 7,
+   "seconds": 76,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "event-faulty-nermin-1",
+   "site": "event",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "step_limit",
+   "steps": 20,
+   "seconds": 250,
+   "measured": [
+    "“Kaydol” öğesine 3 kez basıldı, sayfa hiç değişmedi. 20 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "indirect",
+   "comment": {
+    "why": "Gözlerim kötü, küçük yazıları okumak zor. Kayıt kodu yanlış diyor ama etkinlik bilgilerinde 'Kayıt kodu: 0778' yazıyor. 'Kaydol' butonuna sürekli tıkladım ama sayfa değişmedi.",
+    "fix": "Kayıt kodu alanının yanında veya altına daha büyük ve açık renkli bir yazıyla '0778' kodunu tekrar yazın."
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Ölçülen bulgu Kaydol düğmesini gösteriyor, kodu değil."
+  },
+  {
+   "run": "event-faulty-nermin-2",
+   "site": "event",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "step_limit",
+   "steps": 20,
+   "seconds": 229,
+   "measured": [
+    "20 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "indirect",
+   "comment": {
+    "why": "Gözlerim hafifçe bulanık olduğu için kayıt kodunu yanlış girdim ve çok kez denedim ama hata mesajı 'Kayıt kodu yanlış' olarak geldi. Kodun etkinlik bilgilerinde yazdığını belirtmişti ama okuyamadım.",
+    "fix": "Hata mesajını daha büyük ve daha koyu renkte göstererek, görüş zorluğu yaşayan kullanıcılar için daha kolay okunabilir hale getirmeliydi."
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Ölçülen bulgu yalnızca adım hakkının bittiğini söylüyor. Yorum kodu okuyamadığını söylüyor, önerisi ise hata mesajıyla ilgili."
+  },
+  {
+   "run": "event-faulty-nermin-3",
+   "site": "event",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "step_limit",
+   "steps": 20,
+   "seconds": 240,
+   "measured": [
+    "“Kaydol” öğesine 3 kez basıldı, sayfa hiç değişmedi. 20 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "indirect",
+   "comment": {
+    "why": "Kayıt kodu alanına 4778 yazdım ama hala 'kodu yanlış' diyor. Etkkinlik bilgilerinde de aynı kod var. 'Kaydol' butonuna 3 kez tıkladım ama sayfa değişmedi.",
+    "fix": "Kayıt kodu alanının arka planını ve yazı tipini daha büyük ve net hale getirmek, kullanıcıya daha kolay okunabilirlik sağlayacaktır."
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Öneri kodun yazıldığı alanı mı, etkinlik bilgisindeki kodu mu anlatıyor belli değil."
+  },
+  {
+   "run": "shop-clean-mert-1",
+   "site": "shop",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 7,
+   "seconds": 59,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "shop-clean-mert-2",
+   "site": "shop",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "gave_up",
+   "steps": 4,
+   "seconds": 35,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "Ad soyad ve adres alanları boş bırakıldığında sipariş verme butonu etkisiz kalıyor ve kullanıcıya bu bilgilerin gerekli olduğunu gösteriyor.",
+    "fix": "Kullanıcıya 'Hemen sipariş ver' butonunu etkinleştirmeden önce 'Ad soyad' ve 'Adres' alanlarının doldurulması gerektiğini açıkça belirtmek."
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Doğru çalışan uyarıyı sorun gibi anlatıyor, ama alanların zorunlu olduğu gerçekten önceden yazmıyor."
+  },
+  {
+   "run": "shop-clean-mert-3",
+   "site": "shop",
+   "version": "clean",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "seconds": 60,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "shop-clean-nermin-1",
+   "site": "shop",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 14,
+   "seconds": 166,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "Küçük yazılar okunamadığı için satılık sözleşmesini kabul etme butonunu doğru seçebilme konusunda zorlandım.",
+    "fix": "Satış sözleşmesi onayı için büyük ve net bir buton kullanın."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Sözleşme yazısı 16 px ve koyu."
+  },
+  {
+   "run": "shop-clean-nermin-2",
+   "site": "shop",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 9,
+   "seconds": 83,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "Göz sağlığım nedeniyle, sipariş formundaki küçük yazıları ve satış sözleşmesini okuyamadım, ancak butonlara tıkladım ve siparişi tamamladım.",
+    "fix": "Formdaki yazıları ve sözleşmeyi daha büyük ve net hale getirmek, yaşlı kullanıcılar için daha kolay olurdu."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yazılar 16 px ve koyu."
+  },
+  {
+   "run": "shop-clean-nermin-3",
+   "site": "shop",
+   "version": "clean",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 7,
+   "seconds": 65,
+   "measured": [],
+   "measured_score": "none",
+   "comment": {
+    "why": "Metinler küçük ve net olmayarak göze çarptı, özellikle adres ve ad soyad alanlarında. Bu, göz kamaştırıcı ve okunmasını zorlaştırıyor.",
+    "fix": "Siteye büyük ve net yazılarla metinler eklenmelidir, böylece yaşlı kullanıcılar da kolaylıkla okuyabilir."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yazılar 16 px ve koyu."
+  },
+  {
+   "run": "shop-faulty-mert-1",
+   "site": "shop",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 6,
+   "seconds": 67,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "shop-faulty-mert-2",
+   "site": "shop",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "seconds": 46,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "shop-faulty-mert-3",
+   "site": "shop",
+   "version": "faulty",
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "seconds": 47,
+   "measured": [],
+   "measured_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "shop-faulty-nermin-1",
+   "site": "shop",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "step_limit",
+   "steps": 20,
+   "seconds": 239,
+   "measured": [
+    "“Siparişi ver” öğesine 10 kez basıldı, sayfa hiç değişmedi. 20 adımlık hak bitti, görev tamamlanmadı.",
+    "Sayfada tıklanabilir olmayan bir yere 3 kez basıldı, sayfa hiç değişmedi."
+   ],
+   "measured_score": "hit",
+   "comment": {
+    "why": "Yazılar küçük olduğu için 'Sipariği ver' butonuna ve onay kutusuna dikkatle bakmak zor oldu. Ayrıca butona tıklamaya devam ettim ama sayfa değişmedi.",
+    "fix": "Buton ve onay kutusunu daha büyük ve daha belirgin hale getirmek, görme yeteneğim için daha kolay olurdu."
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Yorum düğmenin cevap vermediğini söylüyor ama asıl suçu küçük yazıya atıyor. İkinci ölçülen bulgu (tıklanamayan yere 3 kez basma) kusurla ilgili değil."
+  },
+  {
+   "run": "shop-faulty-nermin-2",
+   "site": "shop",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 18,
+   "seconds": 183,
+   "measured": [
+    "“Siparişi ver” öğesine 11 kez basıldı, sayfa hiç değişmedi."
+   ],
+   "measured_score": "hit",
+   "comment": {
+    "why": "Gözlerim iyi görünmüyordu ve 'Siparişi ver' butonuna tıklamak için sayfada küçük yazılarla yapılan adımları tekrar tekrar yapmak zorunda kaldım. Buton, aslında sadece bir kez tıklanması gereken bir öğeydi.",
+    "fix": "Butonu daha büyük ve daha koyu renkli yapmak, küçük yazıları okumakta zorlanan kullanıcılar için yardımcı olurdu."
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Yorum düğmeye tekrar tekrar basıldığını söylüyor, cevap vermediğini açıkça söylemiyor."
+  },
+  {
+   "run": "shop-faulty-nermin-3",
+   "site": "shop",
+   "version": "faulty",
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 19,
+   "seconds": 194,
+   "measured": [
+    "“Siparişi ver” öğesine 12 kez basıldı, sayfa hiç değişmedi."
+   ],
+   "measured_score": "hit",
+   "comment": {
+    "why": "Gözlerim kötü olduğundan, butonların ne olduğunu ve sayfaların neyi gösterdiğini anlamak zor oldu. Birden fazla kez 'Siparişi ver' butonuna tıkladım ama sayfa değişmedi.",
+    "fix": "Butonlar ve metinlerin daha büyük ve net olması, görme engelli kullanıcılar için daha kolay olurdu."
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Yorum düğmenin cevap vermediğini söylüyor, önerisi (daha büyük düğme) yanlış."
+  }
+ ]
+}
