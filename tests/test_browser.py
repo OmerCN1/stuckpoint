@@ -1,0 +1,138 @@
+import pytest
+
+from stuckpoint.actions import Action
+
+ROWS = {
+    "dead": 35, "live": 85, "external": 135, "popup": 185, "external-popup": 235,
+    "alert": 285, "redirect": 335, "field": 385, "colour": 435, "card": 585,
+}
+
+
+def click(name):
+    return Action("click", "", 100, round(ROWS[name] / 700 * 1000))
+
+
+@pytest.fixture
+def driver(open_driver, site, other_site):
+    site.redirect_to = other_site.url + "/thanks.html"
+    return open_driver(f"{site.url}/actions.html?other={other_site.url}")
+
+
+def test_screenshot_is_a_png_of_the_viewport(driver):
+    png = driver.screenshot()
+    assert png.startswith(b"\x89PNG")
+    assert int.from_bytes(png[16:20]) == 1000 and int.from_bytes(png[20:24]) == 700
+
+
+def test_dead_button_changes_nothing_despite_its_focus_style(driver):
+    r = driver.perform(click("dead"))
+    assert r.changed is False
+    assert r.target.label == "Etkisiz" and r.target.interactive
+
+
+def test_hover_style_is_not_a_change(driver):
+    assert driver.perform(click("card")).changed is False
+
+
+def test_text_change_is_seen(driver):
+    assert driver.perform(click("live")).changed is True
+
+
+def test_colour_only_change_is_seen(driver):
+    assert driver.perform(click("colour")).changed is True
+
+
+def test_same_element_has_the_same_target_key(driver):
+    a = driver.perform(click("dead"))
+    b = driver.perform(Action("click", "", 150, 52))
+    c = driver.perform(click("live"))
+    assert a.target.key == b.target.key != c.target.key
+
+
+def test_click_on_empty_space_is_not_interactive(driver):
+    r = driver.perform(Action("click", "", 900, 900))
+    assert r.changed is False and r.target.interactive is False
+
+
+def test_typing_replaces_the_old_value(driver):
+    r = driver.perform(Action("type", "", 100, 550, "Deneme Kisi"))
+    assert r.changed and r.target.editable
+    assert driver.page.input_value("#field") == "Deneme Kisi"
+
+
+def test_typing_into_a_button_does_not_press_keys(driver):
+    r = driver.perform(Action("type", "", 100, round(85 / 7 * 10), "a b"))
+    assert driver.page.inner_text("#out") == "Tıklama 1"  # only the click itself
+    assert r.target.editable is False
+
+
+def test_scroll_changes_what_is_on_screen(driver):
+    assert driver.perform(Action("scroll_down", "")).changed is True
+    assert driver.page.evaluate("scrollY") > 0
+    driver.perform(Action("scroll_up", ""))
+    assert driver.perform(Action("scroll_up", "")).changed is False
+
+
+def test_link_to_another_site_is_blocked(driver, site, other_site):
+    r = driver.perform(click("external"))
+    assert r.blocked_url == other_site.url + "/thanks.html"
+    assert driver.page.url.startswith(site.url + "/actions.html")
+    assert other_site.hits == []
+
+
+def test_redirect_to_another_site_returns_to_the_last_page(driver, site):
+    r = driver.perform(click("redirect"))
+    assert r.blocked_url
+    assert driver.page.url.startswith(site.url + "/actions.html")
+
+
+def test_popup_on_the_same_site_is_followed_and_back_returns(driver, site):
+    assert driver.perform(click("popup")).changed is True
+    assert driver.page.url == site.url + "/thanks.html"
+    driver.perform(Action("back", ""))
+    assert driver.page.url.startswith(site.url + "/actions.html")
+
+
+def test_popup_to_another_site_is_closed(driver, site, other_site):
+    r = driver.perform(click("external-popup"))
+    assert r.blocked_url
+    assert driver.page.url.startswith(site.url + "/actions.html")
+    assert other_site.hits == []
+
+
+def test_alert_counts_as_a_response_and_is_recorded(driver):
+    r = driver.perform(click("alert"))
+    assert r.dialogs == ["Ad gerekli"] and r.changed is True
+
+
+def test_slow_answer_is_not_mistaken_for_no_answer(driver):
+    driver.page.evaluate("""() => {
+      document.getElementById('dead').onclick = async () => {
+        await fetch('/slow'); document.getElementById('out').textContent = 'Geldi';
+      };
+    }""")
+    assert driver.perform(click("dead")).changed is True
+
+
+def test_late_redirect_to_another_site_is_never_shown(driver, site, other_site):
+    driver.page.evaluate("setTimeout(() => location.href = '/redirect-external', 50)")
+    driver.page.wait_for_url(other_site.url + "/**")
+    driver.screenshot()
+    assert driver.page.url.startswith(site.url + "/actions.html")
+
+
+def test_back_on_the_first_page_stays_there(driver, site):
+    r = driver.perform(Action("back", ""))
+    assert r.changed is False
+    assert driver.page.url.startswith(site.url + "/actions.html")
+
+
+def test_visible_text_leaves_out_hidden_text(driver):
+    assert "Etkisiz" in driver.visible_text()
+    assert "Gizli yazı" not in driver.visible_text()
+
+
+@pytest.mark.parametrize("url", ["file:///etc/hosts", "javascript:alert(1)", "örnek"])
+def test_only_web_addresses_can_be_opened(open_driver, url):
+    with pytest.raises(ValueError):
+        open_driver(url)

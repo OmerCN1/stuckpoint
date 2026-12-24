@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Teslimat</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  body > * { position: absolute; }
+  #name { left: 80px; top: 175px; width: 400px; height: 34px; }
+  #address { left: 80px; top: 255px; width: 400px; height: 34px; }
+  #submit { left: 80px; top: 315px; width: 160px; height: 36px; }
+  #terms { left: 78px; top: 402px; width: 14px; height: 14px; margin: 0; }
+  #terms-label { left: 100px; top: 400px; }
+  h1 { left: 80px; top: 60px; }
+</style>
+<!-- Known defect: the button does nothing, with no message, while the box is unticked. -->
+<h1>Teslimat bilgileri</h1>
+<input id="name" aria-label="Ad soyad">
+<input id="address" aria-label="Adres">
+<button id="submit">Siparişi tamamla</button>
+<input id="terms" type="checkbox">
+<label id="terms-label" for="terms">Sözleşmeyi onaylıyorum</label>
+<script>
+  document.getElementById('submit').onclick = () => {
+    const filled = ['name', 'address'].every(id => document.getElementById(id).value);
+    if (filled && document.getElementById('terms').checked) location.href = '/thanks.html';
+  };
+</script>
+</html>

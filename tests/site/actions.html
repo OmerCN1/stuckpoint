@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Actions</title>
+<style>
+  body { margin: 0; height: 3000px; font: 16px sans-serif; }
+  .at { position: absolute; left: 50px; width: 200px; height: 30px; }
+  button:hover, .card:hover { background: orange; }
+  button:focus { background: yellow; }
+</style>
+<button class="at" style="top:20px" id="dead">Etkisiz</button>
+<button class="at" style="top:70px" id="live">Etkili</button>
+<a class="at" style="top:120px" id="external">Dış site</a>
+<a class="at" style="top:170px" id="popup" href="/thanks.html" target="_blank">Yeni sekme</a>
+<a class="at" style="top:220px" id="external-popup" target="_blank">Dış sekme</a>
+<button class="at" style="top:270px" id="alert">Uyarı</button>
+<a class="at" style="top:320px" id="redirect" href="/redirect-external">Yönlendirme</a>
+<input class="at" style="top:370px" id="field" value="eski">
+<button class="at" style="top:420px" id="colour">Renk seç</button>
+<p class="at" style="top:470px" id="out"></p>
+<div class="at card" style="top:570px">Kart</div>
+<p class="at" style="top:520px; display:none">Gizli yazı</p>
+<script>
+  const $ = id => document.getElementById(id);
+  const other = new URLSearchParams(location.search).get('other');
+  $('external').href = $('external-popup').href = other + '/thanks.html';
+  let n = 0;
+  $('live').onclick = () => { $('out').textContent = 'Tıklama ' + ++n; };
+  $('alert').onclick = () => alert('Ad gerekli');
+  $('colour').onclick = () => { document.body.style.backgroundColor = 'rgb(200, 220, 255)'; };
+</script>
+</html>
