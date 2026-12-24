@@ -5,11 +5,12 @@
 <style>
   body { margin: 0; font: 16px sans-serif; }
   body > * { position: absolute; }
-  #name { left: 80px; top: 175px; width: 400px; height: 34px; }
-  #address { left: 80px; top: 255px; width: 400px; height: 34px; }
-  #submit { left: 80px; top: 315px; width: 160px; height: 36px; }
-  #terms { left: 78px; top: 402px; width: 14px; height: 14px; margin: 0; }
-  #terms-label { left: 100px; top: 400px; }
+  /* In parts of the window, so that recorded clicks land at any window size. */
+  #name { left: 8vw; top: 25vh; width: 40vw; height: 34px; }
+  #address { left: 8vw; top: 36.4vh; width: 40vw; height: 34px; }
+  #submit { left: 8vw; top: 45vh; width: 16vw; height: 36px; }
+  #terms { left: 7.6vw; top: 57.2vh; width: 2vw; height: 2.4vh; margin: 0; }
+  #terms-label { left: 11vw; top: 57vh; }
   h1 { left: 80px; top: 60px; }
 </style>
 <!-- Known defect: the button does nothing, with no message, while the box is unticked. -->

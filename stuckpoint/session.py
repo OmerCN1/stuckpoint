@@ -10,7 +10,7 @@ from pathlib import Path
 from playwright.sync_api import Browser
 
 from stuckpoint.actions import POINT_ACTIONS, InvalidReply, parse_reply
-from stuckpoint.browser import BrowserDriver
+from stuckpoint.browser import SIZES, BrowserDriver, Size
 from stuckpoint.comment import COMMENT_SCHEMA, add_comment, build_comment_prompt
 from stuckpoint.measure import Finding, StepRecord, SuccessSign, find_problems
 from stuckpoint.model import ModelClient, ModelError
@@ -89,7 +89,8 @@ def run_session(
             number, action.kind, action.thought, url, result, name, action.text, *point,
             seconds=seconds,
         ))
-        if sign_present():
+        left_for = result.blocked_url if result else None
+        if sign_present() or (left_for and sign.is_url and sign.present(left_for, "")):
             outcome = "completed"
             break
         if ends:
@@ -104,6 +105,7 @@ def run_session(
 def run_persona(
     browser: Browser, client: ModelClient, persona: Persona, url: str, task: str,
     sign: SuccessSign, run_dir: Path, should_stop: Callable[[], bool] = lambda: False,
+    size: Size = SIZES["laptop"],
 ) -> SessionResult:
     """Let one persona try the task, seeing and typing only what the persona may."""
 
@@ -111,9 +113,10 @@ def run_persona(
         prompt = build_prompt(persona, task, steps)
         return _unless_stopped(lambda: client.ask(*prompt, persona.view(screenshot)), should_stop)
 
-    driver = BrowserDriver(browser, url, persona.identity)
+    driver = BrowserDriver(browser, url, persona.identity, size)
     try:
-        about = {"persona": persona.name, "blur": persona.blur, "url": url, "task": task}
+        about = {"persona": persona.name, "blur": persona.blur, "url": url, "task": task,
+                 "viewport": [size.width, size.height]}
         session = run_session(driver, ask, sign, persona.step_limit, run_dir, about)
     finally:
         driver.close()

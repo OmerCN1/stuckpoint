@@ -99,6 +99,8 @@ def _describe(step: StepRecord) -> str:
         parts += [f"The page said: {message[:200]}" for message in r.dialogs]
         if r.blocked_url:
             parts.append("That link leads to another site, so you stayed here.")
+        if r.repeat:
+            parts.append("You had done this before, and it brought nothing new.")
         if r.note:
             parts.append(r.note)
     return " ".join(parts)

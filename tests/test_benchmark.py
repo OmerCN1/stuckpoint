@@ -7,7 +7,7 @@ import benchmark.run
 from benchmark.run import jobs
 from benchmark.sites import ALL, SITES, VERSIONS, SiteServer
 from stuckpoint.actions import Action
-from stuckpoint.browser import BrowserDriver
+from stuckpoint.browser import SIZES, BrowserDriver
 from stuckpoint.measure import SuccessSign
 from stuckpoint.personas import MERT, NERMIN
 
@@ -37,7 +37,7 @@ def visit(chromium):
     drivers = []
     with SiteServer() as server:
         def _open(site, version):
-            driver = BrowserDriver(chromium, server.url(site, version), NERMIN.identity)
+            driver = BrowserDriver(chromium, server.url(site, version), NERMIN.identity, SIZES["laptop"])
             drivers.append(driver)
             return driver
         yield _open
@@ -49,9 +49,9 @@ def do(driver, kind, label, nth=0):
     control = driver.page.get_by_role("button", name=label, exact=True).or_(
         driver.page.get_by_label(label, exact=True)).nth(nth)
     box = control.bounding_box()
-    assert box and box["y"] + box["height"] <= 700, f"{label} is not visible without scrolling"
+    assert box and box["y"] + box["height"] <= 800, f"{label} is not visible without scrolling"
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    return driver.perform(Action(kind, "", round(x), round(y / 0.7), "4718"))
+    return driver.perform(Action(kind, "", round(x / 1.28), round(y / 0.8), "4718"))
 
 
 def finished(site, driver):

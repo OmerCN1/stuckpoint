@@ -7,6 +7,10 @@ from stuckpoint.text import fold
 
 MEASURED = "Ölçüldü"
 REPEAT_LIMIT = 3
+DID = {
+    "click": "Tıkladı", "type": "Yazdı", "choose": "Listeden seçti", "scroll_down": "Aşağı kaydırdı",
+    "scroll_up": "Yukarı kaydırdı", "back": "Geri döndü",
+}
 
 
 class SuccessSign:
@@ -78,13 +82,14 @@ def _is_dead_click(step: StepRecord) -> bool:
 
 def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
     """One finding per problem: an ending caused by a dead spot belongs to that spot's finding."""
-    findings = []
+    findings, reported = [], set()
     dead: dict[tuple, list[StepRecord]] = {}
     for s in filter(_is_dead_click, steps):
         dead.setdefault((s.url, s.result.target.key), []).append(s)
     for clicks in dead.values():
         if len(clicks) < REPEAT_LIMIT:
             continue
+        reported |= {s.number for s in clicks}
         target = clicks[0].result.target
         where = f"“{target.label}” öğesine" if target.label else "Aynı öğeye"
         fix = (
@@ -100,7 +105,31 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
         ))
     if not steps:
         return findings
+    repeats = [
+        s for s in steps
+        if s.result and s.result.repeat and not s.result.blocked_url and s.number not in reported
+    ]
+    if len(repeats) >= REPEAT_LIMIT:
+        done = list(dict.fromkeys(
+            DID.get(s.kind, s.kind) + (f": {s.result.target.label}" if s.result.target and s.result.target.label else "")
+            for s in repeats
+        ))
+        findings.append(replace(_finding(
+            "loop",
+            f"Kişi daha önce yaptığını {len(repeats)} kez yineledi ve yeni bir yere ulaşmadı ({', '.join(done[:3])}).",
+            "Bu sayfadan nereye gidileceği belli mi, bak. Kişi yolu bulamadıysa doğru bağlantıyı öne çıkar.",
+            repeats[REPEAT_LIMIT - 1],
+        ), url=repeats[-1].url))
     last = steps[-1]
+    left = [s for s in steps if s.result and s.result.blocked_url]
+    if left and not findings and outcome in ("claimed_done", "step_limit", "gave_up"):
+        # The tool, not the site or the persona, ended this path.
+        return [_finding(
+            "external_link",
+            f"Kişi dış siteye giden bağlantıya bastı ({left[-1].result.blocked_url}). Araç başka siteye geçmediği için deneme burada kaldı.",
+            "Görev bu bağlantıda bitiyorsa başarı işareti olarak bu adresi yaz.",
+            left[-1], left[-1].result.target.label if left[-1].result.target else "",
+        )]
     cause = next((i for i, f in enumerate(findings) if f.url == last.url), None)
     if outcome == "claimed_done":
         message = "Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok."

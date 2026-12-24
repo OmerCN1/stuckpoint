@@ -7,7 +7,7 @@ from stuckpoint.actions import REPLY_SCHEMA
 from stuckpoint.config import Settings
 
 TIMEOUT = 120
-MAX_TOKENS = 1500  # Ollama gives a request 4096 tokens in all; a picture and prompt need up to 2500
+MAX_TOKENS = 1200  # Ollama gives a request 4096 tokens in all; a picture and prompt need up to 2800
 ATTEMPTS = 2
 
 

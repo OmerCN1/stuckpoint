@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-from stuckpoint.browser import BrowserDriver
+from stuckpoint.browser import BrowserDriver, Size
 
 HERE = Path(__file__).parent
 
@@ -76,8 +76,8 @@ def chromium():
 def open_driver(chromium):
     drivers = []
 
-    def _open(url, identity=None):
-        driver = BrowserDriver(chromium, url, identity or {})
+    def _open(url, identity=None, size=Size(1000, 700)):
+        driver = BrowserDriver(chromium, url, identity or {}, size)
         drivers.append(driver)
         return driver
 

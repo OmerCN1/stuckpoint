@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Busy</title>
+<style>
+  body { margin: 0; height: 2000px; font: 16px sans-serif; }
+  .at { position: absolute; left: 50px; width: 200px; height: 30px; }
+</style>
+<!-- Something here changes all the time, whatever the visitor does. -->
+<p class="at" style="top:20px" id="clock">0</p>
+<button class="at" style="top:70px" id="dead">Etkisiz</button>
+<button class="at" style="top:120px" id="live">Etkili</button>
+<p class="at" style="top:170px" id="out">0</p>
+<a class="at" style="top:220px" href="/busy2.html">Diğer sayfa</a>
+<script>
+  let n = 0, m = 0;
+  setInterval(() => { document.getElementById('clock').textContent = ++n; }, 40);
+  document.getElementById('live').onclick = () => { document.getElementById('out').textContent = ++m; };
+</script>
+</html>

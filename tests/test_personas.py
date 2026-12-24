@@ -78,3 +78,8 @@ def test_an_old_list_is_not_offered_again():
     select = Target("s", "Şehir", True, False, options=("Ankara",))
     _, user = build_prompt(MERT, "görev", [step(1, result=Result(False, select)), step(2)])
     assert "Ankara" not in user
+
+
+def test_prompt_says_neutrally_that_a_repeat_brought_nothing_new():
+    _, user = build_prompt(MERT, "görev", [step(1), step(2, result=Result(True, repeat=True))])
+    assert user.count("brought nothing new") == 1

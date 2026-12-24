@@ -9,35 +9,34 @@ from stuckpoint.actions import Action
 from stuckpoint.fields import personal_kind
 from stuckpoint.text import fold
 
-VIEWPORT = {"width": 1000, "height": 700}
-SCROLL_PX = 450
+SCROLL_PART = 0.64  # of the window height
 RESPONSE_WAIT = 1.5  # seconds a page gets to start reacting
 SETTLE_WAIT = 3.0  # further seconds it gets to stop changing
 POLL = 0.15
 
-# What a person could see: structure (text, position, state) and colours apart, because
-# focus styles recolour a control without the page having reacted. In a focused control a new
+# What a person could see of each element: [shape, focused, colour, class and style]. Focus
+# styles recolour a control without the page having reacted, so in a focused control a new
 # colour only counts when its class or style attribute changed too.
 SNAPSHOT_JS = """() => {
-  const shape = [], colours = [], focused = document.activeElement;
-  const walk = root => {
-    for (const e of root.querySelectorAll('*')) {
-      if (e.shadowRoot) walk(e.shadowRoot);
-      const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-      if (!r.width || !r.height || s.visibility !== 'visible' || s.opacity === '0') continue;
-      const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data.trim()).join(' ');
-      const aria = ['expanded', 'selected', 'checked', 'pressed', 'invalid']
-        .map(a => e.getAttribute('aria-' + a));
-      shape.push([e.tagName, text, Math.round(r.x), Math.round(r.y), Math.round(r.width),
-        Math.round(r.height), e.value ?? '', e.checked ?? '', e.disabled ?? '',
-        e.currentSrc ?? '', ...aria].join('|'));
-      const inFocus = focused && focused !== document.body && focused.contains(e);
-      colours.push([!!inFocus, s.color + s.backgroundColor + s.backgroundImage,
-        e.getAttribute('class') + '|' + e.getAttribute('style')]);
-    }
-  };
-  walk(document);
-  return {shape: shape.join('\\n'), colours};
+  const seen = {}, focused = document.activeElement;
+  const walk = (root, prefix) => [...root.children].forEach((e, i) => {
+    const path = prefix + '.' + i;
+    if (e.shadowRoot) walk(e.shadowRoot, path + 's');
+    walk(e, path);
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (!r.width || !r.height || s.visibility !== 'visible' || s.opacity === '0') return;
+    const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data.trim()).join(' ');
+    const aria = ['expanded', 'selected', 'checked', 'pressed', 'invalid'].map(a => e.getAttribute('aria-' + a));
+    seen[path] = [
+      [e.tagName, text, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height),
+        e.value ?? '', e.checked ?? '', e.disabled ?? '', e.currentSrc ?? '', ...aria].join('|'),
+      !!(focused && focused !== document.body && focused.contains(e)),
+      s.color + s.backgroundColor + s.backgroundImage,
+      e.getAttribute('class') + '|' + e.getAttribute('style'),
+    ];
+  });
+  walk(document, '');
+  return seen;
 }"""
 
 TARGET_JS = """([x, y, selected]) => {
@@ -106,6 +105,17 @@ class Result:
     dialogs: list[str] = field(default_factory=list)
     typed: str = ""  # what really went into the field
     note: str = ""  # why nothing was done, for the persona
+    repeat: bool = False  # the same action had already led to the same state
+
+
+@dataclass(frozen=True)
+class Size:
+    width: int
+    height: int
+    touch: bool = False
+
+
+SIZES = {"laptop": Size(1280, 800), "tablet": Size(820, 1180, True), "phone": Size(390, 844, True)}
 
 
 def origin(url: str) -> tuple:
@@ -116,17 +126,24 @@ def origin(url: str) -> tuple:
 class BrowserDriver:
     """One persona's browser. It starts clean and stays on the origin it was given."""
 
-    def __init__(self, browser: Browser, url: str, identity: dict[str, str]):
+    def __init__(self, browser: Browser, url: str, identity: dict[str, str], size: Size = SIZES["laptop"]):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError(f"Not a web address: {url!r}")
         self._origin = origin(url)
         self._identity = identity
+        self.size = size
         self._open_list = None
+        self._idle: list[dict] | None = None  # the page when the persona began to look at it
+        self._moving: dict[str, set] = {}  # per address, the elements that change by themselves
+        self._past: list[tuple] = []  # what was done where, and what came of it
         self._blocked: str | None = None
         self._dialogs: list[str] = []
         self._pages: list[Page] = []
-        self._context = browser.new_context(viewport=VIEWPORT, accept_downloads=False)
+        self._context = browser.new_context(
+            viewport={"width": size.width, "height": size.height}, accept_downloads=False,
+            has_touch=size.touch, is_mobile=size.touch,
+        )
         try:
             self._context.on("page", self._add_page)
             self._context.route("**/*", self._guard)
@@ -148,6 +165,7 @@ class BrowserDriver:
 
     def screenshot(self) -> bytes:
         self._leave_other_sites()  # a redirect may have finished after the last action
+        self._idle = self._snapshot()
         return self.page.screenshot(animations="disabled")
 
     def visible_text(self) -> str:
@@ -164,12 +182,15 @@ class BrowserDriver:
         page_before = self.page
         url_before = self.page.url
         before = self._snapshot()
+        self._note_moving(before)
+        start = before
         target, typed, note = None, "", ""
         open_list, self._open_list = self._open_list, None
 
         if action.kind in ("click", "type"):
-            x = min(action.x / 1000 * VIEWPORT["width"], VIEWPORT["width"] - 1)
-            y = min(action.y / 1000 * VIEWPORT["height"], VIEWPORT["height"] - 1)
+            # A page without a phone layout is shown zoomed out, so its own size can differ from ours.
+            width, height = self.page.evaluate("[visualViewport.width, visualViewport.height]")
+            x, y = min(action.x / 1000 * width, width - 1), min(action.y / 1000 * height, height - 1)
             # Someone who has just clicked a field types without pointing at it again.
             selected = action.kind == "type" and action.x == action.y == 0
             found = self.page.evaluate(TARGET_JS, [x, y, selected])
@@ -178,7 +199,7 @@ class BrowserDriver:
             if not selected:
                 self.page.mouse.move(x, y)
                 time.sleep(POLL)
-                before = [(shape, now[1]) for (shape, _), now in zip(before, self._snapshot())]
+                before = _with_colours(before, self._snapshot())
             if target and target.options:
                 # A real click would open the system's own menu, which no screenshot shows.
                 self._open_list = open_list if selected else (
@@ -200,25 +221,64 @@ class BrowserDriver:
         elif action.kind == "choose":
             note = self._choose(open_list, action.text)
         elif action.kind == "scroll_down":
-            self.page.mouse.wheel(0, SCROLL_PX)
+            self.page.mouse.wheel(0, self.size.height * SCROLL_PART)
         elif action.kind == "scroll_up":
-            self.page.mouse.wheel(0, -SCROLL_PX)
+            self.page.mouse.wheel(0, -self.size.height * SCROLL_PART)
         elif action.kind == "back":
             self._back()
 
         def reacted(now):
             return bool(
                 self._dialogs or self._blocked or self.page is not page_before
-                or self.page.url != url_before or _differs(before, now)
+                or self.page.url != url_before or self._differs(before, now)
             )
 
         now = self._wait(reacted)
         self._leave_other_sites()
         changed = reacted(now) if not self._blocked else (
-            self.page is not page_before or _differs(before, self._snapshot())
+            self.page is not page_before or self._differs(before, self._snapshot())
         )
         self._last_url = self.page.url
-        return Result(changed, target, self._blocked, list(self._dialogs), typed, note)
+        what = (action.kind, target.key if target else "", typed or action.text)
+        repeat = self._seen_before(url_before, start, what, now)
+        return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat)
+
+    def _note_moving(self, now: list[dict]):
+        """Whatever changed while the persona was only looking changes by itself."""
+        if self._idle and len(self._idle) == len(now):
+            moving = self._moving.setdefault(self.page.url, set())
+            for i, (a, b) in enumerate(zip(self._idle, now)):
+                moving |= {(i, path) for path in a.keys() | b.keys() if a.get(path) != b.get(path)}
+        self._idle = None
+
+    def _differs(self, a: list[dict], b: list[dict]) -> bool:
+        """Whether a person would see a difference that the page did not make by itself."""
+        if len(a) != len(b):
+            return True
+        moving = self._moving.get(self.page.url, set())
+        for i, (before, after) in enumerate(zip(a, b)):
+            for path in before.keys() | after.keys():
+                if (i, path) not in moving and _element_differs(before.get(path), after.get(path)):
+                    return True
+        return False
+
+    def _seen_before(self, url: str, start: list[dict], what: tuple, end: list[dict]) -> bool:
+        """The same action, from the same state of the page, has already led to the same state."""
+        end_url = self.page.url
+        seen = any(
+            (url, what, end_url) == (u, w, e)
+            and self._same(url, start, s) and self._same(end_url, end, n)
+            for u, s, w, e, n in self._past
+        )
+        self._past.append((url, start, what, end_url, end))
+        return seen
+
+    def _same(self, url: str, a: list[dict], b: list[dict]) -> bool:
+        moving = self._moving.get(url, set())
+        return len(a) == len(b) and all(
+            (i, path) in moving or x.get(path, "")[:1] == y.get(path, "")[:1]
+            for i, (x, y) in enumerate(zip(a, b)) for path in x.keys() | y.keys()
+        )
 
     def _text_for(self, hints: dict, asked: str) -> tuple[str, str]:
         """Personal fields only ever get the persona's fake value."""
@@ -252,17 +312,16 @@ class BrowserDriver:
             while time.monotonic() < end:
                 self.page.wait_for_timeout(POLL * 1000)
                 previous, now = now, self._snapshot()
-                if not _differs(previous, now):
+                if not self._differs(previous, now):
                     break
         return now
 
-    def _snapshot(self) -> list[tuple]:
-        """One (shape, colours) pair per frame."""
+    def _snapshot(self) -> list[dict]:
+        """For each frame, what can be seen of every visible element, by its path in the page."""
         for _ in range(20):
             try:
                 self.page.wait_for_load_state("domcontentloaded", timeout=5000)
-                shots = [f.evaluate(SNAPSHOT_JS) for f in self.page.frames]
-                return [(s["shape"], s["colours"]) for s in shots]
+                return [f.evaluate(SNAPSHOT_JS) for f in self.page.frames]
             except Error:  # navigating: the document was replaced while being read
                 self.page.wait_for_timeout(POLL * 1000)
         return []
@@ -312,11 +371,18 @@ class BrowserDriver:
             self.page.goto(self._last_url)
 
 
-def _differs(a: list[tuple], b: list[tuple]) -> bool:
-    if [shape for shape, _ in a] != [shape for shape, _ in b]:
+def _element_differs(a: list | None, b: list | None) -> bool:
+    if a is None or b is None:
         return True
-    return any(
+    (shape, focused, colour, marks), (new_shape, now_focused, new_colour, new_marks) = a, b
+    return shape != new_shape or (
         colour != new_colour and (not (focused or now_focused) or marks != new_marks)
-        for (_, before), (_, after) in zip(a, b)
-        for (focused, colour, marks), (now_focused, new_colour, new_marks) in zip(before, after)
     )
+
+
+def _with_colours(shapes: list[dict], colours: list[dict]) -> list[dict]:
+    """The first snapshot with the colours of the second, taken once the pointer has arrived."""
+    return [
+        {path: [seen[0], *now.get(path, seen)[1:]] for path, seen in frame.items()}
+        for frame, now in zip(shapes, colours)
+    ]

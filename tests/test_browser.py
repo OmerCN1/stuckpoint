@@ -1,6 +1,7 @@
 import pytest
 
 from stuckpoint.actions import Action
+from stuckpoint.browser import SIZES, Size
 
 ROWS = {
     "dead": 35, "live": 85, "external": 135, "popup": 185, "external-popup": 235,
@@ -215,3 +216,66 @@ def test_typing_into_an_open_list_points_to_choosing(form):
     r = form.perform(Action("type", "", 0, 0, "Ankara"))
     assert r.typed == "" and "choose" in r.note and r.target.options
     assert form.perform(Action("choose", "", text="Ankara")).changed
+
+
+@pytest.mark.parametrize("name", SIZES)
+def test_clicks_land_where_the_model_points_at_every_size(open_driver, site, name):
+    size = SIZES[name]
+    d = open_driver(site.url + "/checkout.html", {"name": "Mert Örnek"}, size)
+    png = d.screenshot()
+    assert (int.from_bytes(png[16:20]), int.from_bytes(png[20:24])) == (size.width, size.height)
+    box = d.page.locator("#name").bounding_box()
+    width, height = d.page.evaluate("[visualViewport.width, visualViewport.height]")
+    assert (width > size.width) is (name in ("tablet", "phone"))  # the page has no phone layout
+    x = round((box["x"] + box["width"] / 2) / width * 1000)
+    y = round((box["y"] + box["height"] / 2) / height * 1000)
+    assert d.perform(Action("type", "", x, y, "a")).target.label == "Ad soyad"
+    assert d.page.input_value("#name") == "Mert Örnek"
+
+
+def test_phone_is_a_phone(open_driver, site):
+    d = open_driver(site.url + "/thanks.html", size=SIZES["phone"])
+    assert d.page.evaluate("navigator.maxTouchPoints") > 0
+    assert d.page.evaluate("matchMedia('(max-width: 400px)').matches")
+
+
+BUSY = {"dead": 85, "live": 135, "other": 235}
+
+
+@pytest.fixture
+def busy(open_driver, site):
+    d = open_driver(site.url + "/busy.html")
+
+    def do(kind, name=None):
+        d.screenshot()
+        d.page.wait_for_timeout(200)  # the model thinks while the page moves
+        return d.perform(Action(kind, "", 100, round(BUSY[name] / 0.7)) if name else Action(kind, ""))
+
+    do.driver = d
+    return do
+
+
+def test_dead_button_is_seen_on_a_page_that_moves_by_itself(busy):
+    assert [busy("click", "dead").changed for _ in range(2)] == [False, False]
+    assert busy("click", "live").changed is True
+
+
+def test_same_action_with_the_same_end_is_a_repeat(busy):
+    assert [busy("click", "dead").repeat for _ in range(3)] == [False, True, True]
+
+
+def test_pressing_the_same_button_with_a_new_result_is_not_a_repeat(busy):
+    assert [busy("click", "live").repeat for _ in range(3)] == [False] * 3
+
+
+def test_scrolling_on_is_not_a_repeat_until_the_end_is_reached(busy):
+    assert [busy("scroll_down").repeat for _ in range(5)] == [False, False, False, False, True]
+
+
+def test_going_back_and_forth_is_a_repeat(busy):
+    seen = [busy("click", "other").repeat, busy("back").repeat, busy("click", "other").repeat, busy("back").repeat]
+    assert seen == [False, False, True, True]
+
+
+def test_back_with_nowhere_to_go_is_a_repeat(busy):
+    assert [busy("back").repeat for _ in range(3)] == [False, True, True]

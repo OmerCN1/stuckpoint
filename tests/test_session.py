@@ -187,3 +187,11 @@ def test_stopping_does_not_wait_for_the_model(chromium, site, tmp_path):
     )
     release.set()
     assert r.outcome == "stopped" and r.findings == [] and time.monotonic() - start < 5
+
+
+def test_reaching_the_link_to_another_site_can_be_the_goal(open_driver, site, other_site, tmp_path):
+    driver = open_driver(f"{site.url}/actions.html?other={other_site.url}")
+    reply = json.dumps({"thought": "Bağlantıya basıyorum", "action": "click", "x": 100, "y": 193})
+    r = run_session(driver, lambda *_: reply, SuccessSign(other_site.url + "/thanks.html"), 5, tmp_path)
+    assert r.outcome == "completed" and len(r.steps) == 1 and r.findings == []
+    assert other_site.hits == []

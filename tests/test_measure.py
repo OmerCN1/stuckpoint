@@ -9,8 +9,8 @@ EMPTY = Target("p1", "", interactive=False, editable=False)
 PAGE = "http://127.0.0.1/odeme"
 
 
-def step(n, target=BUTTON, changed=False, kind="click", url=PAGE):
-    return StepRecord(n, kind, f"düşünce {n}", url, Result(changed, target), f"step-{n:02}.png")
+def step(n, target=BUTTON, changed=False, kind="click", url=PAGE, **more):
+    return StepRecord(n, kind, f"düşünce {n}", url, Result(changed, target, **more), f"step-{n:02}.png")
 
 
 def kinds(findings):
@@ -83,7 +83,7 @@ def test_clicking_into_a_text_field_is_not_a_dead_click():
 def test_blocked_links_to_other_sites_are_not_dead_clicks():
     blocked = Result(False, BUTTON, blocked_url="http://other.test/")
     steps = [StepRecord(i, "click", "", PAGE, blocked, "s.png") for i in range(1, 5)]
-    assert find_problems(steps, "gave_up") == []
+    assert kinds(find_problems(steps, "gave_up")) == ["external_link"]
 
 
 def test_opening_a_list_is_not_a_dead_click():
@@ -137,3 +137,40 @@ def test_every_finding_suggests_a_fix():
 
 def test_running_out_of_steps_is_a_finding():
     assert kinds(find_problems([step(1)], "step_limit")) == ["step_limit"]
+
+
+def back(n, repeat=True):
+    return step(n, None, True, "back", repeat=repeat)
+
+
+def test_going_round_in_circles_is_one_finding():
+    (f,) = find_problems([back(1, False)] + [back(i) for i in range(2, 6)], "step_limit")
+    assert f.kind == "loop" and f.label == "Ölçüldü"
+    assert "4 kez" in f.message and "Geri döndü" in f.message and "5 adımlık hak" in f.message
+    assert f.step == 4  # the third repeat
+
+
+def test_two_repeats_are_not_a_loop():
+    assert find_problems([back(1, False), back(2), back(3)], "gave_up") == []
+
+
+def test_a_dead_button_is_not_reported_again_as_a_loop():
+    steps = [step(1)] + [step(i, repeat=True) for i in range(2, 7)]
+    assert kinds(find_problems(steps, "gave_up")) == ["repeated_click"]
+
+
+OUT = "https://www.example.org/education"
+
+
+def test_a_link_to_another_site_is_not_a_failure():
+    steps = [step(i, blocked_url=OUT, repeat=i > 1) for i in range(1, 6)]
+    for outcome in ("step_limit", "claimed_done", "gave_up"):
+        (f,) = find_problems(steps, outcome)
+        assert f.kind == "external_link" and not f.persona_mistake
+        assert "dış siteye giden bağlantı" in f.message and OUT in f.message
+    assert find_problems(steps, "completed") == []
+
+
+def test_success_sign_can_be_the_address_of_another_site():
+    sign = SuccessSign("https://www.example.org/education/")
+    assert sign.present(OUT, "") and not sign.present(PAGE, "")
