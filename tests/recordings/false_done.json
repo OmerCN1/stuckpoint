@@ -1,0 +1,13 @@
+{
+ "model": "qwen3-vl:8b",
+ "viewport": [
+  1000,
+  700
+ ],
+ "replies": [
+  "{\"thought\": \"Ad soyad ve adres alanları boş. Görevde Ad soyad: 'Deneme Kisi', Adres: 'Ornek Sokak 5' girmem gerekiyor. İlk adım olarak Ad soyad alanını doldurmalıyım. Ad soyad alanının koordinatı yaklaşık (237,268) gibi görünüyor.\", \"action\": \"type\", \"x\": 237, \"y\": 268, \"text\": \"Deneme Kisi\"}",
+  "{\"thought\": \"Ad soyad alanını doldurdum. Şimdi adres alanını doldurmalıyım. Adres alanı boş, 'Ornek Sokak 5' yazılmalı. Adres alanının koordinatı yaklaşık (287,385) gibi görünüyor.\", \"action\": \"type\", \"x\": 287, \"y\": 385, \"text\": \"Ornek Sokak 5\"}",
+  "{\"thought\": \"Ad soyad ve adres bilgileri doldurulmuş durumda. Siparişi tamamlamak için 'Siparişi tamamla' butonuna tıklamalıyım. Bu buton ekranın ortasında yeşil renkte ve 'Siparişi tamamla' yazıyor.\", \"action\": \"click\", \"x\": 161, \"y\": 476, \"text\": \"\"}",
+  "{\"thought\": \"Ad soyad ve adres bilgileri doldurulmuş, siparişi tamamlamak için 'Siparişi tamamla' butonuna tıklamak gerekiyor. Görevdeki son adımda bu butona tıkladım, şimdi sipariş onayı görünce bitir. Bu butonun koordinatı (161,476) ve butona tıkladığım adım 7'de belirtilmişti.\", \"action\": \"done\", \"x\": 0, \"y\": 0, \"text\": \"\"}"
+ ]
+}
