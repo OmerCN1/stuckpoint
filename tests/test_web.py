@@ -1,0 +1,281 @@
+"""The local server and its screen, with a stand-in for the model."""
+import json
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import uvicorn
+from fastapi.testclient import TestClient
+
+from stuckpoint.comment import COMMENT_SCHEMA
+from stuckpoint.config import DEFAULT_MODEL
+from stuckpoint.web import create_app
+
+RECORDINGS = Path(__file__).parent / "recordings"
+MODELS = ["qwen3-vl:8b", "qwen3-vl:8b-instruct", "other-vision:7b"]
+COMMENT = {"struggled": True, "why": "Düğme cevap vermedi. <img src=x onerror=window.hacked=1>", "fix": "Eksik alanı göster."}
+
+
+class FakeModel:
+    """Every persona replays the same recorded run. `hold` keeps the model thinking."""
+
+    def __init__(self):
+        self.name, self.hold, self.models = "false_done", threading.Event(), MODELS
+        self.hold.set()
+        self.used = []
+
+    def list_models(self, base_url):
+        return self.models
+
+    def make_client(self, settings):
+        self.used.append(settings.model)
+        return self
+
+    def ask(self, system, user, picture, schema=None):
+        self.hold.wait(20)
+        if schema is COMMENT_SCHEMA:
+            return json.dumps(COMMENT)
+        replies = json.loads((RECORDINGS / f"{self.name}.json").read_text())["replies"]
+        done = user.count("\n") - 2 if "What you did" in user else 0
+        return replies[min(done, len(replies) - 1)]
+
+    def close(self):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def quick_pages(monkeypatch):
+    monkeypatch.setattr("stuckpoint.browser.RESPONSE_WAIT", 0.4)
+
+
+@pytest.fixture
+def model():
+    return FakeModel()
+
+
+@pytest.fixture
+def app(model, tmp_path):
+    return create_app(tmp_path / "runs", tmp_path / "none.toml", model.make_client, model.list_models)
+
+
+@pytest.fixture
+def api(app):
+    return TestClient(app, base_url="http://127.0.0.1")
+
+
+def order(site, **changes):
+    return {
+        "url": site.url + "/checkout.html", "task": "Sipariş ver", "sign": "Siparişiniz alındı",
+        "provider": "ollama", "model": "qwen3-vl:8b", **changes,
+    }
+
+
+def finished(api, run_id):
+    end = time.monotonic() + 40
+    while time.monotonic() < end:
+        run = api.get(f"/api/runs/{run_id}").json()
+        if run["status"] != "running":
+            return run
+        time.sleep(0.1)
+    pytest.fail("the run did not end")
+
+
+def test_setup_lists_models_and_what_is_known_about_them(api):
+    setup = api.get("/api/setup").json()
+    assert setup["ollama_running"] is True
+    by_name = {m["model"]: m for m in setup["models"]}
+    assert by_name[DEFAULT_MODEL]["selected"] and by_name[DEFAULT_MODEL]["tested"]
+    assert by_name["qwen3-vl:8b"]["tested"]
+    assert by_name["other-vision:7b"]["tested"] is False
+    assert not any(m["leaves_computer"] for m in setup["models"])
+
+
+def test_setup_with_an_external_model_never_reveals_the_key(model, tmp_path):
+    path = tmp_path / "local.toml"
+    path.write_text('provider="gemini"\nmodel="some-model"\napi_key="fake-key-for-tests"')
+    api = TestClient(create_app(tmp_path / "runs", path, model.make_client, model.list_models),
+                     base_url="http://127.0.0.1")
+    r = api.get("/api/setup")
+    m = next(m for m in r.json()["models"] if m["provider"] == "gemini")
+    assert m["selected"] and m["leaves_computer"] and not m["tested"]
+    assert "fake-key" not in r.text
+
+
+def test_a_broken_settings_file_is_explained(model, tmp_path):
+    path = tmp_path / "local.toml"
+    path.write_text("not toml")
+    api = TestClient(create_app(tmp_path / "runs", path, model.make_client, model.list_models),
+                     base_url="http://127.0.0.1")
+    r = api.get("/api/setup")
+    assert r.status_code == 400 and "ayar dosyası" in r.json()["error"].lower()
+
+
+def test_a_run_goes_through_both_personas(api, site):
+    r = api.post("/api/runs", json=order(site))
+    assert r.status_code == 201
+    run = finished(api, r.json()["id"])
+    assert run["status"] == "done"
+    assert [p["persona"] for p in run["personas"]] == ["Nermin", "Mert"]
+    nermin = run["personas"][0]
+    assert nermin["outcome"] == "claimed_done"
+    assert [f["label"] for f in nermin["findings"]] == ["Ölçüldü", "Modelin yorumu"]
+    shot = api.get(f"/runs/{run['id']}/nermin/{nermin['steps'][0]['screenshot']}")
+    assert shot.status_code == 200 and shot.headers["content-type"] == "image/png"
+    listed = api.get("/api/runs").json()
+    assert [x["id"] for x in listed] == [run["id"]] and listed[0]["task"] == "Sipariş ver"
+
+
+def test_repeat_uses_the_same_input(api, site, model):
+    first = api.post("/api/runs", json=order(site, model="qwen3-vl:8b-instruct")).json()["id"]
+    finished(api, first)
+    r = api.post(f"/api/runs/{first}/repeat")
+    second = finished(api, r.json()["id"])
+    assert second["id"] != first and second["url"] == site.url + "/checkout.html"
+    assert set(model.used) == {"qwen3-vl:8b-instruct"}
+    assert len(api.get("/api/runs").json()) == 2
+
+
+def test_stop_ends_the_run_and_frees_the_tool(api, site, model):
+    model.hold.clear()
+    run_id = api.post("/api/runs", json=order(site)).json()["id"]
+    assert api.post("/api/runs", json=order(site)).status_code == 409
+    start = time.monotonic()
+    assert api.post(f"/api/runs/{run_id}/stop").status_code == 200
+    run = finished(api, run_id)
+    assert run["status"] == "stopped" and time.monotonic() - start < 6
+    assert [p["outcome"] for p in run["personas"]] == ["stopped"]
+    model.hold.set()
+    assert api.post("/api/runs", json=order(site)).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "changes, words",
+    [
+        ({"url": ""}, "adres"),
+        ({"url": "ftp://a.test"}, "adres"),
+        ({"task": " "}, "görev"),
+        ({"sign": ""}, "başarı işareti"),
+        ({"url": "http://127.0.0.1:9"}, "açılmadı"),
+        ({"model": "missing:1b"}, "ollama pull missing:1b"),
+        ({"provider": "openai"}, "ayar"),
+        ({"sign": "Teslimat bilgileri"}, "zaten"),
+    ],
+)
+def test_problems_are_explained_before_the_run_starts(api, site, changes, words):
+    r = api.post("/api/runs", json=order(site, **changes))
+    assert r.status_code == 400 and words in r.json()["error"].lower()
+    assert api.get("/api/runs").json() == []
+
+
+def test_a_page_that_answers_with_an_error_is_explained(api, site):
+    r = api.post("/api/runs", json=order(site, url=site.url + "/missing.html"))
+    assert r.status_code == 400 and "404" in r.json()["error"]
+
+
+def test_ollama_not_running_is_explained(api, site, model):
+    model.models = None
+    assert api.get("/api/setup").json()["ollama_running"] is False
+    r = api.post("/api/runs", json=order(site))
+    assert r.status_code == 400 and "ollama çalışmıyor" in r.json()["error"].lower()
+
+
+def test_address_may_be_typed_without_http(api, site):
+    r = api.post("/api/runs", json=order(site, url=order(site)["url"].removeprefix("http://")))
+    assert r.status_code == 201
+    finished(api, r.json()["id"])
+
+
+def test_run_cut_off_by_a_restart_is_not_shown_as_running(api, tmp_path):
+    folder = tmp_path / "runs" / "20260101-000000-abcd"
+    folder.mkdir(parents=True)
+    (folder / "run.json").write_text(json.dumps({"id": folder.name, "status": "running", "url": "http://a.test",
+        "task": "t", "sign": "s", "provider": "ollama", "model": "m", "created": "2026-01-01T00:00:00", "error": ""}))
+    assert api.get(f"/api/runs/{folder.name}").json()["status"] == "failed"
+    assert api.get("/api/runs").json()[0]["status"] == "failed"
+
+
+@pytest.mark.parametrize("path", ["/api/runs/..", "/api/runs/nope", "/runs/..%2f..%2fx/nermin/step-01.png",
+                                  "/runs/20260101-000000-abcd/nermin/log.json"])
+def test_only_run_pictures_are_served(api, path):
+    assert api.get(path).status_code == 404
+
+
+def test_other_sites_cannot_use_the_server(api, site):
+    assert api.post("/api/runs", json=order(site), headers={"Origin": "http://evil.test"}).status_code == 403
+    assert api.get("/api/setup", headers={"Host": "evil.test"}).status_code == 400
+    assert "default-src 'self'" in api.get("/").headers["content-security-policy"]
+
+
+# The screen itself, in a real browser.
+
+
+@pytest.fixture
+def screen(app, chromium):
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.02)
+    page = chromium.new_page(viewport={"width": 1440, "height": 900})
+    problems = []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.goto(f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}/")
+    yield page
+    page.close()
+    server.should_exit = True
+    thread.join(5)
+    assert [p for p in problems if "400" not in p] == []
+
+
+def fill(page, site, **changes):
+    values = order(site, **changes)
+    page.get_by_label("Site adresi").fill(values["url"])
+    page.get_by_label("Görev").fill(values["task"])
+    page.get_by_label("Başarı işareti").fill(values["sign"])
+    page.get_by_role("button", name="Denemeyi başlat").click()
+
+
+def test_screen_from_form_to_report(screen, site, model):
+    model.hold.clear()
+    fill(screen, site, task="Sipariş ver <img src=x onerror=window.hacked=1>")
+    screen.get_by_role("button", name="Durdur").wait_for()
+    screen.get_by_text("Adım 1 / 20").wait_for()
+    screen.get_by_role("img", name="Nermin’in baktığı ekran").wait_for()
+    model.hold.set()
+    screen.get_by_role("heading", name="Bulgular").wait_for(timeout=40000)
+    body = screen.locator("body")
+    assert "gerçek insanların yerini tutmaz" in body.inner_text()
+    assert "Ölçüldü" in body.inner_text() and "Modelin yorumu" in body.inner_text()
+    assert "<img src=x onerror" in body.inner_text()  # shown as text
+    assert screen.evaluate("window.hacked") is None
+    player = screen.get_by_role("region", name="Mert")
+    player.get_by_role("button", name="Sonraki adım").click()
+    assert "Adım 2 / 4" in player.inner_text()
+    assert screen.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    screen.get_by_role("button", name="Yeniden çalıştır").click()
+    screen.get_by_role("heading", name="Bulgular").wait_for(state="detached")
+    screen.get_by_role("heading", name="Bulgular").wait_for(timeout=40000)
+    screen.get_by_role("link", name="Yeni deneme").click()
+    runs = screen.get_by_role("listitem").filter(has_text="Sipariş ver")
+    runs.first.wait_for()
+    assert runs.count() == 2
+
+
+def test_screen_shows_problems_next_to_the_form_and_keeps_what_was_typed(screen, site):
+    fill(screen, site, sign="Teslimat bilgileri")
+    alert = screen.get_by_role("alert")
+    alert.filter(has_text="zaten").wait_for()
+    assert screen.get_by_label("Görev").input_value() == "Sipariş ver"
+
+
+def test_stop_button(screen, site, model):
+    model.hold.clear()
+    fill(screen, site)
+    stop = screen.get_by_role("button", name="Durdur").element_handle()
+    screen.get_by_text("Adım 1 / 20").wait_for()
+    assert stop.is_visible()  # not replaced while the view updates, or a click could be lost
+    stop.click()
+    screen.get_by_text("Deneme durduruldu").first.wait_for(timeout=8000)
+    model.hold.set()
