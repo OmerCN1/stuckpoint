@@ -23,3 +23,6 @@ stuckpoint.local.toml
 /deneme/
 
 .DS_Store
+
+# Screenshots of the screen, for reports
+/screenshots/
