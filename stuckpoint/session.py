@@ -115,7 +115,8 @@ def run_persona(
 
     driver = BrowserDriver(browser, url, persona.identity, size)
     try:
-        about = {"persona": persona.name, "blur": persona.blur, "url": url, "task": task,
+        about = {"persona": persona.name, "persona_id": persona.id, "description": persona.description,
+                 "blur": persona.blur, "url": url, "task": task,
                  "viewport": [size.width, size.height]}
         session = run_session(driver, ask, sign, persona.step_limit, run_dir, about)
     finally:

@@ -3,13 +3,16 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from stuckpoint.config import BASE_URLS, SETTINGS_FILE, ConfigError, Settings, load_settings
 from stuckpoint.model import ModelClient, list_models
+from stuckpoint.personas import Persona
 from stuckpoint.runs import Busy, RunInput, RunManager, StartError, clean_input
+from stuckpoint.store import FIELDS, PERSONAS_FILE, PersonaError, PersonaStore
 
 SCREEN = Path(__file__).parent / "screen"
 HEADERS = {
@@ -21,10 +24,11 @@ HEADERS = {
 
 def create_app(
     runs_folder: Path, settings_file: Path = SETTINGS_FILE,
-    make_client=ModelClient, find_models=list_models,
+    make_client=ModelClient, find_models=list_models, personas_file: Path = PERSONAS_FILE,
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    runs = RunManager(runs_folder, make_client)
+    store = PersonaStore(personas_file)
+    runs = RunManager(runs_folder, make_client, store)
 
     # Sites open in other tabs must not be able to read runs or start them.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -39,12 +43,17 @@ def create_app(
         return response
 
     @app.exception_handler(StartError)
+    @app.exception_handler(PersonaError)
     def start_error(_, e):
         return JSONResponse({"error": str(e)}, 400)
 
     @app.exception_handler(ConfigError)
     def config_error(_, e):
         return JSONResponse({"error": f"Ayar dosyası okunamadı ({settings_file.name}): {e}"}, 400)
+
+    @app.exception_handler(RequestValidationError)
+    def invalid(_, e):
+        return JSONResponse({"error": "Gönderilen bilgiler eksik ya da hatalı."}, 400)
 
     @app.exception_handler(Busy)
     def busy(_, e):
@@ -92,6 +101,23 @@ def create_app(
             ],
         }
 
+    @app.get("/api/personas")
+    def list_personas():
+        return [_shown(p) for p in store.all()]
+
+    @app.post("/api/personas")
+    def add_persona(data: dict):
+        return JSONResponse(_shown(store.save(data)), 201)
+
+    @app.put("/api/personas/{persona_id}")
+    def change_persona(persona_id: str, data: dict):
+        return _shown(store.save(data, persona_id))
+
+    @app.delete("/api/personas/{persona_id}")
+    def delete_persona(persona_id: str):
+        store.delete(persona_id)
+        return {}
+
     @app.get("/api/runs")
     def list_runs():
         return runs.list()
@@ -110,7 +136,10 @@ def create_app(
         run = runs.get(run_id)
         if not run:
             return JSONResponse({"error": "Bu deneme bulunamadı."}, 404)
-        return begin(RunInput(**{k: run[k] for k in ("url", "task", "sign", "provider", "model", "size") if k in run}))
+        return begin(RunInput(
+            **{k: run[k] for k in ("url", "task", "sign", "provider", "model", "size") if k in run},
+            personas=tuple(run["chosen"]),
+        ))
 
     @app.post("/api/runs/{run_id}/stop")
     def stop(run_id: str):
@@ -125,3 +154,10 @@ def create_app(
 
     app.mount("/", StaticFiles(directory=SCREEN, html=True))
     return app
+
+
+def _shown(persona: Persona) -> dict:
+    return {
+        "id": persona.id, **{f: getattr(persona, f) for f in FIELDS},
+        "builtin": persona.builtin, "tested": persona.tested, "limits": persona.limits(),
+    }

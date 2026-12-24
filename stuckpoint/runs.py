@@ -16,10 +16,13 @@ from playwright.sync_api import Error, sync_playwright
 from stuckpoint.browser import SIZES, BrowserDriver, open_browser
 from stuckpoint.config import Settings
 from stuckpoint.measure import SuccessSign
-from stuckpoint.personas import PERSONAS
+from stuckpoint.personas import USUAL, Persona
 from stuckpoint.session import run_persona
+from stuckpoint.store import PersonaStore
 
 RUN_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
+PERSONA_ID = re.compile(r"[a-z]+|p-[0-9a-f]{8}")
+MOST_PERSONAS = 6
 PICTURE = re.compile(r"(step-\d{2,3}|final)\.png")
 CUT_OFF = "Araç kapandığı için bu deneme yarıda kaldı."
 
@@ -42,6 +45,7 @@ class RunInput:
     provider: str
     model: str
     size: str = "laptop"
+    personas: tuple[str, ...] = USUAL
 
 
 def clean_input(given: RunInput) -> RunInput:
@@ -69,20 +73,34 @@ def clean_input(given: RunInput) -> RunInput:
 class RunManager:
     """Runs one at a time, because one local model is all the computer can carry."""
 
-    def __init__(self, folder: Path, make_client: Callable[[Settings], object]):
+    def __init__(self, folder: Path, make_client: Callable[[Settings], object], store: PersonaStore):
         self._folder = folder
+        self._store = store
         self._make_client = make_client
         self._lock = threading.Lock()
         self._active: _ActiveRun | None = None
 
+    def _chosen(self, ids: tuple[str, ...]) -> list[Persona]:
+        if not ids:
+            raise StartError("En az bir kişi seç.")
+        if len(set(ids)) != len(ids) or len(ids) > MOST_PERSONAS:
+            raise StartError(f"Bir denemeye en çok {MOST_PERSONAS} farklı kişi katılabilir.")
+        known = {p.id: p for p in self._store.all()}
+        if any(i not in known for i in ids):
+            raise StartError("Seçilen kişilerden biri silinmiş. Kişileri yeniden seç.")
+        return [known[i] for i in ids]
+
     def start(self, given: RunInput, settings: Settings) -> str:
+        personas = self._chosen(given.personas)
         with self._lock:
             if self._active and self._active.ended.is_set():
                 self._active.thread.join(15)  # only its browser is still closing
             if self._active and self._active.thread.is_alive():
                 raise Busy
             run_id = f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
-            run = self._active = _ActiveRun(run_id, given, self._folder / run_id, self._make_client(settings))
+            run = self._active = _ActiveRun(
+                run_id, given, self._folder / run_id, self._make_client(settings), personas
+            )
             run.thread.start()
         run.checked.wait()
         if run.start_error:
@@ -112,9 +130,11 @@ class RunManager:
             run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
             if run["status"] == "running":
                 run |= {"status": "failed", "error": CUT_OFF}
+        run["chosen"] = [i for i in run.get("personas", USUAL) if PERSONA_ID.fullmatch(i)]
+        run.setdefault("names", ["Nermin", "Mert"])  # runs from before personas could be chosen
         run["personas"] = []
-        for persona in PERSONAS:
-            path = folder / persona.name.lower() / "log.json"
+        for persona_id in run["chosen"]:
+            path = folder / persona_id / "log.json"
             if path.exists():
                 run["personas"].append(json.loads(path.read_text(encoding="utf-8")))
         return run
@@ -131,15 +151,15 @@ class RunManager:
         ]
 
     def picture(self, run_id: str, persona: str, name: str) -> Path | None:
-        known = persona in {p.name.lower() for p in PERSONAS}
-        if not (RUN_ID.fullmatch(run_id) and known and PICTURE.fullmatch(name)):
+        if not (RUN_ID.fullmatch(run_id) and PERSONA_ID.fullmatch(persona) and PICTURE.fullmatch(name)):
             return None
         path = self._folder / run_id / persona / name
         return path if path.is_file() else None
 
 
 class _ActiveRun:
-    def __init__(self, run_id: str, given: RunInput, folder: Path, client):
+    def __init__(self, run_id: str, given: RunInput, folder: Path, client, personas: list[Persona]):
+        self.personas = personas
         self.id, self.input, self.folder, self.client = run_id, given, folder, client
         self.stop, self.checked, self.ended = (threading.Event() for _ in range(3))
         self.start_error = ""
@@ -188,11 +208,11 @@ class _ActiveRun:
             driver.close()
 
     def _try_personas(self, browser):
-        for persona in PERSONAS:
+        for persona in self.personas:
             result = run_persona(
                 browser, self.client, persona, self.input.url, self.input.task,
-                SuccessSign(self.input.sign), self.folder / persona.name.lower(), self.stop.is_set,
-                SIZES[self.input.size],
+                SuccessSign(self.input.sign), self.folder / persona.id, self.stop.is_set,
+                SIZES[persona.size or self.input.size],
             )
             if self.stop.is_set():
                 return self._save("stopped")
@@ -202,7 +222,8 @@ class _ActiveRun:
 
     def _save(self, status: str, error: str = ""):
         self.folder.mkdir(parents=True, exist_ok=True)
-        data = {"id": self.id, "created": self.created, "status": status, "error": error, **asdict(self.input)}
+        data = {"id": self.id, "created": self.created, "status": status, "error": error, **asdict(self.input),
+                "names": [p.name for p in self.personas]}
         draft = self.folder / "run.json.new"
         draft.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         if status != "running":

@@ -19,6 +19,7 @@ ms-playwright/
 .env.*
 !.env.example
 stuckpoint.local.toml
+personas.local.json
 
 # Throwaway trial, not part of the product
 /deneme/

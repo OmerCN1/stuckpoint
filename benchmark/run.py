@@ -14,7 +14,7 @@ from benchmark.sites import ALL, SITES, VERSIONS, SiteServer
 from stuckpoint.config import BASE_URLS, Settings
 from stuckpoint.measure import SuccessSign
 from stuckpoint.model import ModelClient
-from stuckpoint.personas import PERSONAS
+from stuckpoint.personas import MERT, NERMIN
 from stuckpoint.session import run_persona
 
 ROOT = Path(__file__).parent.parent
@@ -27,7 +27,7 @@ def jobs():
     """One full round of everything before the next, so that a slow hour does not hit one site only."""
     return [
         (site, version, persona, n)
-        for n in range(1, REPEATS + 1) for site in ALL for version in VERSIONS for persona in PERSONAS
+        for n in range(1, REPEATS + 1) for site in ALL for version in VERSIONS for persona in (NERMIN, MERT)
     ]
 
 

@@ -1,14 +1,25 @@
 """Who tries the site. Their limits are applied by the tool, not asked of the model."""
 import io
+import re
+import unicodedata
 from dataclasses import dataclass
 
 from PIL import Image, ImageFilter
 
 from stuckpoint.measure import StepRecord
+from stuckpoint.text import fold
 
 RECENT_STEPS = 6
 THOUGHT_CHARS = 160
 OPTIONS_CHARS = 1200
+
+
+FULL_STEPS = 20  # fewer than this counts as a limit
+EXPERIENCE = {
+    "low": "You rarely use computers and phones.",
+    "medium": "You use computers and phones every day for ordinary things.",
+    "high": "You are very used to websites and apps.",
+}
 
 
 @dataclass(frozen=True)
@@ -18,6 +29,24 @@ class Persona:
     step_limit: int
     blur: float  # Gaussian radius in screenshot pixels
     identity: dict[str, str]
+    id: str = ""
+    age: int = 0
+    description: str = ""  # for the screen, in Turkish
+    experience: str = "medium"
+    size: str | None = None  # None: whatever the run uses
+    builtin: bool = False
+    tested: bool = False
+
+    def limits(self) -> list[str]:
+        """What the tool enforces, in words. Everything else is only told to the model."""
+        found = []
+        if self.blur:
+            found.append("ekranı bulanık görür")
+        if self.step_limit < FULL_STEPS:
+            found.append(f"en çok {self.step_limit} adım atar")
+        if self.size in ("tablet", "phone"):
+            found.append("telefon ekranı kullanır" if self.size == "phone" else "tablet ekranı kullanır")
+        return found
 
     def view(self, screenshot: bytes) -> bytes:
         """The screenshot as this persona sees it."""
@@ -39,6 +68,20 @@ def _identity(first: str, last: str, user: str, address: str, city: str) -> dict
     }
 
 
+def make_persona(*, id: str, name: str, age: int, description: str, experience: str,
+                 blur: float, step_limit: int, size: str | None, **more) -> Persona:
+    """A persona from what the user fills in. The fake identity follows from the name."""
+    user = unicodedata.normalize("NFKD", fold(name))
+    user = re.sub(r"[^a-z]+", ".", "".join(c for c in user if not unicodedata.combining(c))).strip(".")
+    return Persona(
+        name=name, about=f"You are {name}, {age}. {description} {EXPERIENCE[experience]}",
+        step_limit=step_limit, blur=blur, id=id, age=age, description=description,
+        experience=experience, size=size,
+        identity=_identity(name, "Örnek", f"{user or 'kisi'}.ornek", "Örnek Mahallesi Deneme Sokak No 3", "Ankara"),
+        **more,
+    )
+
+
 NERMIN = Persona(
     "Nermin",
     "You are Nermin, 68. Your eyesight is poor, so small or pale text is hard for you. "
@@ -46,6 +89,7 @@ NERMIN = Persona(
     step_limit=20,
     blur=2.5,
     identity=_identity("Nermin", "Örnek", "nermin.ornek", "Örnek Mahallesi Deneme Sokak No 1", "Ankara"),
+    id="nermin", age=68, description="Az görüyor, sabırlı", experience="low", builtin=True, tested=True,
 )
 MERT = Persona(
     "Mert",
@@ -53,8 +97,14 @@ MERT = Persona(
     step_limit=10,
     blur=0,
     identity=_identity("Mert", "Örnek", "mert.ornek", "Deneme Caddesi No 2", "İzmir"),
+    id="mert", age=20, description="Aceleci öğrenci", experience="high", builtin=True, tested=True,
 )
-PERSONAS = (NERMIN, MERT)
+ELIF = make_persona(
+    id="elif", name="Elif", age=24, description="Siteye telefondan giriyor", experience="medium",
+    blur=0, step_limit=20, size="phone", builtin=True,
+)
+PERSONAS = (NERMIN, MERT, ELIF)  # ready-made; the user's own are in store.py
+USUAL = ("nermin", "mert")  # who takes part unless the user chooses
 
 RULES = """You are using a website in a browser. All you know about the page is the picture you get.
 Pick exactly one next action:
