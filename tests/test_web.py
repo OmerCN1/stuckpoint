@@ -24,6 +24,7 @@ class FakeModel:
         self.name, self.hold, self.models = "false_done", threading.Event(), MODELS
         self.hold.set()
         self.used = []
+        self.delay = 0  # seconds of thinking
 
     def list_models(self, base_url):
         return self.models
@@ -34,6 +35,7 @@ class FakeModel:
 
     def ask(self, system, user, picture, schema=None):
         self.hold.wait(20)
+        time.sleep(self.delay)
         if schema is COMMENT_SCHEMA:
             return json.dumps(COMMENT)
         replies = json.loads((RECORDINGS / f"{self.name}.json").read_text())["replies"]
@@ -265,6 +267,32 @@ def test_screen_from_form_to_report(screen, site, model):
     runs = screen.get_by_role("listitem").filter(has_text="Sipariş ver")
     runs.first.wait_for()
     assert runs.count() == 2
+
+
+def marker_offset(page):
+    """Where the marker's centre is on the picture, from 0 to 1000 as the model counts."""
+    return page.evaluate("""() => {
+      const m = document.querySelector('.press').getBoundingClientRect();
+      const p = document.querySelector('.press').parentElement.querySelector('img').getBoundingClientRect();
+      return [(m.x + m.width / 2 - p.x) / p.width * 1000, (m.y + m.height / 2 - p.y) / p.height * 1000];
+    }""")
+
+
+@pytest.mark.parametrize("width", [1440, 700])
+def test_live_view_shows_where_the_persona_acts_before_the_page_moves_on(screen, site, model, width):
+    screen.set_viewport_size({"width": width, "height": 900})
+    model.hold.clear()
+    fill(screen, site)
+    screen.get_by_text("Adım 1 / 20").wait_for()
+    assert screen.locator(".press").count() == 0
+    model.delay = 1.5
+    model.hold.set()  # the recorded run types a name, types an address, then clicks
+    screen.get_by_text("Şuraya yazıyor: Ad soyad (“Nermin Örnek”)").wait_for()
+    assert marker_offset(screen) == pytest.approx([237, 268], abs=2)
+    assert screen.locator(".live img").get_attribute("src").endswith("step-01.png")
+    screen.get_by_text("Şuna tıklıyor: Siparişi tamamla").wait_for(timeout=20000)
+    assert marker_offset(screen) == pytest.approx([161, 476], abs=2)
+    assert screen.locator(".live img").get_attribute("src").endswith("step-03.png")
 
 
 def test_screen_shows_problems_next_to_the_form_and_keeps_what_was_typed(screen, site):

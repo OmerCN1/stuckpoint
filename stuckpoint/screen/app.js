@@ -20,6 +20,11 @@ const ACTIONS = {
   scroll_up: 'Yukarı kaydırdı', back: 'Geri döndü', done: '“Bitti” dedi', give_up: 'Vazgeçti',
   invalid: 'Model kullanılabilir bir cevap vermedi',
 };
+const DOING = {
+  ...ACTIONS, click: 'Şuna tıklıyor', type: 'Şuraya yazıyor', choose: 'Listeden seçiyor',
+  scroll_down: 'Aşağı kaydırıyor', scroll_up: 'Yukarı kaydırıyor', back: 'Geri dönüyor',
+  done: '“Bitti” diyor', give_up: 'Vazgeçiyor',
+};
 let draft = {url: '', task: '', sign: '', model: ''};
 let visit = 0; // grows on every page change, so old timers know to stop
 
@@ -140,9 +145,13 @@ function pastRun(run) {
 
 // ---- One run
 
+const ACTION_SHOWN_MS = 2200; // long enough to see the marker; the model needs longer than that to think
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
 async function runPage(id, turn) {
   newLink.hidden = false;
   let last = '', stage = null;
+  const shown = {}; // how many steps of each persona the viewer has already seen
   while (turn === visit) {
     let run;
     try {
@@ -154,11 +163,20 @@ async function runPage(id, turn) {
     }
     if (turn !== visit) return;
     if (run.status !== 'running') return report(run, turn);
-    const now = JSON.stringify(run);
     stage ??= liveFrame(run);
-    if (now !== last) live(run, stage);
+    // Opening the page in the middle of a run starts at the latest action, not at the first.
+    for (const p of run.personas) shown[p.persona] ??= Math.max(0, p.steps.length - 1);
+    const behind = run.personas.find(p => shown[p.persona] < p.steps.length);
+    if (behind) {
+      live(run, stage, behind, behind.steps[shown[behind.persona]++]);
+      last = '';
+      await wait(ACTION_SHOWN_MS);
+      continue;
+    }
+    const now = JSON.stringify(run);
+    if (now !== last) live(run, stage, run.personas.at(-1));
     last = now;
-    await new Promise(done => setTimeout(done, 700));
+    await wait(700);
   }
 }
 
@@ -183,29 +201,49 @@ function liveFrame(run) {
   return stage;
 }
 
-function live(run, stage) {
-  const person = run.personas.at(-1);
+// With `acting`, show that step: the picture it was decided on, marked where the persona acts.
+function live(run, stage, person, acting = null) {
   if (!person) {
     stage.replaceChildren(el('p', {class: 'waiting'}, 'Site açılıyor'));
     return;
   }
-  const step = person.steps.at(-1);
-  const finished = person.outcome !== null;
-  const shot = person.current?.screenshot ?? 'final.png';
-  const number = person.current?.number ?? person.steps.length;
+  const step = acting ?? person.steps.at(-1);
+  const steps = acting ? person.steps.slice(0, acting.number) : person.steps;
+  const shot = acting?.screenshot ?? person.current?.screenshot ?? 'final.png';
+  const number = acting?.number ?? person.current?.number ?? person.steps.length;
   const next = person.persona === 'Nermin' ? 'Sırada Mert var.' : 'Nermin denemesini bitirdi.';
+  const status = acting ? actionLine(acting, DOING)
+    : person.outcome !== null ? 'Denemeyi yorumluyor' : 'Ekrana bakıp karar veriyor';
   // Keep the picture that is already there, so the view does not flash.
   const image = el('img', {alt: `${PEOPLE[person.persona].of} baktığı ekran`, src: picture(run, person, shot)});
   const old = stage.querySelector('.shot img');
   stage.replaceChildren(el('div', {class: `live ${person.persona}`},
-    el('div', {class: 'shot'}, old?.src === image.src ? old : image),
+    el('div', {class: 'shot'}, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
     el('div', {class: 'now'},
       el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, PEOPLE[person.persona].about)),
       el('p', {}, `Adım ${number} / ${person.step_limit}`),
-      stuckLine(person.steps, -1),
-      step ? el('div', {}, el('p', {class: 'quiet'}, 'Son düşüncesi'), el('p', {class: 'thought'}, step.thought || ACTIONS[step.kind])) : null,
-      el('p', {class: 'waiting quiet', role: 'status'}, finished ? 'Denemeyi yorumluyor' : 'Ekrana bakıp karar veriyor'),
+      el('p', {class: acting ? 'doing' : 'doing waiting quiet', role: 'status'}, status),
+      stuckLine(steps, acting ? steps.length - 1 : -1),
+      step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Düşüncesi' : 'Son düşüncesi'),
+        el('p', {class: 'thought'}, step.thought || ACTIONS[step.kind])) : null,
       el('p', {class: 'queue quiet'}, next))));
+}
+
+// A ring on the picture. The model counts 0 to 1000 across it, so percentages fit any width.
+function marker(step, look) {
+  const spot = el('span', {class: look});
+  spot.hidden = !step || step.x === null || (step.x === 0 && step.y === 0);
+  if (step) {
+    spot.style.left = step.x / 10 + '%';
+    spot.style.top = step.y / 10 + '%';
+  }
+  return spot;
+}
+
+function actionLine(step, words) {
+  const r = step.result, label = r?.target?.label;
+  const what = step.kind === 'type' ? r?.typed : step.kind === 'choose' ? step.text : '';
+  return words[step.kind] + (label ? `: ${label}` : '') + (what ? ` (“${what}”)` : '');
 }
 
 // How many times the same spot was pressed with nothing happening, for each step.
@@ -236,7 +274,7 @@ function player(run, person) {
   let index = 0;
   const frames = person.steps.length + 1; // the last one is the page the persona left behind
   const image = el('img', {});
-  const spot = el('span', {class: 'press'});
+  const frame = el('div', {class: 'shot'}, image);
   const count = el('span', {role: 'status'});
   const line = el('div');
   const thought = el('p', {class: 'thought'});
@@ -249,12 +287,7 @@ function player(run, person) {
     const step = person.steps[index];
     image.src = picture(run, person, step ? step.screenshot : 'final.png');
     image.alt = step ? `${PEOPLE[person.persona].of} ekranı, adım ${index + 1}` : `${PEOPLE[person.persona].of} son ekranı`;
-    spot.hidden = !step || step.x === null || (step.x === 0 && step.y === 0);
-    if (step) {
-      spot.className = piles[index] ? 'press' : 'press fine';
-      spot.style.left = step.x / 10 + '%';
-      spot.style.top = step.y / 10 + '%';
-    }
+    frame.replaceChildren(image, marker(step, piles[index] ? 'press' : 'press fine'));
     count.textContent = step ? `Adım ${index + 1} / ${person.steps.length}` : 'Son ekran';
     thought.replaceChildren(...(step ? describe(step) : [OUTCOMES[person.outcome] + '.']));
     back.disabled = index === 0;
@@ -266,7 +299,7 @@ function player(run, person) {
   const node = el('section', {class: `player ${person.persona}`, 'aria-label': person.persona},
     el('header', {}, el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, PEOPLE[person.persona].about)),
       el('strong', {}, OUTCOMES[person.outcome] ?? 'Yarıda kaldı')),
-    el('div', {class: 'shot'}, image, spot), line,
+    frame, line,
     el('div', {class: 'controls'}, back, count, next), thought);
   go(0);
   return {
@@ -279,14 +312,12 @@ function player(run, person) {
 }
 
 function describe(step) {
-  const r = step.result, label = r?.target?.label;
-  const what = step.kind === 'type' ? r?.typed : step.kind === 'choose' ? step.text : '';
-  const did = ACTIONS[step.kind] + (label ? `: ${label}` : '') + (what ? ` (“${what}”)` : '');
+  const r = step.result;
   const extra = [
     ...(r?.dialogs ?? []).map(d => `Site uyarı gösterdi: “${d}”`),
     r?.blocked_url ? 'Bağlantı başka bir siteye gidiyordu, araç engelledi.' : '',
   ].filter(Boolean).join(' ');
-  return [el('strong', {}, did), el('br'), step.thought, extra ? el('br') : '', extra];
+  return [el('strong', {}, actionLine(step, ACTIONS)), el('br'), step.thought, extra ? el('br') : '', extra];
 }
 
 function report(run, turn) {

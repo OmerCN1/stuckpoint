@@ -71,6 +71,10 @@ form { display: grid; gap: 16px; }
 .press { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid var(--stuck); background: rgb(200 64 31 / .22); pointer-events: none; }
 .press.fine { border-color: var(--who); background: transparent; }
 
+.press.now-pressed { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-width: 4px; box-shadow: 0 0 0 3px #fff; }
+.doing { font-size: 18px; font-weight: 600; min-height: 3em; overflow-wrap: anywhere; }
+.doing.waiting { font-weight: 400; }
+
 .live { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 40px; }
 .live .now { display: grid; gap: 18px; align-content: start; }
 .thought { font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -119,4 +123,6 @@ form { display: grid; gap: 16px; }
 @media (prefers-reduced-motion: no-preference) {
   .waiting { animation: wait 1.8s ease-in-out infinite; }
   @keyframes wait { 50% { opacity: .45; } }
+  .now-pressed { animation: press .5s ease-out; }
+  @keyframes press { from { transform: scale(2.6); opacity: 0; } }
 }
