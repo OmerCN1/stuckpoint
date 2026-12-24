@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Fotoğraf atölyesi</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="variant.css">
+<style>
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  input[type=text] { width: 100%; }
+  h2 { font-size: 20px; margin: 0 0 8px; }
+</style>
+<header>Mahalle Etkinlikleri</header>
+<main>
+  <h1>Fotoğraf atölyesi</h1>
+  <div class="columns">
+    <section>
+      <h2>Etkinlik bilgileri</h2>
+      <p>Tarih: 14 Mart Cumartesi, 13.00</p>
+      <p>Yer: Kültür Merkezi, 2. kat</p>
+      <p>Ücret: Ücretsiz</p>
+      <p id="code">Kayıt kodu: 4718</p>
+    </section>
+    <section>
+      <h2>Kayıt</h2>
+      <label for="name">Ad soyad</label>
+      <input type="text" id="name">
+      <label for="email">E-posta</label>
+      <input type="text" id="email">
+      <label for="signup-code">Kayıt kodu</label>
+      <input type="text" id="signup-code">
+      <p><button id="signup">Kaydol</button></p>
+      <p id="message" role="alert"></p>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  $('signup').onclick = () => {
+    const missing = [['name', 'ad soyad'], ['email', 'e-posta'], ['signup-code', 'kayıt kodu']]
+      .filter(([id]) => !$(id).value.trim()).map(([, label]) => label);
+    if (missing.length) $('message').textContent = 'Eksik: ' + missing.join(', ');
+    else if ($('signup-code').value.trim() !== '4718')
+      $('message').textContent = 'Kayıt kodu yanlış. Kod, etkinlik bilgilerinde yazıyor.';
+    else location.href = 'done.html';
+  };
+</script>
+</html>

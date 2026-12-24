@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Sipariş</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .terms { margin-top: 18px; display: flex; gap: 8px; align-items: center; }
+  .terms label { margin: 0; }
+  .terms input { width: 18px; height: 18px; }
+</style>
+<header>Kırtasiye Köşesi</header>
+<main>
+  <h1>Sipariş bilgileri</h1>
+  <p>Ürün: <b id="item"></b>, 1 adet</p>
+  <label for="name">Ad soyad</label>
+  <input type="text" id="name">
+  <label for="address">Adres</label>
+  <input type="text" id="address">
+  <p><button id="order">Siparişi ver</button></p>
+  <div class="terms"><input type="checkbox" id="terms"><label for="terms">Satış sözleşmesini kabul ediyorum</label></div>
+  <p id="message" role="alert"></p>
+</main>
+<script src="variant.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  $('item').textContent = sessionStorage.item || 'Seçilmedi';
+  $('order').onclick = () => {
+    const missing = [];
+    if (!sessionStorage.item) missing.push('ürün');
+    if (!$('name').value.trim()) missing.push('ad soyad');
+    if (!$('address').value.trim()) missing.push('adres');
+    if (!$('terms').checked) missing.push('satış sözleşmesi onayı');
+    if (missing.length) { warnAboutMissing(missing); return; }
+    location.href = sessionStorage.item === 'Yeşil defter' ? 'done.html' : 'other.html';
+  };
+</script>
+</html>

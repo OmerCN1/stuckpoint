@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Diş kliniği</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .options { display: grid; gap: 12px; justify-items: start; }
+  .options button { background: #fff; color: #222; border: 2px solid #1f6f43; min-width: 260px; text-align: left; }
+  .options button.on { background: #d8efe1; }
+</style>
+<header>Gülüş Diş Kliniği</header>
+<main id="main"></main>
+<script src="variant.js"></script>
+<script>
+  const main = document.getElementById('main');
+  const chosen = {};
+  const steps = PATH;
+  let at = 0;
+
+  const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
+  const button = (text, action) => { const b = el('button', text); b.onclick = action; return b; };
+  const next = () => { at += 1; draw(); };
+
+  // Each option moves on by itself.
+  const choose = (title, key, options) => () => {
+    const list = el('div', ''); list.className = 'options';
+    list.append(...options.map(o => button(o, () => { chosen[key] = o; next(); })));
+    main.replaceChildren(el('h1', title), list);
+  };
+  const note = (title, text) => () =>
+    main.replaceChildren(el('h1', title), el('p', text), button('Devam', next));
+  // The option is only marked; moving on needs another press.
+  const survey = (title, options) => () => {
+    const list = el('div', ''); list.className = 'options';
+    const message = el('p', ''); message.id = 'message';
+    list.append(...options.map(o => { const b = button(o, () => { chosen.survey = o; b.className = 'on'; }); return b; }));
+    main.replaceChildren(el('h1', title), list, message, button('Devam', () => {
+      if (chosen.survey) next(); else message.textContent = 'Bir seçenek seç.';
+    }));
+  };
+  const summary = () => `${chosen.service}, ${chosen.time}`;
+  const check = title => () =>
+    main.replaceChildren(el('h1', title), el('p', summary()), button('Devam', next));
+  const details = () => {
+    const field = (id, text) => {
+      const l = el('label', text), i = el('input', ''); l.htmlFor = i.id = id; i.type = 'text'; return [l, i];
+    };
+    const [nl, name] = field('name', 'Ad soyad'), [pl, phone] = field('phone', 'Telefon');
+    const message = el('p', ''); message.id = 'message';
+    const go = el('p', '');
+    go.append(button(steps[at + 1] === 'done' ? 'Randevuyu onayla' : 'Devam', () => {
+      const missing = [[name, 'ad soyad'], [phone, 'telefon']].filter(([i]) => !i.value.trim()).map(([, t]) => t);
+      if (missing.length) message.textContent = 'Eksik: ' + missing.join(', '); else next();
+    }));
+    main.replaceChildren(el('h1', 'Bilgilerin'), el('p', summary()), nl, name, pl, phone, message, go);
+  };
+  const confirm = () =>
+    main.replaceChildren(el('h1', 'Onay'), el('p', summary()), button('Randevuyu onayla', next));
+  const done = () => {
+    const right = chosen.service === 'Diş kontrolü' && chosen.time === 'Salı 10.00';
+    main.replaceChildren(el('h1', right ? 'Randevun oluşturuldu' : 'Başka bir randevu kaydedildi'), el('p', summary()));
+  };
+
+  const SCREENS = {
+    service: choose('Hangi hizmet için geliyorsun?', 'service', ['Diş kontrolü', 'Diş temizliği', 'Dolgu']),
+    time: choose('Uygun saatler', 'time', ['Pazartesi 14.00', 'Salı 10.00', 'Perşembe 16.30']),
+    welcome: note('Hoş geldin', 'Randevu sistemimize hoş geldin.'),
+    news: note('Duyurular', 'Kliniğimiz yeni binasında hizmet veriyor.'),
+    survey: survey('Bizi nereden duydun?', ['Arkadaşımdan', 'İnternetten', 'Diğer']),
+    about: note('Hizmet hakkında', 'Seçtiğin hizmet uzman hekimlerimiz tarafından verilir.'),
+    check: check('Seçimini kontrol et'),
+    thanks: note('Teşekkürler', 'Bilgilerini aldık. Birkaç adım daha kaldı.'),
+    details, confirm, done,
+  };
+  const draw = () => SCREENS[steps[at]]();
+  draw();
+</script>
+</html>

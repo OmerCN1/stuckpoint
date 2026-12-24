@@ -12,6 +12,7 @@ ms-playwright/
 
 # Run outputs
 /runs/
+/runs-benchmark/
 
 # Local settings and API keys
 .env
