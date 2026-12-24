@@ -27,6 +27,8 @@ uv run stuckpoint
 
 Ekran `http://127.0.0.1:8765` adresinde açılır. Denemeler `runs/` klasöründe durur.
 
+Siteyi laptop, tablet ya da telefon boyutunda denetebilirsin. Başarı işareti sayfadaki bir yazı, sitedeki bir adres ya da kişinin varacağı dış sitenin adresi olabilir. Araç dış siteye geçmez, yalnızca kişinin o bağlantıya bastığını not eder.
+
 Araç yalnızca kendi siten ya da denemeye iznin olan siteler içindir. Kişiler girdiğin sitenin adresinde kalır ve kişisel alanlara yalnızca sahte bilgi yazar.
 
 ## Başka bir model
@@ -34,6 +36,8 @@ Araç yalnızca kendi siten ya da denemeye iznin olan siteler içindir. Kişiler
 `stuckpoint.example.toml` dosyasını `stuckpoint.local.toml` adıyla kopyala ve düzenle. Git bu dosyayı eklemez. Gemini ve OpenAI bağlantısı yazıldı ama henüz gerçek anahtarla test edilmedi. Dış bir model seçersen ekran görüntüleri o şirkete gider.
 
 ## Ne kadar isabetli?
+
+> **Bu sayılar aracın eski sürümüne ait** (commit `24cdde9`). O sürüm siteleri 1000×700 boyutunda açıyordu, dış siteye giden bağlantıları ve aynı yerde dönmeyi ayrı bulgu olarak göstermiyordu. Yeni sürüm henüz yeniden ölçülmedi.
 
 Aracı, bilerek kusur koyduğumuz üç küçük sitede denedik. Her sitenin bir de düzgün hali var. İki kişi her hali üçer kez denedi: toplam 36 deneme, 63 dakika, `qwen3-vl:8b-instruct` (24 Aralık 2026). [Puanlama kuralları](benchmark/RULES.md) denemelerden önce yazıldı. Bütün metinler ve puanlar [results.json](benchmark/results.json) içinde.
 
