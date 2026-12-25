@@ -16,7 +16,7 @@ BASE_URLS = {
     "openai": "https://api.openai.com/v1",
 }
 DEFAULT_MODEL = "qwen3-vl:8b-instruct"
-TESTED = {("ollama", "qwen3-vl:8b"), ("ollama", "qwen3-vl:8b-instruct")}
+TESTED = {("ollama", "qwen3-vl:8b"), ("ollama", "qwen3-vl:8b-instruct"), ("gemini", "gemini-3.5-flash-lite")}
 
 
 @dataclass(frozen=True)

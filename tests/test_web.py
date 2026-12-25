@@ -132,13 +132,13 @@ def google(tmp_path, model):
 LITE = {"provider": "gemini", "model": "gemini-3.5-flash-lite"}
 
 
-def test_gemini_is_offered_as_untested_and_the_local_model_stays_the_default(google):
+def test_gemini_is_offered_and_the_local_model_stays_the_default(google):
     r = google.api.get("/api/setup")
     by_name = {m["model"]: m for m in r.json()["models"]}
     lite, flash = by_name["gemini-3.5-flash-lite"], by_name["gemini-3.8-flash"]
     assert by_name[DEFAULT_MODEL]["selected"] and not lite["selected"]
     assert lite["label"] == "Gemini 3.5 Flash-Lite" and flash["label"] == "Gemini 3.8 Flash"
-    assert not lite["tested"] and lite["leaves_computer"] and lite["key"]
+    assert lite["tested"] and not flash["tested"] and lite["leaves_computer"] and lite["key"]
     assert (lite["per_day"], lite["left"], flash["left"]) == (500, 500, 20)
     assert "test-only-key" not in r.text and google.seen == []
 
@@ -481,7 +481,7 @@ def test_choosing_gemini_warns_and_offers_the_connection_check(screen):
     warning = screen.get_by_text("Ekran görüntüleri Google’a gider")
     button = screen.get_by_role("button", name="Bağlantıyı dene")
     assert not warning.is_visible() and not button.is_visible()
-    screen.get_by_label("Model").select_option(label="Gemini 3.5 Flash-Lite, test edilmedi")
+    screen.get_by_label("Model").select_option(label="Gemini 3.5 Flash-Lite")
     warning.wait_for()
     said = screen.locator("main").inner_text()
     assert "geliştirmek için kullanabilir" in said and "sahte veri" in said
