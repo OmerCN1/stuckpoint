@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageFilter
 
+from stuckpoint.coordinates import XY, Convention
 from stuckpoint.measure import StepRecord
 from stuckpoint.text import fold
 
@@ -108,23 +109,25 @@ USUAL = ("nermin", "mert")  # who takes part unless the user chooses
 
 RULES = """You are using a website in a browser. All you know about the page is the picture you get.
 Pick exactly one next action:
-- click: press the point x, y
-- type: put text into the field at x, y (this also clicks it and replaces what it holds)
+- click: press the point {place}
+- type: put text into the field at {place} (this also clicks it and replaces what it holds)
 - choose: pick an option, given in text, from a list you have just opened with click
 - scroll_down, scroll_up, back
 - done: you can see on the page that the task has succeeded
 - give_up: you do not know how to go on
-x runs from 0 (left edge) to 1000 (right edge), y from 0 (top edge) to 1000 (bottom edge).
-Use 0 and "" for anything the action does not need.
+{rule}
 In thought, say in Turkish in one or two short sentences what you see and what bothers you, if anything.
 Answer only with JSON."""
 
 
-def build_prompt(persona: Persona, task: str, steps: list[StepRecord]) -> tuple[str, str]:
+def build_prompt(
+    persona: Persona, task: str, steps: list[StepRecord], convention: Convention = XY
+) -> tuple[str, str]:
     """Return the system and user messages. Only recent steps go in, to stay within the context."""
     me = persona.identity
     details = "; ".join(f"{k}: {me[k]}" for k in ("name", "email", "phone", "address"))
-    system = f"{persona.about}\n{RULES}\nWhen a form asks about you, use: {details}."
+    rules = RULES.format(place=convention.place, rule=convention.rule)
+    system = f"{persona.about}\n{rules}\nWhen a form asks about you, use: {details}."
     lines = [f"Task: {task[:600]}"]
     recent = steps[-RECENT_STEPS:]
     if recent:

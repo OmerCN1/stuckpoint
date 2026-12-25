@@ -19,6 +19,8 @@ ms-playwright/
 .env.*
 !.env.example
 stuckpoint.local.toml
+/gemini-key.txt
+model-usage.local.json
 personas.local.json
 
 # Throwaway trial, not part of the product

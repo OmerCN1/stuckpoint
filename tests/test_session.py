@@ -6,7 +6,8 @@ import time
 import pytest
 
 from stuckpoint.measure import SuccessSign
-from stuckpoint.model import ModelError
+from stuckpoint.coordinates import YX
+from stuckpoint.model import KeyRefused, ModelError, QuotaReached
 from stuckpoint.comment import COMMENT_SCHEMA
 from stuckpoint.personas import MERT, NERMIN
 from stuckpoint.session import SignAlreadyPresent, run_persona, run_session
@@ -195,3 +196,28 @@ def test_reaching_the_link_to_another_site_can_be_the_goal(open_driver, site, ot
     r = run_session(driver, lambda *_: reply, SuccessSign(other_site.url + "/thanks.html"), 5, tmp_path)
     assert r.outcome == "completed" and len(r.steps) == 1 and r.findings == []
     assert other_site.hits == []
+
+
+@pytest.mark.parametrize("stop", [QuotaReached("günlük sınır"), KeyRefused("anahtar")])
+def test_a_model_that_will_not_answer_again_ends_the_session_at_once(open_driver, site, tmp_path, stop):
+    def ask(*_):
+        raise stop
+
+    r = run(open_driver, site, ask, tmp_path)
+    assert r.outcome == "model_stop" and r.steps == [] and r.findings == []
+    log = json.loads((tmp_path / "log.json").read_text())
+    assert log["outcome"] == "model_stop" and log["model_message"] == str(stop)
+
+
+def test_a_model_that_writes_y_first_clicks_the_right_place(chromium, site, tmp_path):
+    class Google(FakeClient):
+        convention = YX
+
+        def ask(self, system, user, picture, schema=None):
+            if schema is COMMENT_SCHEMA:
+                return self.comment
+            assert schema is YX.schema and "[y, x]" in system
+            return '{"thought":"Adres alanı","action":"type","point":[385,287],"text":"a"}'
+
+    r = run_persona(chromium, Google(None), MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
+    assert (r.steps[0].x, r.steps[0].y) == (287, 385) and r.steps[0].result.target.label == "Adres"

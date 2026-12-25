@@ -1,42 +1,112 @@
 """Asks the model. Ollama, Gemini and OpenAI all take the same request format."""
 import base64
+import io
+import re
+import threading
 
 import httpx
+from PIL import Image, ImageDraw
 
-from stuckpoint.actions import REPLY_SCHEMA
+from stuckpoint.actions import REPLY_SCHEMA, InvalidReply, parse_reply
 from stuckpoint.config import Settings
+from stuckpoint.coordinates import Convention
+from stuckpoint.usage import Usage
 
 TIMEOUT = 120
-MAX_TOKENS = 1200  # Ollama gives a request 4096 tokens in all; a picture and prompt need up to 2800
-ATTEMPTS = 2
+LOCAL_TOKENS = 1200  # Ollama gives a request 4096 tokens in all; a picture and prompt need up to 2800
+OUTSIDE_TOKENS = 4000  # these models think first, and that counts too
+LIMIT_WAITS = (5, 15, 40, 60)  # seconds, when a minute limit comes without a time to wait
+LONG_WAIT = 120  # being told to wait longer than this means the day's limit
+PAUSES = (2, 8)  # after server trouble
 
 
 class ModelError(Exception):
     """The model gave no usable answer."""
 
 
+class ModelStop(ModelError):
+    """Asking again will not help. The run ends, and neither the site nor the persona is to blame."""
+
+
+class QuotaReached(ModelStop):
+    pass
+
+
+class KeyRefused(ModelStop):
+    pass
+
+
 class ModelClient:
-    def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
+    def __init__(
+        self, settings: Settings, transport: httpx.BaseTransport | None = None,
+        usage: Usage | None = None, wait=None,
+    ):
         self.settings = settings
+        self._usage = usage or Usage()
+        self._closed = threading.Event()
+        self._wait = wait or self._closed.wait  # closing the client ends a wait
         headers = {"Authorization": f"Bearer {settings.api_key}"} if settings.api_key else {}
         self._http = httpx.Client(
             headers=headers, timeout=TIMEOUT, transport=transport,
             trust_env=not settings.local_server,  # never send a local request through a proxy
         )
 
+    @property
+    def convention(self) -> Convention:
+        return self.settings.convention
+
     def ask(self, system: str, user: str, picture: bytes, schema: dict = REPLY_SCHEMA) -> str:
         body = self._body(system, user, picture, schema)
-        for attempt in range(1, ATTEMPTS + 1):
+        pauses = (0,) if self.settings.local_server else PAUSES
+        limited = failed = 0
+        while True:
             try:
                 return self._send(body)
+            except _Limited as e:
+                if e.daily:
+                    raise QuotaReached("Modelin günlük sınırı doldu. Yarın kaldığın yerden devam edebilirsin.") from e
+                if limited == len(LIMIT_WAITS):
+                    raise QuotaReached("Modelin dakikalık sınırı uzun süre açılmadı. Biraz sonra yeniden dene.") from e
+                self._pause(max(e.seconds, 0) or LIMIT_WAITS[limited])
+                limited += 1
             except _Retryable as e:
-                if attempt == ATTEMPTS:
+                if failed == len(pauses):
                     raise ModelError(str(e)) from e
-        raise AssertionError("unreachable")
+                self._pause(pauses[failed])
+                failed += 1
+
+    def check(self) -> tuple[bool, str]:
+        """One small request: does the key work, and does the model point where we think it does?"""
+        x, y = 800, 200
+        image = Image.new("RGB", (400, 400), "white")
+        ImageDraw.Draw(image).rectangle((290, 60, 350, 100), fill="red")
+        out = io.BytesIO()
+        image.save(out, "PNG")
+        system = f"Answer only with JSON. {self.convention.rule}"
+        user = "Click the middle of the red box. Use action click."
+        try:
+            reply = self._send(self._body(system, user, out.getvalue(), self.convention.schema))
+            action = parse_reply(self.convention.to_xy(reply))
+        except _Limited as e:
+            raise QuotaReached(f"Anahtar çalışıyor ama modelin {'günlük' if e.daily else 'dakikalık'} sınırı dolu.") from e
+        except _Retryable as e:
+            raise ModelError(f"Modelden cevap alınamadı: {e}") from e
+        except InvalidReply:
+            return False, "Anahtar çalışıyor ama model beklenen biçimde cevap vermedi."
+        if abs(action.x - x) <= 100 and abs(action.y - y) <= 100:
+            return True, "Bağlantı çalışıyor. Model küçük bir deneme resminde doğru yeri gösterdi."
+        if abs(action.x - y) <= 100 and abs(action.y - x) <= 100:
+            return False, "Anahtar çalışıyor ama modelin verdiği konumlar yer değiştirmiş. Deneme başlatma, önce bu düzeltilmeli."
+        return False, "Anahtar çalışıyor ama model deneme resminde yanlış yer gösterdi."
 
     def close(self):
         """Also ends a request that is still running, so a stopped run frees the model."""
+        self._closed.set()
         self._http.close()
+
+    def _pause(self, seconds: float):
+        if seconds > 0:
+            self._wait(seconds)
 
     def _body(self, system: str, user: str, picture: bytes, schema: dict) -> dict:
         image = "data:image/png;base64," + base64.b64encode(picture).decode()
@@ -55,10 +125,19 @@ class ModelClient:
             },
         }
         # OpenAI's newer models refuse max_tokens.
-        body["max_completion_tokens" if self.settings.provider == "openai" else "max_tokens"] = MAX_TOKENS
+        body["max_completion_tokens" if self.settings.provider == "openai" else "max_tokens"] = (
+            LOCAL_TOKENS if self.settings.local_server else OUTSIDE_TOKENS
+        )
         return body
 
     def _send(self, body: dict) -> str:
+        preset = self.settings.preset
+        if preset:
+            self._pause(self._usage.reserve(self.settings.model, preset.per_minute))
+        if self._closed.is_set():
+            raise ModelError("the run was stopped")
+        if preset:
+            self._usage.count(self.settings.model)
         try:
             response = self._http.post(f"{self.settings.base_url}/chat/completions", json=body)
         except httpx.TimeoutException as e:
@@ -66,12 +145,19 @@ class ModelClient:
         except httpx.HTTPError as e:
             raise _Retryable(f"could not reach the model: {e}") from e
         if response.status_code != 200:
-            detail = response.text[:300]
+            text = response.text
             if self.settings.api_key:
-                detail = detail.replace(self.settings.api_key, "***")
-            message = f"HTTP {response.status_code}: {detail}"
-            if response.status_code == 429 or response.status_code >= 500:
+                text = text.replace(self.settings.api_key, "***")
+            message = f"HTTP {response.status_code}: {text[:300]}"
+            if response.status_code == 429:
+                raise _limited(response)
+            if response.status_code >= 500:
                 raise _Retryable(message)
+            if response.status_code in (401, 403) or "api key" in text.lower():
+                raise KeyRefused(
+                    f"Modelin sahibi anahtarı kabul etmedi (HTTP {response.status_code}). "
+                    "Anahtarı doğru yapıştırdığını ve hâlâ geçerli olduğunu kontrol et."
+                )
             raise ModelError(message)
         try:
             choice = response.json()["choices"][0]
@@ -100,3 +186,19 @@ def list_models(base_url: str) -> list[str] | None:
 
 class _Retryable(Exception):
     pass
+
+
+class _Limited(Exception):
+    def __init__(self, seconds: float, daily: bool):
+        super().__init__("too many requests")
+        self.seconds, self.daily = seconds, daily
+
+
+def _limited(response: httpx.Response) -> _Limited:
+    """Google names the limit that was hit, and how long to wait, inside the error."""
+    header = response.headers.get("retry-after", "")
+    delays = [float(header)] if re.fullmatch(r"\d+(\.\d+)?", header) else []
+    delays += [float(s) for s in re.findall(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', response.text)]
+    seconds = max(delays, default=0)
+    daily = bool(re.search(r"per ?day|daily", response.text, re.IGNORECASE)) or seconds > LONG_WAIT
+    return _Limited(seconds, daily)

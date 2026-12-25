@@ -11,9 +11,10 @@ from playwright.sync_api import Browser
 
 from stuckpoint.actions import POINT_ACTIONS, InvalidReply, parse_reply
 from stuckpoint.browser import SIZES, BrowserDriver, Size
+from stuckpoint.coordinates import XY
 from stuckpoint.comment import COMMENT_SCHEMA, add_comment, build_comment_prompt
 from stuckpoint.measure import Finding, StepRecord, SuccessSign, find_problems
-from stuckpoint.model import ModelClient, ModelError
+from stuckpoint.model import ModelClient, ModelError, ModelStop
 from stuckpoint.personas import Persona, build_prompt
 
 MODEL_FAILURES = 3  # in a row, before the session is abandoned
@@ -34,7 +35,7 @@ class SignAlreadyPresent(ValueError):
 
 @dataclass(frozen=True)
 class SessionResult:
-    outcome: str  # completed, claimed_done, gave_up, step_limit, model_error or stopped
+    outcome: str  # completed, claimed_done, gave_up, step_limit, model_error, model_stop or stopped
     steps: list[StepRecord]
     findings: list[Finding]
 
@@ -48,18 +49,18 @@ def run_session(
     def sign_present():
         return sign.present(driver.page.url, driver.visible_text())
 
-    def save(outcome, findings=(), current=None):
+    def save(outcome, findings=(), current=None, **more):
         _write_log(run_dir, {
             **(about or {}), "sign": sign.value, "step_limit": step_limit, "outcome": outcome,
             "current": current, "steps": [asdict(s) for s in steps],
-            "findings": [asdict(f) for f in findings],
+            "findings": [asdict(f) for f in findings], **more,
         })
 
     if sign_present():
         raise SignAlreadyPresent(sign.value)
     run_dir.mkdir(parents=True, exist_ok=True)
     steps: list[StepRecord] = []
-    outcome, failures = "step_limit", 0
+    outcome, failures, more = "step_limit", 0, {}
     while len(steps) < step_limit:
         number = len(steps) + 1
         shot = driver.screenshot()
@@ -72,6 +73,9 @@ def run_session(
             action = parse_reply(ask(shot, steps))
         except Stopped:
             outcome = "stopped"
+            break
+        except ModelStop as e:
+            outcome, more = "model_stop", {"model_message": str(e)}
             break
         except (InvalidReply, ModelError) as e:
             seconds = round(time.monotonic() - start, 1)
@@ -98,7 +102,7 @@ def run_session(
             break
     (run_dir / FINAL).write_bytes(driver.screenshot())
     findings = find_problems(steps, outcome)
-    save(outcome, findings)
+    save(outcome, findings, **more)
     return SessionResult(outcome, steps, findings)
 
 
@@ -109,9 +113,14 @@ def run_persona(
 ) -> SessionResult:
     """Let one persona try the task, seeing and typing only what the persona may."""
 
+    convention = getattr(client, "convention", XY)
+
     def ask(screenshot, steps):
-        prompt = build_prompt(persona, task, steps)
-        return _unless_stopped(lambda: client.ask(*prompt, persona.view(screenshot)), should_stop)
+        prompt = build_prompt(persona, task, steps, convention)
+        picture = persona.view(screenshot)
+        return convention.to_xy(
+            _unless_stopped(lambda: client.ask(*prompt, picture, convention.schema), should_stop)
+        )
 
     driver = BrowserDriver(browser, url, persona.identity, size)
     try:
@@ -121,7 +130,7 @@ def run_persona(
         session = run_session(driver, ask, sign, persona.step_limit, run_dir, about)
     finally:
         driver.close()
-    if session.outcome in ("stopped", "model_error") or not session.steps:
+    if session.outcome in ("stopped", "model_error", "model_stop") or not session.steps:
         return session
     prompt = build_comment_prompt(persona, task, session.steps, session.outcome, session.findings)
     picture = persona.view((run_dir / FINAL).read_bytes())
