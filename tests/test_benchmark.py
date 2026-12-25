@@ -3,13 +3,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+import benchmark.gemini
 import benchmark.run
+from benchmark.gemini import plan
 from benchmark.run import jobs
 from benchmark.sites import ALL, SITES, VERSIONS, SiteServer
 from stuckpoint.actions import Action
 from stuckpoint.browser import SIZES, BrowserDriver
 from stuckpoint.measure import SuccessSign
+from stuckpoint.model import QuotaReached
 from stuckpoint.personas import MERT, NERMIN
+from stuckpoint.usage import Usage
 
 SHOP, EVENT, APPOINTMENT = ALL
 DETAILS = [("type", "Ad soyad"), ("type", "Telefon")]
@@ -142,3 +146,36 @@ def test_a_stopped_round_carries_on_and_refuses_changed_code(tmp_path, monkeypat
     monkeypatch.setattr("benchmark.run.fingerprint", lambda: "other")
     with pytest.raises(SystemExit):
         run_all(tmp_path, client, todo)
+
+
+def test_a_round_stopped_by_the_limit_repeats_only_the_unfinished_run(tmp_path):
+    class Runs(GivesUp):
+        full = True
+
+        def ask(self, *args):
+            if self.full and self.calls >= 2:
+                raise QuotaReached("günlük sınır")
+            return super().ask(*args)
+
+    client, todo = Runs(), jobs(1)[:2]
+
+    def go():
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(benchmark.run.run_all, tmp_path, client, todo).result()
+
+    with pytest.raises(SystemExit, match="sınır"):
+        go()
+    assert len(list(tmp_path.glob("*/finished.json"))) == 1
+    client.full = False
+    go()
+    assert len(list(tmp_path.glob("*/finished.json"))) == 2 and client.calls == 4
+
+
+def test_gemini_plan_counts_requests_and_sends_none(tmp_path, monkeypatch, capsys):
+    p = plan(tmp_path, Usage(tmp_path / "usage.json"))
+    assert p["left"] == 12 and p["most_requests"] == 6 * (21 + 11) == 192
+    assert 0 < p["likely_requests"] < p["most_requests"] < p["left_today"] == 500
+    monkeypatch.setattr("sys.argv", ["gemini"])
+    monkeypatch.setattr("benchmark.gemini.run_all", lambda *_: pytest.fail("nothing may be sent"))
+    benchmark.gemini.main()
+    assert "Nothing was sent" in capsys.readouterr().out

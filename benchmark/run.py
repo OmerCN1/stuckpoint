@@ -23,11 +23,11 @@ REPEATS = 3
 DONE = "finished.json"
 
 
-def jobs():
+def jobs(repeats=REPEATS):
     """One full round of everything before the next, so that a slow hour does not hit one site only."""
     return [
         (site, version, persona, n)
-        for n in range(1, REPEATS + 1) for site in ALL for version in VERSIONS for persona in (NERMIN, MERT)
+        for n in range(1, repeats + 1) for site in ALL for version in VERSIONS for persona in (NERMIN, MERT)
     ]
 
 
@@ -60,6 +60,8 @@ def run_all(folder: Path, client, todo=None):
                 browser, client, persona, server.url(site, version), site.task, SuccessSign(site.sign), run
             )
             seconds = round(time.monotonic() - start)
+            if result.outcome == "model_stop":  # not a result; this run is done again next time
+                raise SystemExit(f"{name}: {json.loads((run / 'log.json').read_text())['model_message']}")
             if result.outcome == "model_error":
                 with (folder / "model-errors.txt").open("a") as f:
                     f.write(f"{name}: {result.steps[-1].error}\n")
