@@ -23,7 +23,7 @@ KEY = "fake-key-for-tests"
 def settings(tmp_path, text=""):
     path = tmp_path / "stuckpoint.local.toml"
     path.write_text(text)
-    return load_settings(path)
+    return load_settings(path, tmp_path / "gemini-key.txt")  # never the real key file
 
 
 def client(config, *answers):
