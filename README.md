@@ -68,7 +68,13 @@ The screen opens at `http://127.0.0.1:8765`. The model is about 6 GB. On the Mac
 
 Use it only on your own sites, or on sites you have permission to test.
 
-To use another model, copy `stuckpoint.example.toml` to `stuckpoint.local.toml` and edit it. Git ignores that file. With an external model, screenshots go to that company.
+### Gemini instead of a local model
+
+**Not tried with a real key yet.** Copy `gemini-key.example.txt` to `gemini-key.txt` and paste your [key](https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`. Git ignores that file. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Bağlantıyı dene*, which sends one small request.
+
+Screenshots then go to Google, and on the free tier Google may use them to improve its products. Use made-up data, and only sites whose pictures you may share. The tool spaces out its requests and counts them, but Google does not guarantee its limits. A run that hits the daily limit ends as unfinished, which is never counted against the site or the persona.
+
+For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local.toml` and edit it.
 
 ## How accurate is it?
 
@@ -106,13 +112,15 @@ We also tried it on local copies of two real websites, six runs each. It found *
 - On the first site no run finished. The task was unnatural for that site, the window was narrower than a laptop so the menu was hidden, and the tool counted a correct link to another site as a failure.
 - On the second, with a natural task and those faults fixed, five of six runs finished. Three of the four measured findings were false alarms: the model named the right menu item but pointed far below it.
 
-That last fault led to the comparison between what a persona names and what it hits. Replaying the old recordings under the new rule, without a model, turned those three false alarms into persona's mistakes and kept all three findings about the dead shop button. This is a replay of old recordings, not a new measurement.
+The recordings suggest where that fault comes from. The menu items were at height 42 of 1000, and the model wrote values from 370 to 465 in 22 of 29 tries, with the horizontal position right each time. The same arithmetic handles both directions, so the tool's scaling is not the cause. Of 984 recorded heights only 8 had two digits: the model seems to prefer three-digit numbers. That is an explanation that fits, not a proof.
+
+It also led to the comparison between what a persona names and what it hits. Replaying the old recordings under the new rule, without a model, turned those three false alarms into persona's mistakes and kept all three findings about the dead shop button. This is a replay of old recordings, not a new measurement.
 
 ## Not tested yet
 
 - The current version as a whole on the benchmark
 - Elif, the phone persona, and personas you make yourself
-- Gemini and OpenAI: the connection is written, but has never run with a real key
+- Gemini and OpenAI: the connections are written and tested with made-up answers, but have never run with a real key. A comparison with Gemini 3.5 Flash-Lite is prepared (`uv run python -m benchmark.gemini` shows the plan) and has not been run
 - Drop-down lists with a real model
 - Sites that need a login, which are not supported
 
