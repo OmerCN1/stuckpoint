@@ -70,7 +70,7 @@ Use it only on your own sites, or on sites you have permission to test.
 
 ### Gemini instead of a local model
 
-**Not tried with a real key yet.** Copy `gemini-key.example.txt` to `gemini-key.txt` and paste your [key](https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`. Git ignores that file. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Bağlantıyı dene*, which sends one small request.
+Copy `gemini-key.example.txt` to `gemini-key.txt` and paste your [key](https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`. Git ignores that file. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Bağlantıyı dene*, which sends one small request.
 
 Screenshots then go to Google, and on the free tier Google may use them to improve its products. Use made-up data, and only sites whose pictures you may share. The tool spaces out its requests and counts them, but Google does not guarantee its limits. A run that hits the daily limit ends as unfinished, which is never counted against the site or the persona.
 
@@ -105,6 +105,25 @@ Per defect, out of 3 runs each:
 
 Three sites and three runs per cell are few. The same project made the sites, the tool and the scores, and nobody compared the results with real users.
 
+### A first look at Gemini 3.5 Flash-Lite
+
+One run per cell on the same sites and rules, 12 in all, on 25 December 2026 with commit `fda4c44`. The texts and scores are in [results-gemini.json](benchmark/results-gemini.json). **This is not a clean comparison:** the local runs used an earlier version of the tool and a smaller window, and one run per cell is very few.
+
+| | Gemini 3.5 Flash-Lite | Local `qwen3-vl:8b-instruct` |
+| --- | --- | --- |
+| Finished, clean sites | 6 of 6 | 15 of 18 |
+| Finished, faulty sites | 4 of 6 | 9 of 18 |
+| Measured findings that hit the defect | 1 of 6 | 6 of 18 |
+| Measured false alarms | 0 of 6 | 0 of 18 |
+| Comments that hit the defect | 2 of 6 | 4 of 18 |
+| Comments with a false alarm | 3 of 6 | 6 of 18 |
+| Clicks and typing that landed on nothing | 0 of 78 | 17 of 319 |
+| Median time for the model's answer | 3.8 s | 8.2 s |
+
+- **It uses websites better,** which also means it is stopped by fewer defects. Both personas ticked the box before pressing the silent order button, so that defect went unseen.
+- **Two comments named the defect clearly:** the code that is too small and pale, and the needless pages.
+- **Nermin's comments are still unreliable.** On all three clean sites she complained about small text that was not small. They echo the way the persona is described to the model.
+
 ## What two real sites taught us
 
 We also tried it on local copies of two real websites, six runs each. It found **no problem that was clearly worth fixing**, and most of what it reported was the tool's own fault:
@@ -118,9 +137,9 @@ It also led to the comparison between what a persona names and what it hits. Rep
 
 ## Not tested yet
 
-- The current version as a whole on the benchmark
+- The current version with the local model on the benchmark, and Gemini with more than one run per cell
 - Elif, the phone persona, and personas you make yourself
-- Gemini and OpenAI: the connections are written and tested with made-up answers, but have never run with a real key. A comparison with Gemini 3.5 Flash-Lite is prepared (`uv run python -m benchmark.gemini` shows the plan) and has not been run
+- Gemini 3.8 Flash and OpenAI: the connections are written, but have never run with a real key
 - Drop-down lists with a real model
 - Sites that need a login, which are not supported
 
