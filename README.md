@@ -72,7 +72,7 @@ To use another model, copy `stuckpoint.example.toml` to `stuckpoint.local.toml` 
 
 ## How accurate is it?
 
-> These numbers belong to an **earlier version** (commit `24cdde9`). Several things have changed since, and the current version has not been measured again.
+> These numbers belong to an **earlier version** (commit `828a4da`). Several things have changed since, and the current version has not been measured again.
 
 We built three small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version three times: 36 runs with `qwen3-vl:8b-instruct`, 63 minutes, on 24 December 2026. The [scoring rules](benchmark/RULES.md) (in Turkish) were committed before the first counted run. Every text and score is in [results.json](benchmark/results.json).
 
