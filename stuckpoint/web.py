@@ -1,4 +1,6 @@
 """The local server behind the screen."""
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -8,11 +10,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from stuckpoint.config import BASE_URLS, SETTINGS_FILE, ConfigError, Settings, load_settings
-from stuckpoint.model import ModelClient, list_models
+from stuckpoint.config import (
+    BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
+)
+from stuckpoint.model import ModelClient, ModelError, list_models
 from stuckpoint.personas import Persona
 from stuckpoint.runs import Busy, RunInput, RunManager, StartError, clean_input
 from stuckpoint.store import FIELDS, PERSONAS_FILE, PersonaError, PersonaStore
+from stuckpoint.usage import Usage
 
 SCREEN = Path(__file__).parent / "screen"
 HEADERS = {
@@ -22,11 +27,20 @@ HEADERS = {
 }
 
 
+@dataclass(frozen=True)
+class ModelChoice:
+    provider: str
+    model: str
+
+
 def create_app(
     runs_folder: Path, settings_file: Path = SETTINGS_FILE,
-    make_client=ModelClient, find_models=list_models, personas_file: Path = PERSONAS_FILE,
+    make_client=None, find_models=list_models, personas_file: Path = PERSONAS_FILE,
+    key_file: Path = GEMINI_KEY_FILE, usage: Usage | None = None,
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    usage = usage or Usage()
+    make_client = make_client or partial(ModelClient, usage=usage)
     store = PersonaStore(personas_file)
     runs = RunManager(runs_folder, make_client, store)
 
@@ -49,7 +63,13 @@ def create_app(
 
     @app.exception_handler(ConfigError)
     def config_error(_, e):
-        return JSONResponse({"error": f"Ayar dosyası okunamadı ({settings_file.name}): {e}"}, 400)
+        about_key = "Gemini anahtarı" in str(e) or key_file.name in str(e)
+        text = str(e) if about_key else f"Ayar dosyası okunamadı ({settings_file.name}): {e}"
+        return JSONResponse({"error": text}, 400)
+
+    @app.exception_handler(ModelError)
+    def model_error(_, e):
+        return JSONResponse({"error": str(e)}, 400)
 
     @app.exception_handler(RequestValidationError)
     def invalid(_, e):
@@ -62,12 +82,14 @@ def create_app(
     def ollama_url(own: Settings) -> str:
         return own.base_url if own.provider == "ollama" else BASE_URLS["ollama"]
 
-    def pick(given: RunInput) -> Settings:
-        own = load_settings(settings_file)
+    def pick(given: RunInput | ModelChoice) -> Settings:
+        own = load_settings(settings_file, key_file)
         if (given.provider, given.model) == (own.provider, own.model):
             chosen = own
         elif given.provider == "ollama":
             chosen = Settings("ollama", given.model, ollama_url(own))
+        elif given.provider == "gemini" and given.model in GEMINI:
+            chosen = Settings("gemini", given.model, BASE_URLS["gemini"], read_gemini_key(key_file))
         else:
             raise StartError(f"Bu model ayar dosyasında yok ({settings_file.name}).")
         if chosen.provider == "ollama":
@@ -84,22 +106,47 @@ def create_app(
 
     @app.get("/api/setup")
     def setup():
-        own = load_settings(settings_file)
+        own = load_settings(settings_file, key_file)
         found = find_models(ollama_url(own))
         choices = [own] + [
             Settings("ollama", name, ollama_url(own)) for name in found or []
             if (own.provider, own.model) != ("ollama", name)
+        ] + [
+            Settings("gemini", name, BASE_URLS["gemini"]) for name in GEMINI
+            if (own.provider, own.model) != ("gemini", name)
         ]
+        try:
+            has_key = bool(read_gemini_key(key_file))
+        except ConfigError:
+            has_key = False
         return {
             "ollama_running": found is not None,
             "models": [
                 {
                     "provider": s.provider, "model": s.model, "tested": s.tested,
                     "leaves_computer": s.leaves_computer, "selected": s is own,
+                    "label": s.model,
+                    **({
+                        "label": s.preset.label if s.model in GEMINI else s.model,
+                        "key": has_key or bool(s.api_key), "per_day": s.preset.per_day,
+                        "left": max(0, s.preset.per_day - usage.used(s.model)),
+                    } if s.preset else {}),
                 }
                 for s in choices
             ],
         }
+
+    @app.post("/api/connection")
+    def try_connection(given: ModelChoice):
+        settings = pick(given)
+        if settings.local_server:
+            raise StartError("Yerel model için bağlantı denemesi gerekmez.")
+        client = make_client(settings)
+        try:
+            ok, message = client.check()
+        finally:
+            client.close()
+        return {"ok": ok, "message": message}
 
     @app.get("/api/personas")
     def list_personas():

@@ -216,6 +216,10 @@ class _ActiveRun:
             )
             if self.stop.is_set():
                 return self._save("stopped")
+            if result.outcome == "model_stop":
+                said = json.loads((self.folder / persona.id / "log.json").read_text(encoding="utf-8"))["model_message"]
+                full = "Yarım kaldı: model sınırı doldu. " if "sınırı" in said else "Yarım kaldı. "
+                return self._save("failed", full + said)
             if result.outcome == "model_error":
                 return self._save("failed", f"Model üst üste cevap vermedi: {result.steps[-1].error}")
         self._save("done")

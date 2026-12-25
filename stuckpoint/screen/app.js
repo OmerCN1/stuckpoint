@@ -11,6 +11,7 @@ const OUTCOMES = {
   gave_up: 'Vazgeçti',
   step_limit: 'Adım hakkı bitti',
   model_error: 'Model cevap vermedi',
+  model_stop: 'Model durdu',
   stopped: 'Durduruldu',
 };
 const STATUSES = {running: 'Sürüyor', done: 'Bitti', stopped: 'Durduruldu', failed: 'Yarıda kaldı'};
@@ -93,18 +94,46 @@ async function startPage(turn) {
     return el('div', {class: 'field'}, el('label', {for: name}, label), node, el('small', {id: name + '-hint'}, hint));
   };
   const picker = el('select', {id: 'model'}, setup.models.map((m, i) => el('option', {value: String(i)},
-    m.model + (m.provider === 'ollama' ? '' : ` (${m.provider})`) + (m.tested ? '' : ', test edilmedi'))));
+    (m.label ?? m.model) + (m.provider === 'openai' ? ' (OpenAI)' : '') + (m.tested ? '' : ', test edilmedi'))));
   const remembered = setup.models.findIndex(m => m.model === draft.model);
   picker.value = String(remembered >= 0 ? remembered : Math.max(0, setup.models.findIndex(m => m.selected)));
-  const where = el('small');
+  const where = el('small'), quota = el('small', {role: 'status'}), checked = el('div', {class: 'errors'});
+  const who = whoTakesPart(people, () => explainQuota());
+  const check = el('button', {class: 'text-button', type: 'button', onclick: async () => {
+    const m = setup.models[picker.value];
+    check.disabled = true;
+    checked.replaceChildren(el('p', {class: 'quiet', role: 'status'}, 'Tek bir küçük istek gönderiliyor'));
+    try {
+      const {ok, message} = await call('api/connection', {provider: m.provider, model: m.model});
+      checked.replaceChildren(el('p', {class: ok ? 'message note' : 'message', role: 'status'}, message));
+      setup.models = (await call('api/setup')).models;
+      explainQuota();
+    } catch (e) {
+      checked.replaceChildren(alertBox(e.message));
+    }
+    check.disabled = false;
+  }}, 'Bağlantıyı dene');
+  const explainQuota = () => {
+    const m = setup.models[picker.value];
+    const chosen = people.filter(p => draft.personas.includes(p.id));
+    const most = chosen.reduce((n, p) => n + p.step_limit + 1, 0); // one more each for the comment
+    quota.hidden = m?.per_day === undefined;
+    quota.textContent = m?.per_day === undefined ? '' : `En çok ${most} istek gider. Bugün yaklaşık ${m.left} / ${m.per_day} hakkın kaldı. Bu sayı tahmindir, Google sınırı değiştirebilir.`;
+  };
   const explain = () => {
     const m = setup.models[picker.value];
     if (!m) return;
     draft.model = m.model;
     where.className = m.leaves_computer ? 'message' : '';
     where.textContent = m.leaves_computer
-      ? 'Dikkat: bu modelde ekran görüntüleri bilgisayarından çıkar ve modeli çalıştıran şirkete gider.'
+      ? (m.provider === 'gemini'
+        ? 'Ekran görüntüleri Google’a gider. Ücretsiz katmanda Google bunları ürünlerini geliştirmek için kullanabilir. Yalnızca sahte veri ve paylaşabileceğin siteler kullan.'
+          + (m.key ? '' : ' Önce anahtarını gemini-key.txt dosyasına yapıştır.')
+        : 'Dikkat: bu modelde ekran görüntüleri bilgisayarından çıkar ve modeli çalıştıran şirkete gider.')
       : 'Ücretsiz. Ekran görüntüleri bilgisayarında kalır.';
+    check.hidden = !m.leaves_computer;
+    checked.replaceChildren();
+    explainQuota();
   };
   picker.addEventListener('change', explain);
   explain();
@@ -140,18 +169,19 @@ async function startPage(turn) {
     el('input', {type: 'text', placeholder: 'Siparişiniz alındı', autocomplete: 'off'})),
   el('div', {class: 'pair'},
     el('div', {class: 'field'}, el('label', {for: 'size'}, 'Ekran'), size),
-    el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker, where)),
+    el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker)),
+  el('div', {class: 'field'}, where, quota, el('div', {}, check), checked),
   errors, el('div', {}, button));
 
   show(el('div', {class: 'start'},
     el('section', {}, el('h1', {}, 'Yayınlamadan önce siteni yapay kişiler denesin'), form),
-    el('div', {}, whoTakesPart(people),
+    el('div', {}, who,
     el('section', {class: 'past'}, el('h2', {}, 'Önceki denemeler'),
       past.length ? el('ul', {}, past.map(pastRun))
         : el('p', {class: 'quiet'}, 'Henüz deneme yok. İlk denemeyi başlatınca burada görünür.')))));
 }
 
-function whoTakesPart(people) {
+function whoTakesPart(people, changed) {
   draft.personas = draft.personas.filter(id => people.some(p => p.id === id));
   const estimate = el('p', {class: 'estimate', role: 'status'});
   const update = () => {
@@ -166,6 +196,7 @@ function whoTakesPart(people) {
     const box = el('input', {type: 'checkbox', id: 'who-' + p.id, checked: draft.personas.includes(p.id), onchange: () => {
       draft.personas = people.filter(q => q.id === p.id ? box.checked : draft.personas.includes(q.id)).map(q => q.id);
       update();
+      changed();
     }, 'aria-describedby': 'about-' + p.id});
     return colour(el('li', {class: 'choice'}, box, el('div', {},
       el('label', {for: 'who-' + p.id, class: 'who'}, p.name),

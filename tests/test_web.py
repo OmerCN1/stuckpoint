@@ -3,13 +3,17 @@ import json
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
 from stuckpoint.comment import COMMENT_SCHEMA
 from stuckpoint.config import DEFAULT_MODEL
+from stuckpoint.model import ModelClient
+from stuckpoint.usage import Usage
 from stuckpoint.web import create_app
 
 RECORDINGS = Path(__file__).parent / "recordings"
@@ -59,7 +63,8 @@ def model():
 @pytest.fixture
 def app(model, tmp_path):
     return create_app(tmp_path / "runs", tmp_path / "none.toml", model.make_client, model.list_models,
-                      tmp_path / "personas.local.json")
+                      tmp_path / "personas.local.json", tmp_path / "gemini-key.txt",
+                      Usage(tmp_path / "usage.json"))
 
 
 @pytest.fixture
@@ -91,7 +96,7 @@ def test_setup_lists_models_and_what_is_known_about_them(api):
     assert by_name[DEFAULT_MODEL]["selected"] and by_name[DEFAULT_MODEL]["tested"]
     assert by_name["qwen3-vl:8b"]["tested"]
     assert by_name["other-vision:7b"]["tested"] is False
-    assert not any(m["leaves_computer"] for m in setup["models"])
+    assert not any(m["leaves_computer"] for m in setup["models"] if m["provider"] == "ollama")
 
 
 def test_setup_with_an_external_model_never_reveals_the_key(model, tmp_path):
@@ -100,9 +105,79 @@ def test_setup_with_an_external_model_never_reveals_the_key(model, tmp_path):
     api = TestClient(create_app(tmp_path / "runs", path, model.make_client, model.list_models),
                      base_url="http://127.0.0.1")
     r = api.get("/api/setup")
-    m = next(m for m in r.json()["models"] if m["provider"] == "gemini")
+    m = next(m for m in r.json()["models"] if m["model"] == "some-model")
     assert m["selected"] and m["leaves_computer"] and not m["tested"]
     assert "fake-key" not in r.text
+
+
+@pytest.fixture
+def google(tmp_path, model):
+    """The server with a key and a made-up Google behind it. Its answers can be changed."""
+    usage = Usage(tmp_path / "usage.json")
+    state = SimpleNamespace(answer=None, seen=[], key=tmp_path / "gemini-key.txt")
+    state.key.write_text("GEMINI_API_KEY=test-only-key-0123456789")
+
+    def handle(request):
+        state.seen.append(request)
+        return state.answer
+
+    def make(settings):
+        return ModelClient(settings, httpx.MockTransport(handle), usage, lambda seconds: None)
+
+    state.api = TestClient(create_app(tmp_path / "runs", tmp_path / "none.toml", make, model.list_models,
+                                      tmp_path / "p.json", state.key, usage), base_url="http://127.0.0.1")
+    return state
+
+
+LITE = {"provider": "gemini", "model": "gemini-3.5-flash-lite"}
+
+
+def test_gemini_is_offered_as_untested_and_the_local_model_stays_the_default(google):
+    r = google.api.get("/api/setup")
+    by_name = {m["model"]: m for m in r.json()["models"]}
+    lite, flash = by_name["gemini-3.5-flash-lite"], by_name["gemini-3.8-flash"]
+    assert by_name[DEFAULT_MODEL]["selected"] and not lite["selected"]
+    assert lite["label"] == "Gemini 3.5 Flash-Lite" and flash["label"] == "Gemini 3.8 Flash"
+    assert not lite["tested"] and lite["leaves_computer"] and lite["key"]
+    assert (lite["per_day"], lite["left"], flash["left"]) == (500, 500, 20)
+    assert "test-only-key" not in r.text and google.seen == []
+
+
+def test_missing_key_is_explained_before_a_run(google, site):
+    google.key.unlink()
+    lite = next(m for m in google.api.get("/api/setup").json()["models"] if m["provider"] == "gemini")
+    assert lite["key"] is False
+    for path, body in (("/api/runs", order(site, **LITE)), ("/api/connection", LITE)):
+        r = google.api.post(path, json=body)
+        assert r.status_code == 400 and "gemini-key.txt" in r.json()["error"]
+
+
+def test_connection_button_makes_one_request_and_counts_it(google):
+    google.answer = httpx.Response(200, json={"choices": [{"message": {"content":
+        '{"thought":"a","action":"click","point":[200,800],"text":""}'}}]})
+    r = google.api.post("/api/connection", json=LITE).json()
+    assert r["ok"] is True and "çalışıyor" in r["message"] and len(google.seen) == 1
+    lite = next(m for m in google.api.get("/api/setup").json()["models"] if m["model"] == LITE["model"])
+    assert lite["left"] == 499
+    assert google.api.post("/api/connection", json={"provider": "ollama", "model": "qwen3-vl:8b"}).status_code == 400
+
+
+def test_wrong_key_is_explained_and_never_shown_or_stored(google, site, tmp_path):
+    google.answer = httpx.Response(400, text="API key not valid: test-only-key-0123456789")
+    r = google.api.post("/api/connection", json=LITE)
+    assert r.status_code == 400 and "anahtarı kabul etmedi" in r.json()["error"]
+    run = finished(google.api, google.api.post("/api/runs", json=order(site, **LITE)).json()["id"])
+    assert run["status"] == "failed" and "anahtarı kabul etmedi" in run["error"]
+    kept = [p for p in tmp_path.rglob("*") if p.is_file() and p != google.key]
+    assert kept and not any(b"test-only-key" in p.read_bytes() for p in kept)
+
+
+def test_reaching_the_daily_limit_ends_the_run_as_unfinished(google, site):
+    google.answer = httpx.Response(429, json={"error": {"message": "Quota exceeded: requests per day"}})
+    run = finished(google.api, google.api.post("/api/runs", json=order(site, **LITE)).json()["id"])
+    assert run["status"] == "failed" and run["error"].startswith("Yarım kaldı: model sınırı doldu")
+    (nermin,) = run["personas"]  # the next persona is not started
+    assert nermin["outcome"] == "model_stop" and nermin["findings"] == [] and len(google.seen) == 1
 
 
 def test_a_broken_settings_file_is_explained(model, tmp_path):
@@ -400,6 +475,21 @@ def test_making_a_persona_on_the_screen(screen, site):
     ayse.get_by_role("button", name="Sil").click()
     ayse.get_by_role("button", name="Evet, sil").click()
     ayse.wait_for(state="detached")
+
+
+def test_choosing_gemini_warns_and_offers_the_connection_check(screen):
+    warning = screen.get_by_text("Ekran görüntüleri Google’a gider")
+    button = screen.get_by_role("button", name="Bağlantıyı dene")
+    assert not warning.is_visible() and not button.is_visible()
+    screen.get_by_label("Model").select_option(label="Gemini 3.5 Flash-Lite, test edilmedi")
+    warning.wait_for()
+    said = screen.locator("main").inner_text()
+    assert "geliştirmek için kullanabilir" in said and "sahte veri" in said
+    assert "En çok 32 istek" in said and "500" in said
+    button.click()
+    screen.get_by_text("gemini-key.txt").first.wait_for()  # there is no key yet
+    screen.get_by_label("Model").select_option(label="qwen3-vl:8b-instruct")
+    assert not warning.is_visible() and not button.is_visible()
 
 
 def test_stop_button(screen, site, model):
