@@ -4,6 +4,7 @@ The Ollama bodies are real. The Gemini and OpenAI ones are not: no key exists ye
 those tests only check what we send and that the shared response format is read.
 """
 import json
+import tempfile
 from pathlib import Path
 
 import httpx
@@ -11,6 +12,7 @@ import pytest
 
 from stuckpoint.config import DEFAULT_MODEL, ConfigError, load_settings
 from stuckpoint.model import ModelClient, ModelError
+from stuckpoint.usage import Usage
 
 RECORDINGS = Path(__file__).parent / "recordings"
 REPLY = json.loads((RECORDINGS / "ollama_reply.json").read_text())
@@ -35,7 +37,8 @@ def client(config, *answers):
             raise answer
         return answer if isinstance(answer, httpx.Response) else httpx.Response(200, json=answer)
 
-    return ModelClient(config, transport=httpx.MockTransport(handle)), seen
+    usage = Usage(Path(tempfile.mkdtemp()) / "usage.json")  # not the real count
+    return ModelClient(config, httpx.MockTransport(handle), usage, lambda seconds: None), seen
 
 
 def test_without_a_file_the_local_model_is_used(tmp_path):
