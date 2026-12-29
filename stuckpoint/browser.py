@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Browser, Error, Page, Playwright
 
+from stuckpoint import keyboard
 from stuckpoint.actions import Action
 from stuckpoint.fields import personal_kind
 from stuckpoint.intent import compare
@@ -176,6 +177,8 @@ class Result:
     wanted: str = ""  # the control the persona named
     errors: tuple[PageError, ...] = ()
     unseen: tuple[str, ...] = ()  # new text, when all that a click changed lies outside the window
+    reach: str = ""  # without a mouse: how the way to the control ended, see keyboard.py
+    tabs: int = 0  # how often Tab was pressed on that way
 
 
 def open_browser(playwright: Playwright) -> Browser:
@@ -204,12 +207,14 @@ def origin(url: str) -> tuple:
 class BrowserDriver:
     """One persona's browser. It starts clean and stays on the origin it was given."""
 
-    def __init__(self, browser: Browser, url: str, identity: dict[str, str], size: Size = SIZES["laptop"]):
+    def __init__(self, browser: Browser, url: str, identity: dict[str, str], size: Size = SIZES["laptop"],
+                 mouse: bool = True):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError(f"Not a web address: {url!r}")
         self._origin = origin(url)
         self._identity = identity
+        self._mouse = mouse  # without it, every action goes through the keyboard
         self.size = size
         self._open_list = None
         self._idle: list[dict] | None = None  # the page when the persona began to look at it
@@ -277,6 +282,7 @@ class BrowserDriver:
         start = before
         target, typed, note, intent, wanted = None, "", "", "", ""
         open_list, self._open_list = self._open_list, None
+        walk = None
 
         if action.kind in ("click", "type"):
             # A page without a phone layout is shown zoomed out, so its own size can differ from ours.
@@ -289,20 +295,32 @@ class BrowserDriver:
             target = Target(**{**found, "options": tuple(found["options"])}) if found else None
             if target:
                 intent, wanted = compare(action.thought, target.label, text, controls)
-            if not selected:
+            if not selected and not self._mouse:
+                walk = keyboard.go_to(self.page, x, y, CONTROLS, self._settled)
+                note = keyboard.NOTES.get(walk.status, "")
+                before = walk.before or before
+            elif not selected:
                 self.page.mouse.move(x, y)
                 time.sleep(POLL)
                 before = _with_colours(before, self._snapshot())
-            if target and target.options:
+            there = not walk or walk.status == keyboard.REACHED
+            if not there:
+                pass
+            elif target and target.options:
                 # A real click would open the system's own menu, which no screenshot shows.
-                self._open_list = open_list if selected else (
+                self._open_list = open_list if selected else walk.aim if walk else (
                     self.page.evaluate_handle(LIST_JS, [x, y]).as_element()
                 )
                 if self._open_list:
                     self._open_list.focus()
+            elif walk:
+                if action.kind == "click" and walk.keys:
+                    self.page.keyboard.press(walk.keys[0])
             elif not selected:
                 self.page.mouse.click(x, y)
-            if action.kind == "type" and target and target.editable:
+            if not there:
+                pass
+            elif action.kind == "type" and target and target.editable:
                 typed, note = self._text_for(hints, action.text)
                 if typed:
                     self.page.keyboard.press("ControlOrMeta+A")
@@ -313,6 +331,9 @@ class BrowserDriver:
                 note = "There was no text field there, so nothing was typed."
         elif action.kind == "choose":
             note = self._choose(open_list, action.text)
+        elif action.kind in ("scroll_down", "scroll_up") and not self._mouse:
+            keyboard.let_go(self.page)
+            self.page.keyboard.press("PageDown" if action.kind == "scroll_down" else "PageUp")
         elif action.kind == "scroll_down":
             self.page.mouse.wheel(0, self.size.height * SCROLL_PART)
         elif action.kind == "scroll_up":
@@ -327,19 +348,21 @@ class BrowserDriver:
             )
 
         now = self._wait(reacted)
+        if walk and action.kind == "click" and len(walk.keys) > 1 and not reacted(now):
+            now = self._press_second(walk.keys[1], reacted)
         self._leave_other_sites()
         changed = reacted(now) if not self._blocked else (
             self.page is not page_before or self._differs(before, self._snapshot())
         )
         unseen = ()
-        if action.kind == "click" and changed and self.page is page_before and not (self._dialogs or self._blocked) \
+        if action.kind == "click" and there and changed and self.page is page_before and not (self._dialogs or self._blocked) \
                 and _address(self.page.url) == _address(url_before):
             unseen = self._unseen(before, now)
         self._last_url = self.page.url
         what = (action.kind, target.key if target else "", typed or action.text)
         repeat = self._seen_before(url_before, start, what, now)
         return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat, intent, wanted,
-                      errors + self._take_errors(True), unseen)
+                      errors + self._take_errors(True), unseen, walk.status if walk else "", walk.tabs if walk else 0)
 
     def _take_errors(self, acted: bool) -> tuple[PageError, ...]:
         found, self._errors = dict.fromkeys(self._errors), []
@@ -444,13 +467,27 @@ class BrowserDriver:
         while not reacted(now) and time.monotonic() < end:
             self.page.wait_for_timeout(POLL * 1000)
             now = self._snapshot()
-        if reacted(now):
-            end = time.monotonic() + SETTLE_WAIT
-            while time.monotonic() < end:
-                self.page.wait_for_timeout(POLL * 1000)
-                previous, now = now, self._snapshot()
-                if not self._differs(previous, now):
-                    break
+        return self._settled(now) if reacted(now) else now
+
+    def _press_second(self, key: str, reacted) -> list[dict]:
+        """Space scrolls the page when the control does not use it, and that is no answer."""
+        page, place = self.page, self.page.evaluate("[scrollX, scrollY]")
+        page.keyboard.press(key)
+        now = self._wait(reacted)
+        if self.page is page and page.evaluate("[scrollX, scrollY]") != place:
+            page.evaluate("([x, y]) => scrollTo({left: x, top: y, behavior: 'instant'})", place)
+            now = self._settled()
+        return now
+
+    def _settled(self, now: list[dict] | None = None) -> list[dict]:
+        """The page once it has stopped changing."""
+        now = now or self._snapshot()
+        end = time.monotonic() + SETTLE_WAIT
+        while time.monotonic() < end:
+            self.page.wait_for_timeout(POLL * 1000)
+            previous, now = now, self._snapshot()
+            if not self._differs(previous, now):
+                break
         return now
 
     def _snapshot(self) -> list[dict]:

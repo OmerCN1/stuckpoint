@@ -12,7 +12,7 @@ from stuckpoint.personas import EXPERIENCE, PERSONAS, Persona, make_persona
 from stuckpoint.text import fold
 
 PERSONAS_FILE = Path("personas.local.json")
-FIELDS = ("name", "age", "description", "experience", "blur", "step_limit", "size")
+FIELDS = ("name", "age", "description", "experience", "blur", "step_limit", "size", "mouse")
 NAME = re.compile(r"[^\W\d_]+(?:[ \-’'][^\W\d_]+)*")
 
 
@@ -93,11 +93,14 @@ def _checked(data: dict, persona_id: str) -> Persona:
         raise PersonaError("Blur must be between 0 and 6.")
     if data.get("size") is not None and data["size"] not in SIZES:
         raise PersonaError("The screen can be laptop, tablet or phone.")
+    if type(data.get("mouse", True)) is not bool:  # files from before this choice do not have it
+        raise PersonaError("Using a mouse can be yes or no.")
     return make_persona(
         id=persona_id, name=text["name"], description=text["description"],
         age=_whole(data.get("age"), 5, 110, "Age"),
         experience=data["experience"], blur=blur,
         step_limit=_whole(data.get("step_limit"), 3, 30, "The step limit"), size=data.get("size"),
+        mouse=data.get("mouse", True),
     )
 
 
