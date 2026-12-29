@@ -1,6 +1,6 @@
 import pytest
 
-from stuckpoint.browser import Result, Target
+from stuckpoint.browser import PageError, Result, Target
 from stuckpoint.measure import StepRecord, SuccessSign, find_problems
 
 BUTTON = Target("b1", "Siparişi tamamla", interactive=True, editable=False)
@@ -249,3 +249,29 @@ def test_typing_that_was_meant_for_another_field_is_not_counted():
 def test_filling_a_field_again_is_not_a_loop_too():
     steps = [fill(i, repeat=i > 1) for i in range(1, 7)]
     assert kinds(find_problems(steps, "gave_up")) == ["refilled"]
+
+
+GONE = PageError("sunucu “/yer.json” için 404 döndürdü", True)
+BROKE = PageError("sayfanın kodu durdu (x is null)", True)
+
+
+def test_errors_that_come_together_are_one_finding_and_are_told_once():
+    (f,) = find_problems([step(1, errors=(GONE, BROKE)), step(2, errors=(GONE, BROKE))], "completed")
+    assert f.kind == "page_error" and f.step == 1 and f.label == "Ölçüldü"
+    assert "“Siparişi tamamla” kullanılınca hata oluştu" in f.message
+    assert "404" in f.message and "x is null" in f.message and "bir şey gösterilmedi" in f.message
+
+
+def test_an_error_while_loading_is_not_blamed_on_the_action():
+    (f,) = find_problems([step(1, changed=True, errors=(PageError("sayfanın kodu durdu (y)", False),))], "completed")
+    assert "Sayfa açılırken" in f.message and not f.place
+
+
+def test_the_error_behind_a_dead_button_belongs_to_that_button():
+    (f,) = find_problems([step(i, errors=(GONE,)) for i in range(1, 4)], "gave_up")
+    assert f.kind == "repeated_click" and "Basınca hata oluştu" in f.message and "404" in f.message
+
+
+def test_a_page_error_does_not_hide_how_the_run_ended():
+    found = find_problems([step(1, changed=True, errors=(GONE,))], "step_limit")
+    assert kinds(found) == ["step_limit", "page_error"]

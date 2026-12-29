@@ -9,6 +9,8 @@ from stuckpoint.text import fold
 MEASURED = "Ölçüldü"
 UNSURE = "Belirsiz"
 REPEAT_LIMIT = 3
+PAGE_CHECKS = {"page_error"}  # true of the page, whether or not anyone got stuck
+TEXTS_SHOWN = 3
 DID = {
     "click": "Tıkladı", "type": "Yazdı", "choose": "Listeden seçti", "scroll_down": "Aşağı kaydırdı",
     "scroll_up": "Yukarı kaydırdı", "back": "Geri döndü",
@@ -83,6 +85,11 @@ def _is_dead_click(step: StepRecord) -> bool:
 
 
 def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
+    """Where the persona got stuck, then what is wrong with the pages it saw."""
+    return _add_page_errors(_find_stuck(steps, outcome), steps)
+
+
+def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
     """One finding per problem: an ending caused by a dead spot belongs to that spot's finding."""
     findings, reported = [], set()
     dead: dict[tuple, list[StepRecord]] = {}
@@ -193,6 +200,39 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
                 "step_limit", message,
                 "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.", last,
             ))
+    return findings
+
+
+def _add_page_errors(findings: list[Finding], steps: list[StepRecord]) -> list[Finding]:
+    """Errors that came together are one problem. A dead button's error goes to that button's finding."""
+    groups: list[tuple[dict, StepRecord, bool]] = []
+    for s in steps:
+        for acted in (False, True):
+            texts = {e.text: None for e in (s.result.errors if s.result else ()) if e.acted is acted}
+            if texts and not any(texts.keys() & known.keys() for known, _, _ in groups):
+                groups.append((texts, s, acted))
+    findings = list(findings)
+    for texts, s, acted in groups:
+        said = ", ".join(list(texts)[:TEXTS_SHOWN])
+        label = s.result.target.label if acted and s.result.target else ""
+        dead = next((
+            i for i, f in enumerate(findings)
+            if acted and label and f.kind == "repeated_click" and (f.url, f.place) == (s.url, label)
+        ), None)
+        if dead is not None:
+            findings[dead] = replace(
+                findings[dead], message=f"{findings[dead].message} Basınca hata oluştu: {said}.",
+                fix="Önce bu hatayı düzelt, sonra yeniden dene.",
+            )
+            continue
+        when = "Sayfa açılırken ya da beklerken"
+        if acted:
+            when = f"“{label}” kullanılınca" if label else f"{s.number}. adımda"
+        silent = " Sayfada kişiye bir şey gösterilmedi." if acted and not s.result.changed else ""
+        findings.append(_finding(
+            "page_error", f"{when} hata oluştu: {said}.{silent}",
+            "Hatayı tarayıcının geliştirici araçlarında aç ve düzelt.", s, label,
+        ))
     return findings
 
 

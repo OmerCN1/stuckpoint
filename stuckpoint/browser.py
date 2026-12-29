@@ -117,6 +117,14 @@ class Target:
 
 
 @dataclass(frozen=True)
+class PageError:
+    """Something that went wrong inside the page."""
+
+    text: str
+    acted: bool  # it came with the persona's action, not while loading or waiting
+
+
+@dataclass(frozen=True)
 class Result:
     """What an action did, as seen by the tool."""
 
@@ -129,6 +137,7 @@ class Result:
     repeat: bool = False  # the same action had already led to the same state
     intent: str = ""  # of a click or typing: "match", "miss" or "unsure", see intent.py
     wanted: str = ""  # the control the persona named
+    errors: tuple[PageError, ...] = ()
 
 
 def open_browser(playwright: Playwright) -> Browser:
@@ -170,6 +179,7 @@ class BrowserDriver:
         self._past: list[tuple] = []  # what was done where, and what came of it
         self._blocked: str | None = None
         self._dialogs: list[str] = []
+        self._errors: list[str] = []  # not yet part of a step
         self._pages: list[Page] = []
         self._context = browser.new_context(
             viewport={"width": size.width, "height": size.height}, accept_downloads=False,
@@ -177,6 +187,7 @@ class BrowserDriver:
         )
         try:
             self._context.on("page", self._add_page)
+            self._context.on("response", self._note_response)
             self._context.route("**/*", self._guard)
             self._context.new_page()
             response = self.page.goto(url)
@@ -210,6 +221,7 @@ class BrowserDriver:
 
     def perform(self, action: Action) -> Result:
         self._blocked, self._dialogs = None, []
+        errors = self._take_errors(False)
         page_before = self.page
         url_before = self.page.url
         before = self._snapshot()
@@ -274,7 +286,23 @@ class BrowserDriver:
         self._last_url = self.page.url
         what = (action.kind, target.key if target else "", typed or action.text)
         repeat = self._seen_before(url_before, start, what, now)
-        return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat, intent, wanted)
+        return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat, intent, wanted,
+                      errors + self._take_errors(True))
+
+    def _take_errors(self, acted: bool) -> tuple[PageError, ...]:
+        found, self._errors = dict.fromkeys(self._errors), []
+        return tuple(PageError(text, acted) for text in found)
+
+    def _note_response(self, response):
+        """Only what cannot be the site's normal answer. 400, 401, 403 and 422 can be."""
+        if response.status not in (404, 410) and response.status < 500:
+            return
+        where = urlsplit(response.url)
+        if origin(response.url) == self._origin and where.path != "/favicon.ico":
+            self._errors.append(f"sunucu “{where.path[:120]}” için {response.status} döndürdü")
+
+    def _note_script_error(self, error):
+        self._errors.append(f"sayfanın kodu durdu ({' '.join(str(error.message).split())[:160]})")
 
     def _note_moving(self, now: list[dict]):
         """Whatever changed while the persona was only looking changes by itself."""
@@ -372,6 +400,7 @@ class BrowserDriver:
     def _add_page(self, page: Page):
         self._pages.append(page)
         page.on("dialog", self._answer_dialog)
+        page.on("pageerror", self._note_script_error)
         page.on("close", self._remove_page)
 
     def _remove_page(self, page: Page):

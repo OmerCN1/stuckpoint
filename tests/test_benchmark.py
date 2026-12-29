@@ -160,6 +160,14 @@ def test_wrong_product_or_time_does_not_count_as_done(visit):
     assert not finished(APPOINTMENT, driver)
 
 
+def test_the_broken_course_button_is_measured_with_its_errors(visit):
+    result = do(visit(SITE["course"], "faulty"), "click", "Boş yerleri göster")
+    assert [e.acted for e in result.errors] == [True, True]
+    assert "404" in result.errors[0].text and "free-seats.json" in result.errors[0].text
+    assert "kodu durdu" in result.errors[1].text
+    assert do(visit(SITE["course"], "clean"), "click", "Boş yerleri göster").errors == ()
+
+
 def test_versions_differ_in_one_file_only():
     for site in ALL:
         names = {v: sorted(f.name for f in (SITES / site.name / v).iterdir()) for v in VERSIONS}

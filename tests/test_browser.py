@@ -324,3 +324,12 @@ def test_result_says_whether_the_named_control_was_hit(driver):
     assert (far.intent, far.wanted) == ("miss", "Etkili")
     assert press("Basıyorum", 35).intent == "unsure"
     assert driver.page.inner_text("#out") == ""  # the click is never moved to the named control
+
+
+def test_errors_of_the_page_are_kept_with_the_step_they_belong_to(open_driver, site):
+    d = open_driver(site.url + "/errors.html")
+    d.screenshot()
+    broken = d.perform(Action("click", "", 150, 50))
+    assert [(e.acted, "404" in e.text) for e in broken.errors] == [(False, True), (True, False)]
+    assert "missing.png" in broken.errors[0].text and "nothing is not defined" in broken.errors[1].text
+    assert d.perform(Action("click", "", 150, 121)).errors == ()  # a console message is no error
