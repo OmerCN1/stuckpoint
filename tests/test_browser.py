@@ -386,3 +386,16 @@ def test_a_clock_outside_the_window_is_no_answer(press):
 def test_a_moving_part_in_the_window_does_not_hide_an_unseen_answer(press):
     r = press("$('cart').textContent = 'Sepet: 1'", "setInterval(() => { $('beside').textContent = performance.now(); }, 20)")
     assert r.unseen == ("Sepet: 1",)
+
+
+def test_the_controls_on_screen_are_named_once_and_only_if_they_can_be_used(driver):
+    driver.page.evaluate("""() => {
+      document.getElementById('dead').disabled = true;
+      document.getElementById('pick').textContent = 'Etkili';
+      document.getElementById('field').setAttribute('aria-label', 'Alan');
+      document.body.insertAdjacentHTML('beforeend', '<button class="at" style="top:2000px">Aşağıda</button>'
+        + '<div class="at" style="top:270px;background:#fff">Örtü</div>');
+    }""")
+    names = driver.controls()
+    assert {"Etkili", "Dış site", "Alan"} <= set(names) and names.count("Etkili") == 1
+    assert not {"Etkisiz", "Aşağıda", "Uyarı"} & set(names)

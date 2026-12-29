@@ -572,7 +572,7 @@ function report(run, turn) {
       el('div', {class: 'players'}, players.map(p => p.node)),
       el('section', {class: 'findings'}, el('h2', {}, 'Bulgular'),
         el('p', {class: 'quiet'}, findings.length
-          ? '“Ölçüldü” yazanları araç kendisi gördü. “Belirsiz” yazanlarda kişinin niyeti anlaşılmadı. “Kişinin hatası” sitenin sorunu değildir. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
+          ? '“Ölçüldü” yazanları araç kendisi gördü. “Belirsiz” yazanlarda sorunun sitede mi kişide mi olduğu anlaşılmadı. “Kişinin hatası” sitenin sorunu değildir. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
           : complete ? 'Bu denemede takılma ölçülmedi. Bu, sitede sorun olmadığını kanıtlamaz.' : 'Deneme tamamlanmadığı için bulgu yok.'),
         findings),
     ] : []),

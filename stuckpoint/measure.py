@@ -12,6 +12,7 @@ REPEAT_LIMIT = 3
 NEAR = 20  # of 1000: the same control pressed again, though the page put something before it
 PAGE_CHECKS = {"page_error", "hard_to_read"}  # true of the page, whether or not anyone got stuck
 TEXTS_SHOWN = 3
+CONTROLS_SHOWN = 4
 DID = {
     "click": "Tıkladı", "type": "Yazdı", "choose": "Listeden seçti", "scroll_down": "Aşağı kaydırdı",
     "scroll_up": "Yukarı kaydırdı", "back": "Geri döndü",
@@ -54,6 +55,7 @@ class StepRecord:
     error: str = ""
     seconds: float = 0  # how long the model took
     hard_to_read: list[dict] | None = None  # small or pale texts in the screenshot, None if not measured
+    controls: list[str] | None = None  # the names on screen, only kept when the persona gave up
 
 
 @dataclass(frozen=True)
@@ -205,7 +207,31 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
                 "step_limit", message,
                 "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.", last,
             ))
+    if outcome == "gave_up":
+        if cause is not None:
+            findings[cause] = _with_ending(findings[cause], "Kişi vazgeçti.")
+        else:
+            findings.append(_gave_up(steps))
     return findings
+
+
+def _gave_up(steps: list[StepRecord]) -> Finding:
+    """Nobody measured why, so this blames neither the site nor the persona."""
+    last = steps[-1]
+    used = {
+        fold(s.result.target.label) for s in steps
+        if s.kind in ("click", "type", "choose") and s.result and s.result.target
+    }
+    untried = [name for name in last.controls or () if fold(name) not in used]
+    message = f"Kişi {last.number}. adımda bu sayfada vazgeçti. Nedenini araç bilmiyor."
+    if untried:
+        more = f" ve {len(untried) - CONTROLS_SHOWN} öğe daha" if len(untried) > CONTROLS_SHOWN else ""
+        names = ", ".join(f"“{name}”" for name in untried[:CONTROLS_SHOWN])
+        message += f" Ekranda olup hiç denemedikleri: {names}{more}."
+    return replace(_finding(
+        "gave_up", message,
+        "Denemeyi izle. Göreve giden yol bu sayfada görünüyor mu ve adından anlaşılıyor mu, bak.", last,
+    ), label=UNSURE)
 
 
 def _find_unseen(steps: list[StepRecord], outcome: str) -> tuple[list[Finding], set[int]]:

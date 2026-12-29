@@ -81,6 +81,8 @@ def test_invalid_replies_use_up_steps_and_are_logged(open_driver, site, tmp_path
 def test_giving_up_ends_the_session(open_driver, site, tmp_path):
     r = run(open_driver, site, lambda *_: '{"thought":"Olmuyor","action":"give_up"}', tmp_path)
     assert r.outcome == "gave_up" and len(r.steps) == 1
+    (f,) = r.findings
+    assert f.kind == "gave_up" and f.label == "Belirsiz" and "“Siparişi tamamla”" in f.message
 
 
 def failing(*_):

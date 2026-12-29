@@ -39,7 +39,8 @@ def build_comment_prompt(
     done = "completed" if outcome == "completed" else "not completed"
     lines.append(f"Facts measured by the tool: the task was {done}.")
     # What the tool found by looking at the page itself is kept back, so the opinion stays the model's own.
-    lines += [f"- {f.message}" for f in findings if f.kind not in PAGE_CHECKS]
+    # So is giving up: the persona knows that it did, and the names of untried controls would be a hint.
+    lines += [f"- {f.message}" for f in findings if f.kind not in {*PAGE_CHECKS, "gave_up"}]
     return f"{persona.about}\n{INSTRUCTIONS}", "\n".join(lines)
 
 

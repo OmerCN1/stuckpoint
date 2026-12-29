@@ -93,7 +93,7 @@ def run_session(
         point = (action.x, action.y) if action.kind in POINT_ACTIONS else (None, None)
         steps.append(StepRecord(
             number, action.kind, action.thought, url, result, name, action.text, *point,
-            seconds=seconds, hard_to_read=hard,
+            seconds=seconds, hard_to_read=hard, controls=driver.controls() if ends == "gave_up" else None,
         ))
         left_for = result.blocked_url if result else None
         if sign_present() or (left_for and sign.is_url and sign.present(left_for, "")):

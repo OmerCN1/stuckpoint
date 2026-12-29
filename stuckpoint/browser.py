@@ -59,15 +59,33 @@ SNAPSHOT_JS = r"""() => {
   return seen;
 }"""
 
+CONTROLS = (
+    "a,button,input,select,textarea,label,summary,iframe,[onclick],"
+    '[contenteditable=""],[contenteditable=true],[role=button],[role=link],[role=checkbox],'
+    "[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch]"
+)
+
+# The names of the controls that can be seen and used now, in the order of the page.
+CONTROLS_JS = r"""selector => {
+  const names = [];
+  for (const c of document.querySelectorAll(selector)) {
+    const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    const top = document.elementFromPoint(x, y);  // null outside the window
+    if (!top || !c.contains(top) || c.matches(':disabled,[aria-disabled=true]')) continue;
+    const name = c.getAttribute('aria-label') || c.labels?.[0]?.innerText || c.innerText || c.placeholder
+      || (['button', 'submit'].includes(c.type) ? c.value : '') || c.title || '';
+    names.push(name.trim().replace(/\s+/g, ' ').slice(0, 80));
+  }
+  return [...new Set(names.filter(Boolean))];
+}"""
+
 TARGET_JS = """([x, y, selected]) => {
   let e = selected ? document.activeElement : document.elementFromPoint(x, y);
   while (!selected && e?.shadowRoot?.elementFromPoint(x, y) && e.shadowRoot.elementFromPoint(x, y) !== e)
     e = e.shadowRoot.elementFromPoint(x, y);
   while (selected && e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
   if (!e) return null;
-  const CONTROLS = 'a,button,input,select,textarea,label,summary,iframe,[onclick],'
-    + '[contenteditable=""],[contenteditable=true],[role=button],[role=link],[role=checkbox],'
-    + '[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch]';
+  const CONTROLS = 'THE_CONTROLS';
   const control = e.closest(CONTROLS);
   const interactive = !!control || getComputedStyle(e).cursor === 'pointer';
   e = control || e;
@@ -111,7 +129,7 @@ TARGET_JS = """([x, y, selected]) => {
   const hints = {type: e.type || 'text', autocomplete: e.getAttribute('autocomplete') || '',
     label: nearby, placeholder: e.placeholder || '', name: e.getAttribute('name') || '', id: e.id || ''};
   return {key: path.join('.'), label: tidy(label), interactive, editable, options, beside, hints, controls, text};
-}""".replace("BESIDE_PX", str(BESIDE_PX))
+}""".replace("BESIDE_PX", str(BESIDE_PX)).replace("THE_CONTROLS", CONTROLS)
 
 
 LIST_JS = """([x, y]) => {
@@ -231,6 +249,13 @@ class BrowserDriver:
 
     def hard_to_read(self) -> list[dict] | None:
         return hard_to_read(self.page)
+
+    def controls(self) -> list[str]:
+        """The names of the controls on screen, without those inside frames."""
+        try:
+            return self.page.evaluate(CONTROLS_JS, CONTROLS)
+        except Error:  # the page was being replaced
+            return []
 
     def visible_text(self) -> str:
         texts = []
