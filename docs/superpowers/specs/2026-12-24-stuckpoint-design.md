@@ -1,6 +1,6 @@
 # Stuckpoint tasarımı
 
-Dec 24, 2026 · @Ömer Ünlü · Onaylandı (2026-12-24)
+Dec 24, 2026 · Onaylandı (2026-12-24)
 
 ## Kısaca
 
@@ -119,7 +119,7 @@ Kod dört parçaya ayrılır: tarayıcıyı süren, modele soran, ölçümleri y
 3. Nermin ve Mert’i ekle, sınırlarını ayarla.
 4. Yerel ekranı ve raporu yap.
 5. Üç siteyi kur, 36 turu çalıştır, sonuçları yaz.
-6. Kendi sitelerinden birinde dene (BudgetAssist ya da GDG sitesi).
+6. Kendi sitelerinden birinde dene.
 
 Deneme klasöründeki kod ürüne taşınmaz.
 
