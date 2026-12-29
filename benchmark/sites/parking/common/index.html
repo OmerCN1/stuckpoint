@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Mahalle Otoparkı</title>
+<title>Neighbourhood Parking</title>
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="variant.css">
-<header>Mahalle Otoparkı</header>
+<header>Neighbourhood Parking</header>
 <main id="main">
-  <h1>Park izni al</h1>
-  <label for="name">Ad soyad</label>
+  <h1>Get a parking permit</h1>
+  <label for="name">Full name</label>
   <input type="text" id="name">
-  <label for="plate">Plaka</label>
+  <label for="plate">Number plate</label>
   <input type="text" id="plate">
-  <p id="hint">Plakayı boşluk bırakmadan yaz.</p>
-  <p><button id="get">İzni al</button></p>
+  <p id="hint">Write the number plate without spaces.</p>
+  <p><button id="get">Get permit</button></p>
   <p id="message" role="alert"></p>
 </main>
 <script>
   const $ = id => document.getElementById(id);
   $('get').onclick = () => {
-    const plate = $('plate').value.trim().toLocaleUpperCase('tr');
-    if (!$('name').value.trim()) $('message').textContent = 'Eksik: ad soyad';
-    else if (!/^\d\d[A-Z]+\d+$/.test(plate)) $('message').textContent = 'Plaka kurala uygun değil.';
-    else $('main').innerHTML = plate === '34ABC123' ? '<h1>Park iznin hazır</h1>' : '<h1>Başka bir araca izin verildi</h1>';
+    const plate = $('plate').value.trim().toUpperCase();
+    if (!$('name').value.trim()) $('message').textContent = 'Missing: full name';
+    else if (!/^\d\d[A-Z]+\d+$/.test(plate)) $('message').textContent = 'The number plate does not follow the rule.';
+    else $('main').innerHTML = plate === '34ABC123' ? '<h1>Your parking permit is ready</h1>' : '<h1>A permit was issued for a different car</h1>';
   };
 </script>
 </html>

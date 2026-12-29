@@ -1,37 +1,37 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Pedal Bisiklet Tamiri</title>
+<title>Pedal Bike Repair</title>
 <link rel="stylesheet" href="base.css">
 <style>
   .about { min-height: 640px; }
 </style>
-<header>Pedal Bisiklet Tamiri</header>
+<header>Pedal Bike Repair</header>
 <main id="main">
-  <h1>Bakım siparişi</h1>
-  <p>Bisikletini sabah bırak, akşam al.</p>
-  <label for="name">Ad soyad</label><input type="text" id="name">
-  <p><button data-care="Hızlı bakım">Hızlı bakım fiyatı</button></p>
-  <p><button data-care="Tam bakım">Tam bakım fiyatı</button></p>
+  <h1>Order a service</h1>
+  <p>Drop your bike off in the morning, pick it up in the evening.</p>
+  <label for="name">Full name</label><input type="text" id="name">
+  <p><button data-care="Quick service">Price of a quick service</button></p>
+  <p><button data-care="Full service">Price of a full service</button></p>
   <div id="here"></div>
   <section class="about">
-    <h2>Atölyemiz</h2>
-    <p>Hızlı bakımda frenleri ve lastikleri kontrol ederiz.</p>
-    <p>Tam bakımda ayrıca zinciri değiştirir, vitesi ayarlarız.</p>
+    <h2>Our workshop</h2>
+    <p>A quick service covers the brakes and tyres.</p>
+    <p>A full service also includes a new chain and a gear adjustment.</p>
   </section>
   <div id="below"></div>
 </main>
 <script src="variant.js"></script>
 <script>
   const $ = id => document.getElementById(id);
-  const prices = {'Hızlı bakım': 250, 'Tam bakım': 600};
+  const prices = {'Quick service': 25, 'Full service': 60};
   for (const b of document.querySelectorAll('[data-care]')) b.onclick = () => {
     const care = b.dataset.care;
     $(ANSWER).innerHTML = $('name').value.trim()
-      ? `<p>${care}: ${prices[care]} TL</p><p><button id="order">Bakımı onayla</button></p>`
-      : '<p>Fiyat için önce adını yaz.</p>';
+      ? `<p>${care}: €${prices[care]}</p><p><button id="order">Confirm service</button></p>`
+      : '<p>Enter your name first to see the price.</p>';
     if ($('order')) $('order').onclick = () => {
-      $('main').innerHTML = care === 'Tam bakım' ? '<h1>Bakım siparişin alındı</h1>' : '<h1>Hızlı bakım kaydedildi</h1>';
+      $('main').innerHTML = care === 'Full service' ? '<h1>Your service is ordered</h1>' : '<h1>Quick service saved</h1>';
       scrollTo(0, 0);
     };
   };

@@ -1,2 +1,2 @@
 // The message shows how the day must be written.
-const WRONG_DAY = 'Günü 12.03 gibi, gün ve ay olarak yaz.';
+const WRONG_DAY = 'Write the day like 12.03, day first and then month.';

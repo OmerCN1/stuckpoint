@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Fotoğraf atölyesi</title>
+<title>Photography workshop</title>
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="variant.css">
 <style>
@@ -9,26 +9,26 @@
   input[type=text] { width: 100%; }
   h2 { font-size: 20px; margin: 0 0 8px; }
 </style>
-<header>Mahalle Etkinlikleri</header>
+<header>Neighbourhood Events</header>
 <main>
-  <h1>Fotoğraf atölyesi</h1>
+  <h1>Photography workshop</h1>
   <div class="columns">
     <section>
-      <h2>Etkinlik bilgileri</h2>
-      <p>Tarih: 14 Mart Cumartesi, 13.00</p>
-      <p>Yer: Kültür Merkezi, 2. kat</p>
-      <p>Ücret: Ücretsiz</p>
-      <p id="code">Kayıt kodu: 4718</p>
+      <h2>Event details</h2>
+      <p>Date: Saturday 14 March, 13:00</p>
+      <p>Place: Community Centre, 2nd floor</p>
+      <p>Price: Free</p>
+      <p id="code">Registration code: 4718</p>
     </section>
     <section>
-      <h2>Kayıt</h2>
-      <label for="name">Ad soyad</label>
+      <h2>Registration</h2>
+      <label for="name">Full name</label>
       <input type="text" id="name">
-      <label for="email">E-posta</label>
+      <label for="email">Email</label>
       <input type="text" id="email">
-      <label for="signup-code">Kayıt kodu</label>
+      <label for="signup-code">Registration code</label>
       <input type="text" id="signup-code">
-      <p><button id="signup">Kaydol</button></p>
+      <p><button id="signup">Register</button></p>
       <p id="message" role="alert"></p>
     </section>
   </div>
@@ -36,11 +36,11 @@
 <script>
   const $ = id => document.getElementById(id);
   $('signup').onclick = () => {
-    const missing = [['name', 'ad soyad'], ['email', 'e-posta'], ['signup-code', 'kayıt kodu']]
+    const missing = [['name', 'full name'], ['email', 'email'], ['signup-code', 'registration code']]
       .filter(([id]) => !$(id).value.trim()).map(([, label]) => label);
-    if (missing.length) $('message').textContent = 'Eksik: ' + missing.join(', ');
+    if (missing.length) $('message').textContent = 'Missing: ' + missing.join(', ');
     else if ($('signup-code').value.trim() !== '4718')
-      $('message').textContent = 'Kayıt kodu yanlış. Kod, etkinlik bilgilerinde yazıyor.';
+      $('message').textContent = 'The registration code is wrong. The code is in the event details.';
     else location.href = 'done.html';
   };
 </script>

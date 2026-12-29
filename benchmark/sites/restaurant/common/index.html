@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Liman Lokantası</title>
+<title>Harbour Restaurant</title>
 <link rel="stylesheet" href="base.css">
 <style>
   .photo { height: 700px; background: #dfe7ee; display: grid; place-items: center; }
@@ -10,22 +10,22 @@
   #times button { background: #fff; color: #222; border: 2px solid #1f6f43; margin-right: 12px; }
   #times button.on { background: #d8efe1; }
 </style>
-<header>Liman Lokantası</header>
+<header>Harbour Restaurant</header>
 <main id="main">
   <div id="top" role="alert"></div>
-  <h1>Bu akşam için masa ayırt</h1>
-  <p>Mutfağımız 23.00’e kadar açık.</p>
-  <div class="photo">Limandan görünüm</div>
-  <h2>İki kişilik masalar</h2>
+  <h1>Book a table for tonight</h1>
+  <p>Our kitchen is open until 23:00.</p>
+  <div class="photo">View of the harbour</div>
+  <h2>Tables for two</h2>
   <p id="times"></p>
-  <p><button id="reserve">Masayı ayırt</button></p>
+  <p><button id="reserve">Book table</button></p>
   <div id="beside" role="alert"></div>
 </main>
 <script src="variant.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   let time = '';
-  for (const t of ['19.00', '19.30', '20.00']) {
+  for (const t of ['19:00', '19:30', '20:00']) {
     const b = Object.assign(document.createElement('button'), {textContent: t});
     b.onclick = () => {
       time = t;
@@ -34,9 +34,9 @@
     $('times').append(b);
   }
   $('reserve').onclick = () => {
-    if (!time) $(MESSAGE).textContent = 'Bir saat seç.';
-    else if (time === '19.00') $(MESSAGE).textContent = 'Saat 19.00 az önce doldu. Başka bir saat seç.';
-    else $('main').innerHTML = time === '19.30' ? '<h1>Masan ayrıldı</h1>' : '<h1>Daha geç bir masa ayrıldı</h1>';
+    if (!time) $(MESSAGE).textContent = 'Choose a time.';
+    else if (time === '19:00') $(MESSAGE).textContent = '19:00 has just been taken. Choose another time.';
+    else $('main').innerHTML = time === '19:30' ? '<h1>Your table is booked</h1>' : '<h1>A later table was booked</h1>';
   };
 </script>
 </html>

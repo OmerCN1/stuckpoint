@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Semt Kütüphanesi</title>
+<title>Local Library</title>
 <link rel="stylesheet" href="base.css">
 <style>
   li { display: flex; align-items: center; gap: 24px; padding: 14px 0; border-bottom: 1px solid #ddd; }
   ul { list-style: none; margin: 0; padding: 0; }
   li span { width: 260px; }
 </style>
-<header>Semt Kütüphanesi</header>
+<header>Local Library</header>
 <main id="main">
-  <h1>Kitaplar</h1>
+  <h1>Books</h1>
   <ul>
-    <li><span>Kayıp Harita</span><button data-book="Kayıp Harita">Ayırt</button></li>
-    <li><span>Deniz Feneri</span><button data-book="Deniz Feneri">Ayırt</button></li>
-    <li><span>Kuzey Rüzgârı</span><button data-book="Kuzey Rüzgârı">Ayırt</button></li>
+    <li><span>The Lost Map</span><button data-book="The Lost Map">Reserve</button></li>
+    <li><span>The Lighthouse</span><button data-book="The Lighthouse">Reserve</button></li>
+    <li><span>North Wind</span><button data-book="North Wind">Reserve</button></li>
   </ul>
 </main>
 <script src="variant.js"></script>
@@ -22,15 +22,15 @@
   const $ = id => document.getElementById(id);
   const form = book => {
     $('main').innerHTML = `<h1>${book}</h1>
-      <label for="name">Ad soyad</label><input type="text" id="name">
-      <label for="day">Alış günü</label><input type="text" id="day">
-      <p><button id="reserve">Ayırtmayı tamamla</button></p><p id="message" role="alert"></p>`;
+      <label for="name">Full name</label><input type="text" id="name">
+      <label for="day">Pick-up day</label><input type="text" id="day">
+      <p><button id="reserve">Complete reservation</button></p><p id="message" role="alert"></p>`;
     $('reserve').onclick = () => {
-      if (!$('name').value.trim()) $('message').textContent = 'Eksik: ad soyad';
+      if (!$('name').value.trim()) $('message').textContent = 'Missing: full name';
       else if (!/^\d\d\.\d\d$/.test($('day').value.trim())) $('message').textContent = WRONG_DAY;
       else {
-        const right = book === 'Deniz Feneri' && $('day').value.trim() === '12.03';
-        $('main').innerHTML = right ? '<h1>Kitabın ayrıldı</h1>' : '<h1>Başka bir ayırtma kaydedildi</h1>';
+        const right = book === 'The Lighthouse' && $('day').value.trim() === '12.03';
+        $('main').innerHTML = right ? '<h1>Your book is reserved</h1>' : '<h1>A different reservation was saved</h1>';
       }
     };
   };
