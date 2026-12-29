@@ -177,3 +177,7 @@ uv run python -m benchmark.run
 ## Related work
 
 The idea is not new. [UXAgent](https://arxiv.org/abs/2504.09407) and ux-validate also let simulated users try websites. Stuckpoint concentrates on separating what the tool measured from what the model says, and on publishing its own accuracy.
+
+## License
+
+[MIT](LICENSE)
