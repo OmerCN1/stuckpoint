@@ -572,7 +572,7 @@ function report(run, turn) {
       el('div', {class: 'players'}, players.map(p => p.node)),
       el('section', {class: 'findings'}, el('h2', {}, 'Bulgular'),
         el('p', {class: 'quiet'}, findings.length
-          ? '“Ölçüldü” yazanları araç kendisi gördü. “Belirsiz” yazanlarda kişinin niyeti anlaşılmadı. “Kişinin hatası” sitenin sorunu değildir. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
+          ? '“Ölçüldü” yazanları araç kendisi gördü. “Belirsiz” yazanlarda sorunun sitede mi kişide mi olduğu anlaşılmadı. “Kişinin hatası” sitenin sorunu değildir. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
           : complete ? 'Bu denemede takılma ölçülmedi. Bu, sitede sorun olmadığını kanıtlamaz.' : 'Deneme tamamlanmadığı için bulgu yok.'),
         findings),
     ] : []),
@@ -587,7 +587,7 @@ function tagOf(f) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled'].includes(f.kind);
+  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled', 'unseen_answer'].includes(f.kind);
   const [x, y] = f.spot ?? [step?.x ?? 0, step?.y ?? 0];
   spot.style.left = x / 10 + '%';
   spot.style.top = y / 10 + '%';

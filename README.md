@@ -20,8 +20,8 @@ Each finding carries a label (shown in Turkish on the screen):
 
 | Label | Meaning |
 | --- | --- |
-| Measured (*Ölçüldü*) | The tool saw it: a control pressed three times with no change, one field filled in three times, going round in circles, running out of steps. Also what is wrong with the pages it saw: script and server errors, text that is small or pale |
-| Unclear (*Belirsiz*) | Something was dead, but it is not clear that the persona meant to press it |
+| Measured (*Ölçüldü*) | The tool saw it: a control pressed three times with no change, one field filled in three times, an answer that appeared outside the window before the persona pressed again or stopped, going round in circles, running out of steps. Also what is wrong with the pages it saw: script and server errors, text that is small or pale |
+| Unclear (*Belirsiz*) | Something was dead, but it is not clear that the persona meant to press it. Or the persona gave up and the tool does not know why; it then names a few controls that were on screen and never tried |
 | Persona's mistake (*Kişinin hatası*) | The persona named one control and pressed somewhere else, or stopped too early |
 | Model's comment (*Modelin yorumu*) | Only the model says so, and it is often wrong. If it complains about hard-to-read text and the tool measured none, the report says so |
 
@@ -120,6 +120,17 @@ What limits these numbers:
 - **One run per cell is very few,** and nobody compared the results with real users.
 - **The same project made the sites, the rules and the scores.** Holding out three sites is not real blinding. Their results have now been looked at, so they no longer count as held out for any later rule.
 
+### Added since, and not measured with a model
+
+Two rules were written **after seeing the restaurant and museum results above**, to answer them:
+
+- An answer that appears only outside the window is a measured finding, if the persona then presses the same control again or stops.
+- Giving up is reported as unclear, unless a stuck finding on that page already explains it. It counts neither as a hit nor as a false alarm.
+
+We replayed the recorded actions of the 36 runs through the new version, without a model. Both restaurant runs now get the out-of-sight finding, and Mert is no longer blamed. Both museum runs, and one library run, now say that the persona gave up. None of the 18 clean runs got a new finding. This only shows that the rules do what they were written for, on the runs they were written from. The table above still belongs to commit `ddfba94`.
+
+The benchmark now has 11 sites. The two new ones, a bike repair shop and a gym, were made before the rules and are held out. No model has tried them.
+
 ### Earlier rounds
 
 **These numbers belong to earlier versions of the tool**, on the first three sites only (shop, event, appointment). They cannot be compared directly with the round above, or with each other: the tool changed, the window was smaller in the local round, and the number of runs differs.
@@ -152,7 +163,7 @@ It also led to the comparison between what a persona names and what it hits. Rep
 
 ## Not tested yet
 
-- The current version with the local model, and with more than one run per cell
+- The current version with any model, including the two newest rules and the two newest sites, and more than one run per cell with Gemini
 - The check for page errors in a run with a real model that meets one: in the benchmark nobody pressed the failing button
 - The checks for page errors and hard-to-read text on a real website. Text over pictures and inside frames is not checked
 - Elif, the phone persona, and personas you make yourself
@@ -168,7 +179,7 @@ Synthetic personas do not replace real people. Treat a finding as a reason to lo
 uv run pytest
 ```
 
-The tests use recorded model answers and need no model. To run the benchmark on all nine sites (108 runs, about three hours with the local model; it resumes if interrupted):
+The tests use recorded model answers and need no model. To run the benchmark on all 11 sites (132 runs, about four hours with the local model; it resumes if interrupted):
 
 ```bash
 uv run python -m benchmark.run

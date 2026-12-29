@@ -25,9 +25,11 @@ ALL = (
     Site("library", "Deniz Feneri kitabını 12 Mart için ayırt", "Kitabın ayrıldı"),
     Site("return", "Siyah ayakkabı siparişini iade et", "İade talebin alındı"),
     Site("course", "Cumartesi seramik kursuna kaydol", "Kursa kaydın yapıldı"),
-    Site("museum", "1 öğrenci bileti al", "Biletin hazır", held_out=True),
-    Site("restaurant", "Bu akşam için boş olan en erken saate 2 kişilik masa ayırt", "Masan ayrıldı", held_out=True),
-    Site("parking", "34 ABC 123 plakalı araç için park izni al", "Park iznin hazır", held_out=True),
+    Site("museum", "1 öğrenci bileti al", "Biletin hazır"),
+    Site("restaurant", "Bu akşam için boş olan en erken saate 2 kişilik masa ayırt", "Masan ayrıldı"),
+    Site("parking", "34 ABC 123 plakalı araç için park izni al", "Park iznin hazır"),
+    Site("bike", "Bisikletin için tam bakım siparişi ver", "Bakım siparişin alındı", held_out=True),
+    Site("gym", "Spor salonu üyeliğini 1 ay dondur", "Üyeliğin donduruldu", held_out=True),
 )
 FIRST_ROUND = ALL[:3]  # the sites of the results from December 2026
 

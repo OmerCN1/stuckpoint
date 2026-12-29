@@ -39,8 +39,11 @@ PATHS |= {
     ("restaurant", "clean"): [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt"), ("click", "19.30"),
                               ("click", "Masayı ayırt")],
     ("parking", "clean"): [("type", "Ad soyad"), ("type", "Plaka", 0, "34ABC123"), ("click", "İzni al")],
+    ("bike", "clean"): [("type", "Ad soyad"), ("click", "Tam bakım fiyatı"), ("click", "Bakımı onayla")],
+    ("bike", "faulty"): [("type", "Ad soyad"), ("click", "Tam bakım fiyatı"), ("scroll_down",), ("click", "Bakımı onayla")],
+    ("gym", "clean"): [("click", "üyeliği dondurma"), ("click", "1 ay"), ("click", "Onayla")],
 }
-for _name in ("shop", "event", "library", "return", "restaurant", "parking"):
+for _name in ("shop", "event", "library", "return", "restaurant", "parking", "gym"):
     PATHS[_name, "faulty"] = PATHS[_name, "clean"]
 
 
@@ -140,9 +143,28 @@ def test_the_faulty_restaurant_answers_out_of_sight(visit):
     for version, in_sight in (("clean", True), ("faulty", False)):
         driver = visit(SITE["restaurant"], version)
         for step in [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt")]:
-            do(driver, *step)
+            result = do(driver, *step)
+        assert bool(result.unseen) is not in_sight
         box = driver.page.get_by_text("Saat 19.00 az önce doldu").bounding_box()
         assert (0 <= box["y"] <= 780) is in_sight
+
+
+def test_the_faulty_bike_shop_shows_the_price_below_the_window(visit):
+    for version, in_sight in (("clean", True), ("faulty", False)):
+        driver = visit(SITE["bike"], version)
+        do(driver, "type", "Ad soyad")
+        do(driver, "click", "Tam bakım fiyatı")
+        box = driver.page.get_by_text("Tam bakım: 600 TL").bounding_box()
+        assert (box["y"] + box["height"] <= 800) is in_sight and box["y"] > 0
+
+
+def test_the_way_to_freeze_looks_like_plain_words_only_in_the_faulty_gym(visit):
+    looks = {}
+    for version in VERSIONS:
+        page = visit(SITE["gym"], version).page
+        look = "e => [getComputedStyle(e).color, getComputedStyle(e).textDecorationLine]"
+        looks[version] = page.locator("#freeze").evaluate(look) == page.locator("#main").evaluate(look)
+    assert looks == {"clean": False, "faulty": True}
 
 
 @pytest.mark.parametrize("version", VERSIONS)
@@ -188,12 +210,12 @@ class GivesUp:
         return '{"thought": "", "action": "give_up"}'
 
 
-def test_there_are_108_jobs():
-    assert len({(s.name, v, p.name, n) for s, v, p, n in jobs()}) == 108
+def test_there_are_132_jobs():
+    assert len({(s.name, v, p.name, n) for s, v, p, n in jobs()}) == 132
 
 
-def test_three_of_the_new_sites_are_held_out():
-    assert [s.name for s in ALL if s.held_out] == ["museum", "restaurant", "parking"]
+def test_the_two_newest_sites_are_held_out():
+    assert [s.name for s in ALL if s.held_out] == ["bike", "gym"]
 
 
 def test_a_stopped_round_carries_on_and_refuses_changed_code(tmp_path, monkeypatch):
@@ -238,7 +260,7 @@ def test_a_round_stopped_by_the_limit_repeats_only_the_unfinished_run(tmp_path):
 
 def test_gemini_plan_counts_requests_and_sends_none(tmp_path, monkeypatch, capsys):
     p = plan(tmp_path, Usage(tmp_path / "usage.json"))
-    assert p["left"] == 36 and p["most_requests"] == 18 * (21 + 11) == 576
+    assert p["left"] == 44 and p["most_requests"] == 22 * (21 + 11) == 704
     assert 0 < p["likely_requests"] < p["left_today"] == 500
     monkeypatch.setattr("sys.argv", ["gemini"])
     monkeypatch.setattr("benchmark.gemini.run_all", lambda *_: pytest.fail("nothing may be sent"))

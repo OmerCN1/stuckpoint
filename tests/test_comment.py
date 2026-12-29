@@ -54,5 +54,5 @@ def test_a_comment_is_not_hung_on_a_page_check_it_does_not_mention():
 
 def test_the_model_is_not_told_what_the_page_checks_found():
     _, user = build_comment_prompt(NERMIN, "görev", steps([]), "completed",
-                                   [found("repeated_click"), found("page_error"), found("hard_to_read")])
-    assert "bulgu repeated_click" in user and "page_error" not in user and "hard_to_read" not in user
+                                   [found(k) for k in ("repeated_click", "page_error", "hard_to_read", "gave_up")])
+    assert "bulgu repeated_click" in user and "gave_up" not in user and "page_error" not in user and "hard_to_read" not in user

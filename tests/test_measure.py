@@ -67,7 +67,7 @@ def test_three_dead_clicks_are_one_finding():
 
 
 def test_two_dead_clicks_are_not_enough():
-    assert find_problems([step(1), step(2)], "gave_up") == []
+    assert find_problems([step(1), step(2)], "completed") == []
 
 
 def test_clicks_that_change_the_page_do_not_count():
@@ -80,7 +80,7 @@ def test_dead_clicks_count_across_other_steps():
 
 
 def test_clicking_into_a_text_field_is_not_a_dead_click():
-    assert find_problems([step(i, FIELD) for i in range(1, 5)], "gave_up") == []
+    assert find_problems([step(i, FIELD) for i in range(1, 5)], "completed") == []
 
 
 def test_blocked_links_to_other_sites_are_not_dead_clicks():
@@ -91,7 +91,7 @@ def test_blocked_links_to_other_sites_are_not_dead_clicks():
 
 def test_opening_a_list_is_not_a_dead_click():
     city = Target("s1", "Şehir", interactive=True, editable=False, options=("Ankara",))
-    assert find_problems([step(i, city) for i in range(1, 5)], "gave_up") == []
+    assert find_problems([step(i, city) for i in range(1, 5)], "completed") == []
 
 
 def test_model_failure_is_not_blamed_on_the_site():
@@ -100,7 +100,7 @@ def test_model_failure_is_not_blamed_on_the_site():
 
 def test_same_button_on_different_pages_is_counted_separately():
     steps = [step(1), step(2), step(3, url=PAGE + "2")]
-    assert find_problems(steps, "gave_up") == []
+    assert find_problems(steps, "completed") == []
 
 
 def test_place_without_a_control_is_described_as_such():
@@ -154,7 +154,7 @@ def test_going_round_in_circles_is_one_finding():
 
 
 def test_two_repeats_are_not_a_loop():
-    assert find_problems([back(1, False), back(2), back(3)], "gave_up") == []
+    assert find_problems([back(1, False), back(2), back(3)], "completed") == []
 
 
 def test_a_dead_button_is_not_reported_again_as_a_loop():
@@ -220,7 +220,7 @@ def test_a_button_that_was_meant_once_is_dead_for_every_press():
 
 
 def test_a_button_that_was_never_meant_is_a_miss():
-    (f,) = find_problems([miss(i, BUTTON, "Contact") for i in range(1, 4)], "gave_up")
+    (f,) = find_problems([miss(i, BUTTON, "Contact") for i in range(1, 4)], "completed")
     assert f.kind == "missed_click" and f.persona_mistake
 
 
@@ -289,3 +289,93 @@ def test_all_texts_that_are_hard_to_read_are_one_finding_worst_first():
     (f,) = find_problems(steps, "completed")
     assert f.kind == "hard_to_read" and f.place == "b" and f.spot == (100, 200) and f.step == 1
     assert "“b” (11 px, kontrast 1,9), “c” (kontrast 2,0), “a” (kontrast 3,1) ve 1 yazı daha" in f.message
+
+
+def unseen(n, *texts, **more):
+    return step(n, changed=True, unseen=texts or ("Saat doldu",), **more)
+
+
+def end(n, kind, url=PAGE):
+    return StepRecord(n, kind, "", url, None, f"step-{n:02}.png")
+
+
+def test_an_unseen_answer_with_presses_and_a_false_done_is_one_finding():
+    steps = [unseen(1)] + [step(i, repeat=i > 2) for i in range(2, 7)] + [end(7, "done")]
+    (f,) = find_problems(steps, "claimed_done")
+    assert f.kind == "unseen_answer" and f.label == "Ölçüldü" and not f.persona_mistake and f.step == 1
+    assert f.place == "Siparişi tamamla" and "“Saat doldu”" in f.message and "5 kez daha" in f.message
+    assert "bitirdiğini söyledi" in f.message and "“Saat doldu”. Kişi" in f.message
+    (f,) = find_problems([unseen(1, "Saat doldu."), end(2, "done")], "claimed_done")
+    assert "“Saat doldu.” Kişi" in f.message
+
+
+@pytest.mark.parametrize("steps, outcome", [
+    ([unseen(1), end(2, "done")], "claimed_done"),
+    ([unseen(1), end(2, "give_up")], "gave_up"),
+    ([unseen(1)], "step_limit"),
+    ([unseen(1), end(2, "invalid"), step(3), step(4, FIELD, True)], "completed"),
+])
+def test_an_unseen_answer_counts_when_the_persona_stops_or_presses_again(steps, outcome):
+    (f,) = find_problems(steps, outcome)
+    assert f.kind == "unseen_answer" and not f.persona_mistake
+
+
+@pytest.mark.parametrize("steps, outcome", [
+    ([unseen(1), step(2, FIELD, True, "type"), end(3, "done")], "completed"),  # it went on
+    ([unseen(1), step(2, None, True, "scroll_down")], "completed"),  # it went to look
+    ([unseen(1)], "completed"),
+    ([unseen(1)], "model_stop"),
+    ([unseen(1, target=EMPTY), end(2, "done")], "completed"),
+    ([unseen(1, intent="miss", wanted="Kapat"), end(2, "done")], "completed"),
+])
+def test_a_change_out_of_sight_that_harms_nobody_is_not_reported(steps, outcome):
+    assert find_problems(steps, outcome) == []
+
+
+def test_adding_two_products_is_not_pressing_the_same_control_again():
+    rows = [Target(key, "Sepete ekle", True, False) for key in ("a", "b", "c")]
+    steps = [replace(unseen(i, f"Sepet: {i}", target=t), x=500, y=100 * i) for i, t in enumerate(rows, 1)]
+    assert find_problems(steps, "completed") == []
+
+
+def test_a_control_whose_path_moved_is_still_the_same():
+    steps = [replace(unseen(1), x=500, y=300), replace(step(2, replace(BUTTON, key="b2")), x=504, y=300)]
+    assert kinds(find_problems(steps, "completed")) == ["unseen_answer"]
+
+
+def give_up(n, *controls, url=PAGE):
+    return replace(end(n, "give_up", url), controls=list(controls))
+
+
+def test_giving_up_without_a_known_cause_is_unclear_and_names_what_was_not_tried():
+    steps = [step(1, changed=True), give_up(2, "SİPARİŞİ TAMAMLA", "Sergiler", "Kurumsal")]
+    (f,) = find_problems(steps, "gave_up")
+    assert f.kind == "gave_up" and f.label == "Belirsiz" and not f.persona_mistake and f.url == PAGE
+    assert "2. adımda" in f.message and f.message.endswith("denemedikleri: “Sergiler”, “Kurumsal”.")
+
+
+def test_only_a_few_untried_controls_are_named():
+    (f,) = find_problems([give_up(1, *"ABCDEF")], "gave_up")
+    assert "“D” ve 2 öğe daha" in f.message and "“E”" not in f.message
+    (f,) = find_problems([end(1, "give_up")], "gave_up")
+    assert "denemedikleri" not in f.message and "Denedikleri" in f.fix
+
+
+def test_giving_up_where_a_problem_was_found_belongs_to_that_problem():
+    (f,) = find_problems([step(i) for i in range(1, 4)] + [give_up(4, "Sergiler")], "gave_up")
+    assert f.kind == "repeated_click" and f.label == "Ölçüldü" and f.message.endswith("Kişi vazgeçti.")
+    (f,) = find_problems([unseen(1), give_up(2)], "gave_up")
+    assert f.kind == "unseen_answer" and f.message.endswith("Kişi vazgeçti.")
+
+
+def test_giving_up_is_not_hung_on_another_page_a_slip_of_the_persona_or_a_page_check():
+    stuck = [step(i) for i in range(1, 4)]
+    assert kinds(find_problems(stuck + [give_up(4, url=PAGE + "2")], "gave_up")) == ["repeated_click", "gave_up"]
+    assert kinds(find_problems([miss(i) for i in range(1, 4)] + [give_up(4)], "gave_up")) == ["missed_click", "gave_up"]
+    pale = replace(give_up(1), hard_to_read=[text("a")])
+    assert kinds(find_problems([pale], "gave_up")) == ["gave_up", "hard_to_read"]
+
+
+@pytest.mark.parametrize("outcome", ["completed", "model_error", "model_stop", "stopped"])
+def test_other_endings_are_not_giving_up(outcome):
+    assert find_problems([step(1, changed=True)], outcome) == []
