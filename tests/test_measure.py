@@ -220,3 +220,32 @@ def test_a_button_that_was_meant_once_is_dead_for_every_press():
 def test_a_button_that_was_never_meant_is_a_miss():
     (f,) = find_problems([miss(i, BUTTON, "Contact") for i in range(1, 4)], "gave_up")
     assert f.kind == "missed_click" and f.persona_mistake
+
+
+CODE = Target("i2", "Kayıt kodu", interactive=True, editable=True)
+
+
+def fill(n, target=CODE, typed="4718", **more):
+    return step(n, target, True, "type", typed=typed, **more)
+
+
+def test_filling_one_field_again_and_again_is_one_finding():
+    (f,) = find_problems([fill(i, typed=str(i)) for i in range(1, 6)], "step_limit")
+    assert f.kind == "refilled" and f.label == "Ölçüldü" and f.place == "Kayıt kodu" and f.step == 3
+    assert "“Kayıt kodu” alanı 5 kez dolduruldu" in f.message and "5 adımlık hak" in f.message
+
+
+def test_filling_a_field_twice_or_different_fields_is_normal():
+    assert find_problems([fill(1), fill(2), fill(3, FIELD)], "completed") == []
+    screens = [Target("i1", name, True, True) for name in ("Ad", "Telefon", "Şehir")]  # one after another in one place
+    assert find_problems([fill(i, t) for i, t in enumerate(screens, 1)], "completed") == []
+
+
+def test_typing_that_was_meant_for_another_field_is_not_counted():
+    steps = [fill(1), fill(2), fill(3, intent="miss", wanted="Telefon")]
+    assert find_problems(steps, "completed") == []
+
+
+def test_filling_a_field_again_is_not_a_loop_too():
+    steps = [fill(i, repeat=i > 1) for i in range(1, 7)]
+    assert kinds(find_problems(steps, "gave_up")) == ["refilled"]

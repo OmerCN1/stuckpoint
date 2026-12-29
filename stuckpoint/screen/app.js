@@ -587,7 +587,7 @@ function tagOf(f) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = !['repeated_click', 'missed_click', 'external_link'].includes(f.kind);
+  spot.hidden = !['repeated_click', 'missed_click', 'external_link', 'refilled'].includes(f.kind);
   spot.style.left = (step?.x ?? 0) / 10 + '%';
   spot.style.top = (step?.y ?? 0) / 10 + '%';
   const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: ${f.step}. adımı oynatıcıda göster`, onclick: () => {

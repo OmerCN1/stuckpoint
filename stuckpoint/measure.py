@@ -130,6 +130,20 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
         findings.append(found if sure else replace(found, label=UNSURE))
     if not steps:
         return findings
+    filled: dict[tuple, list[StepRecord]] = {}
+    for s in steps:
+        r = s.result
+        if s.kind == "type" and r and r.typed and r.target and r.target.editable and r.intent != "miss":
+            filled.setdefault((s.url, r.target.key, r.target.label), []).append(s)
+    for (_, _, label), fills in filled.items():
+        if len(fills) < REPEAT_LIMIT:
+            continue
+        reported |= {s.number for s in fills}
+        findings.append(_finding(
+            "refilled", (f"“{label}” alanı" if label else "Aynı alan") + f" {len(fills)} kez dolduruldu.",
+            "Alanın ne beklediği ve hata mesajının neyi düzelteceği açık mı, bak.",
+            fills[REPEAT_LIMIT - 1], label,
+        ))
     repeats = [
         s for s in steps
         if s.result and s.result.repeat and not s.result.blocked_url and s.number not in reported

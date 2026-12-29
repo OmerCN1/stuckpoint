@@ -127,7 +127,7 @@ class Result:
     typed: str = ""  # what really went into the field
     note: str = ""  # why nothing was done, for the persona
     repeat: bool = False  # the same action had already led to the same state
-    intent: str = ""  # of a click: "match", "miss" or "unsure", see intent.py
+    intent: str = ""  # of a click or typing: "match", "miss" or "unsure", see intent.py
     wanted: str = ""  # the control the persona named
 
 
@@ -227,7 +227,7 @@ class BrowserDriver:
             found = self.page.evaluate(TARGET_JS, [x, y, selected])
             hints, controls, text = (found.pop(k) if found else None for k in ("hints", "controls", "text"))
             target = Target(**{**found, "options": tuple(found["options"])}) if found else None
-            if target and action.kind == "click":
+            if target:
                 intent, wanted = compare(action.thought, target.label, text, controls)
             if not selected:
                 self.page.mouse.move(x, y)
