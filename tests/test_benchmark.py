@@ -143,7 +143,8 @@ def test_the_faulty_restaurant_answers_out_of_sight(visit):
     for version, in_sight in (("clean", True), ("faulty", False)):
         driver = visit(SITE["restaurant"], version)
         for step in [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt")]:
-            do(driver, *step)
+            result = do(driver, *step)
+        assert bool(result.unseen) is not in_sight
         box = driver.page.get_by_text("Saat 19.00 az önce doldu").bounding_box()
         assert (0 <= box["y"] <= 780) is in_sight
 

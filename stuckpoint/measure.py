@@ -9,6 +9,7 @@ from stuckpoint.text import fold
 MEASURED = "Ölçüldü"
 UNSURE = "Belirsiz"
 REPEAT_LIMIT = 3
+NEAR = 20  # of 1000: the same control pressed again, though the page put something before it
 PAGE_CHECKS = {"page_error", "hard_to_read"}  # true of the page, whether or not anyone got stuck
 TEXTS_SHOWN = 3
 DID = {
@@ -95,10 +96,10 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
 
 def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
     """One finding per problem: an ending caused by a dead spot belongs to that spot's finding."""
-    findings, reported = [], set()
+    findings, reported = _find_unseen(steps, outcome)
     dead: dict[tuple, list[StepRecord]] = {}
     missed: dict[str, list[StepRecord]] = {}
-    clicks = list(filter(_is_dead_click, steps))
+    clicks = [s for s in steps if _is_dead_click(s) and s.number not in reported]
     # A control that was meant even once is dead however the other presses were worded.
     meant = {(s.url, s.result.target.key) for s in clicks if s.result.intent == "match"}
     for s in clicks:
@@ -205,6 +206,48 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
                 "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.", last,
             ))
     return findings
+
+
+def _find_unseen(steps: list[StepRecord], outcome: str) -> tuple[list[Finding], set[int]]:
+    """Answers that came outside the window, and the steps that belong to them.
+
+    Much changes out of sight without harm, a counter in the page's header for one. So it only
+    counts if the persona then pressed the same control again or stopped.
+    """
+    findings, reported = [], set()
+    steps = [s for s in steps if s.kind != "invalid"]
+    for i, s in enumerate(steps):
+        r = s.result
+        if s.number in reported or not (r and r.unseen and r.target and r.target.interactive) or r.intent == "miss":
+            continue
+        after = steps[i + 1] if i + 1 < len(steps) else None
+        if after is None and outcome != "step_limit":
+            continue
+        if after and after.kind not in ("done", "give_up") and not _same_control(s, after):
+            continue
+        again = [
+            t for t in steps[i + 1:]
+            if _same_control(s, t) and (t is after or t.result.unseen or not t.result.changed)
+        ]
+        reported |= {s.number, *(t.number for t in again)}
+        name = f"“{r.target.label}” öğesine" if r.target.label else "Bir öğeye"
+        texts = ", ".join(f"“{t}”" for t in r.unseen[:TEXTS_SHOWN])
+        message = f"{name} basılınca değişen her şey pencerenin dışında kaldı: {texts}."
+        if again:
+            message += f" Kişi aynı öğeye {len(again)} kez daha bastı."
+        findings.append(_finding(
+            "unseen_answer", message, "Cevabı basılan öğenin yanında göster ya da sayfayı cevaba kaydır.",
+            s, r.target.label,
+        ))
+    return findings, reported
+
+
+def _same_control(a: StepRecord, b: StepRecord) -> bool:
+    if b.kind != "click" or not b.result or not b.result.target or b.url.split("#")[0] != a.url.split("#")[0]:
+        return False
+    one, other = a.result.target, b.result.target
+    near = None not in (a.x, a.y, b.x, b.y) and abs(a.x - b.x) <= NEAR and abs(a.y - b.y) <= NEAR
+    return one.label == other.label and (one.key == other.key or bool(one.label) and near)
 
 
 def _add_page_errors(findings: list[Finding], steps: list[StepRecord]) -> list[Finding]:

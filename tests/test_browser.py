@@ -333,3 +333,56 @@ def test_errors_of_the_page_are_kept_with_the_step_they_belong_to(open_driver, s
     assert [(e.acted, "404" in e.text) for e in broken.errors] == [(False, True), (True, False)]
     assert "missing.png" in broken.errors[0].text and "nothing is not defined" in broken.errors[1].text
     assert d.perform(Action("click", "", 150, 121)).errors == ()  # a console message is no error
+
+
+@pytest.fixture
+def press(open_driver, site, monkeypatch):
+    """Press the button in the middle of a long page, with an answer written for the test."""
+    monkeypatch.setattr("stuckpoint.browser.RESPONSE_WAIT", 0.4)
+    driver = open_driver(site.url + "/unseen.html")
+
+    def _press(answer, before=""):
+        driver.page.evaluate("""([answer, before]) => {
+          const $ = id => document.getElementById(id);
+          document.getElementById('press').scrollIntoView({block: 'center'});
+          document.getElementById('press').onclick = event => eval(answer);
+          eval(before);
+        }""", [answer, before])
+        driver.screenshot()
+        box = driver.page.locator("#press").bounding_box()
+        return driver.perform(Action("click", "", round(box["x"] + 100), round((box["y"] + 20) / 0.7)))
+    return _press
+
+
+@pytest.mark.parametrize("answer, text", [
+    ("$('below').textContent = 'Fiyat: 600 TL'", "Fiyat: 600 TL"),
+    ("$('cart').textContent = 'Sepet: 1'", "Sepet: 1"),
+    ("$('main').insertAdjacentHTML('afterbegin', '<p>Önce adını yaz.</p>')", "Önce adını yaz."),  # moves every path
+    ("location.hash = 'x'; $('below').textContent = 'Fiyat'", "Fiyat"),
+])
+def test_an_answer_outside_the_window_is_kept(press, answer, text):
+    r = press(answer)
+    assert r.changed and r.unseen == (text,)
+
+
+@pytest.mark.parametrize("answer", [
+    "$('below').textContent = 'Fiyat'; $('beside').textContent = 'Aşağıya bak'",
+    "$('below').textContent = 'Fiyat'; $('beside').style.color = 'red'",
+    "$('below').textContent = 'Fiyat'; $('below').scrollIntoView()",
+    "$('below').textContent = 'Fiyat'; alert('Bitti')",
+    "$('below').innerHTML = '<span style=\"position:absolute;left:-9999px\">Okuyucuya</span>'",  # nobody can scroll there
+    "$('below').style.height = '50px'",  # no text
+    "",
+])
+def test_an_answer_that_can_be_seen_or_says_nothing_is_not(press, answer):
+    assert press(answer).unseen == ()
+
+
+def test_a_clock_outside_the_window_is_no_answer(press):
+    r = press("", "setInterval(() => { $('below').textContent = performance.now(); }, 20)")
+    assert r.unseen == () and r.changed is False
+
+
+def test_a_moving_part_in_the_window_does_not_hide_an_unseen_answer(press):
+    r = press("$('cart').textContent = 'Sepet: 1'", "setInterval(() => { $('beside').textContent = performance.now(); }, 20)")
+    assert r.unseen == ("Sepet: 1",)

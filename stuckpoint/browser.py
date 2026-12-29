@@ -17,25 +17,42 @@ SETTLE_WAIT = 3.0  # further seconds it gets to stop changing
 POLL = 0.15
 BESIDE_PX = 40  # a click this close to a control was probably meant for it
 
-# What a person could see of each element: [shape, focused, colour, class and style]. Focus
-# styles recolour a control without the page having reacted, so in a focused control a new
-# colour only counts when its class or style attribute changed too.
-SNAPSHOT_JS = """() => {
-  const seen = {}, focused = document.activeElement;
+# What a person could see of each element: [shape, focused, colour, class and style, in sight, words].
+# Focus styles recolour a control without the page having reacted, so in a focused control a new
+# colour only counts when its class or style attribute changed too. "In sight" is the shape again, cut
+# off at the edges of the window, and empty for what lies outside it or draws nothing itself. "Words"
+# is the element's own text, if scrolling can bring it into sight.
+SNAPSHOT_JS = r"""() => {
+  const seen = {}, focused = document.activeElement, whole = document.scrollingElement ?? document.documentElement;
+  const DRAWN = ['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'INPUT', 'SELECT', 'TEXTAREA', 'PROGRESS', 'METER'];
+  const inSight = (e, r, s, text, state) => {
+    if (e === document.body || e === document.documentElement) return e.tagName;  // fills the window whatever its size
+    const drawn = text || DRAWN.includes(e.tagName) || e instanceof SVGElement || s.backgroundImage !== 'none'
+      || s.boxShadow !== 'none' || !/^rgba\(.*, 0\)$/.test(s.backgroundColor)
+      || ['Top', 'Right', 'Bottom', 'Left'].some(side => parseFloat(s['border' + side + 'Width']));
+    if (!drawn || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return '';
+    const cut = text ? [r.x, r.y] : [Math.max(r.x, 0), Math.max(r.y, 0)];
+    return [e.tagName, text, ...[...cut, Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)].map(Math.round),
+      ...state].join('|');
+  };
   const walk = (root, prefix) => [...root.children].forEach((e, i) => {
     const path = prefix + '.' + i;
     if (e.shadowRoot) walk(e.shadowRoot, path + 's');
     walk(e, path);
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     if (!r.width || !r.height || s.visibility !== 'visible' || s.opacity === '0') return;
-    const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data.trim()).join(' ');
+    const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data.trim()).join(' '), words = text.trim();
     const aria = ['expanded', 'selected', 'checked', 'pressed', 'invalid'].map(a => e.getAttribute('aria-' + a));
+    const state = [e.value ?? '', e.checked ?? '', e.disabled ?? '', e.currentSrc ?? '', ...aria];
+    const reachable = r.width > 1 && r.height > 1 && r.right + scrollX > 0 && r.bottom + scrollY > 0
+      && r.left + scrollX < whole.scrollWidth && r.top + scrollY < whole.scrollHeight;
     seen[path] = [
-      [e.tagName, text, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height),
-        e.value ?? '', e.checked ?? '', e.disabled ?? '', e.currentSrc ?? '', ...aria].join('|'),
+      [e.tagName, text, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), ...state].join('|'),
       !!(focused && focused !== document.body && focused.contains(e)),
       s.color + s.backgroundColor + s.backgroundImage,
       (e.getAttribute('class') ?? '') + '|' + (e.getAttribute('style') ?? ''),
+      inSight(e, r, s, words, state),
+      reachable && !['SCRIPT', 'STYLE', 'OPTION'].includes(e.tagName) ? words.replace(/\s+/g, ' ').slice(0, 120) : '',
     ];
   });
   walk(document, '');
@@ -139,6 +156,7 @@ class Result:
     intent: str = ""  # of a click or typing: "match", "miss" or "unsure", see intent.py
     wanted: str = ""  # the control the persona named
     errors: tuple[PageError, ...] = ()
+    unseen: tuple[str, ...] = ()  # new text, when all that a click changed lies outside the window
 
 
 def open_browser(playwright: Playwright) -> Browser:
@@ -287,11 +305,15 @@ class BrowserDriver:
         changed = reacted(now) if not self._blocked else (
             self.page is not page_before or self._differs(before, self._snapshot())
         )
+        unseen = ()
+        if action.kind == "click" and changed and self.page is page_before and not (self._dialogs or self._blocked) \
+                and _address(self.page.url) == _address(url_before):
+            unseen = self._unseen(before, now)
         self._last_url = self.page.url
         what = (action.kind, target.key if target else "", typed or action.text)
         repeat = self._seen_before(url_before, start, what, now)
         return Result(changed, target, self._blocked, list(self._dialogs), typed, note, repeat, intent, wanted,
-                      errors + self._take_errors(True))
+                      errors + self._take_errors(True), unseen)
 
     def _take_errors(self, acted: bool) -> tuple[PageError, ...]:
         found, self._errors = dict.fromkeys(self._errors), []
@@ -330,6 +352,26 @@ class BrowserDriver:
                 if (i, path) not in moving and _element_differs(before.get(path), after.get(path)):
                     return True
         return False
+
+    def _unseen(self, a: list[dict], b: list[dict]) -> tuple[str, ...]:
+        """The new texts, if nothing in the window looks different. Frames inside the page are not judged.
+
+        Elements are compared by how they look and not by their path: a message that is put before
+        them gives them all a new path, while the browser keeps them where they were on screen.
+        """
+        if len(a) != len(b) or self._differs([{}, *a[1:]], [{}, *b[1:]]):
+            return ()
+        moving = self._moving.get(self.page.url, set())
+        before, after = ([seen for path, seen in frame.items() if (0, path) not in moving] for frame in (a[0], b[0]))
+        shown, now_shown = _by_look(before), _by_look(after)
+        if shown.keys() != now_shown.keys():
+            return ()
+        for look, old in shown.items():
+            new = now_shown[look]
+            if len(old) != len(new) or any(_colour_differs(x, y) for x, y in zip(old, new)):
+                return ()
+        known = {seen[5] for seen in before}
+        return tuple(dict.fromkeys(seen[5] for seen in after if seen[5] and seen[5] not in known))
 
     def _seen_before(self, url: str, start: list[dict], what: tuple, end: list[dict]) -> bool:
         """The same action, from the same state of the page, has already led to the same state."""
@@ -444,15 +486,30 @@ class BrowserDriver:
 def _element_differs(a: list | None, b: list | None) -> bool:
     if a is None or b is None:
         return True
-    (shape, focused, colour, marks), (new_shape, now_focused, new_colour, new_marks) = a, b
-    return shape != new_shape or (
-        colour != new_colour and (not (focused or now_focused) or marks != new_marks)
-    )
+    return a[0] != b[0] or _colour_differs(a, b)
+
+
+def _colour_differs(a: list, b: list) -> bool:
+    (focused, colour, marks), (now_focused, new_colour, new_marks) = a[1:4], b[1:4]
+    return colour != new_colour and (not (focused or now_focused) or marks != new_marks)
+
+
+def _by_look(elements: list[list]) -> dict[str, list]:
+    """The elements that are in sight, grouped by what they look like apart from their colour."""
+    looks = {}
+    for seen in elements:
+        if seen[4]:
+            looks.setdefault(seen[4], []).append(seen)
+    return looks
+
+
+def _address(url: str) -> str:
+    return url.split("#")[0]
 
 
 def _with_colours(shapes: list[dict], colours: list[dict]) -> list[dict]:
     """The first snapshot with the colours of the second, taken once the pointer has arrived."""
     return [
-        {path: [seen[0], *now.get(path, seen)[1:]] for path, seen in frame.items()}
+        {path: [seen[0], *now.get(path, seen)[1:4], *seen[4:]] for path, seen in frame.items()}
         for frame, now in zip(shapes, colours)
     ]

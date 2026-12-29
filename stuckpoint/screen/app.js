@@ -587,7 +587,7 @@ function tagOf(f) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled'].includes(f.kind);
+  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled', 'unseen_answer'].includes(f.kind);
   const [x, y] = f.spot ?? [step?.x ?? 0, step?.y ?? 0];
   spot.style.left = x / 10 + '%';
   spot.style.top = y / 10 + '%';

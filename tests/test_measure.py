@@ -289,3 +289,53 @@ def test_all_texts_that_are_hard_to_read_are_one_finding_worst_first():
     (f,) = find_problems(steps, "completed")
     assert f.kind == "hard_to_read" and f.place == "b" and f.spot == (100, 200) and f.step == 1
     assert "“b” (11 px, kontrast 1,9), “c” (kontrast 2,0), “a” (kontrast 3,1) ve 1 yazı daha" in f.message
+
+
+def unseen(n, *texts, **more):
+    return step(n, changed=True, unseen=texts or ("Saat doldu",), **more)
+
+
+def end(n, kind, url=PAGE):
+    return StepRecord(n, kind, "", url, None, f"step-{n:02}.png")
+
+
+def test_an_unseen_answer_with_presses_and_a_false_done_is_one_finding():
+    steps = [unseen(1)] + [step(i, repeat=i > 2) for i in range(2, 7)] + [end(7, "done")]
+    (f,) = find_problems(steps, "claimed_done")
+    assert f.kind == "unseen_answer" and f.label == "Ölçüldü" and not f.persona_mistake and f.step == 1
+    assert f.place == "Siparişi tamamla" and "“Saat doldu”" in f.message and "5 kez daha" in f.message
+    assert "bitirdiğini söyledi" in f.message
+
+
+@pytest.mark.parametrize("steps, outcome", [
+    ([unseen(1), end(2, "done")], "claimed_done"),
+    ([unseen(1), end(2, "give_up")], "gave_up"),
+    ([unseen(1)], "step_limit"),
+    ([unseen(1), end(2, "invalid"), step(3), step(4, FIELD, True)], "completed"),
+])
+def test_an_unseen_answer_counts_when_the_persona_stops_or_presses_again(steps, outcome):
+    (f,) = find_problems(steps, outcome)
+    assert f.kind == "unseen_answer" and not f.persona_mistake
+
+
+@pytest.mark.parametrize("steps, outcome", [
+    ([unseen(1), step(2, FIELD, True, "type"), end(3, "done")], "completed"),  # it went on
+    ([unseen(1), step(2, None, True, "scroll_down")], "completed"),  # it went to look
+    ([unseen(1)], "completed"),
+    ([unseen(1)], "model_stop"),
+    ([unseen(1, target=EMPTY), end(2, "done")], "completed"),
+    ([unseen(1, intent="miss", wanted="Kapat"), end(2, "done")], "completed"),
+])
+def test_a_change_out_of_sight_that_harms_nobody_is_not_reported(steps, outcome):
+    assert find_problems(steps, outcome) == []
+
+
+def test_adding_two_products_is_not_pressing_the_same_control_again():
+    rows = [Target(key, "Sepete ekle", True, False) for key in ("a", "b", "c")]
+    steps = [replace(unseen(i, f"Sepet: {i}", target=t), x=500, y=100 * i) for i, t in enumerate(rows, 1)]
+    assert find_problems(steps, "completed") == []
+
+
+def test_a_control_whose_path_moved_is_still_the_same():
+    steps = [replace(unseen(1), x=500, y=300), replace(step(2, replace(BUTTON, key="b2")), x=504, y=300)]
+    assert kinds(find_problems(steps, "completed")) == ["unseen_answer"]
