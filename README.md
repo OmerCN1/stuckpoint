@@ -20,10 +20,10 @@ Each finding carries a label (shown in Turkish on the screen):
 
 | Label | Meaning |
 | --- | --- |
-| Measured (*Ölçüldü*) | The tool saw it: a control pressed three times with no change, going round in circles, running out of steps |
+| Measured (*Ölçüldü*) | The tool saw it: a control pressed three times with no change, one field filled in three times, going round in circles, running out of steps. Also what is wrong with the pages it saw: script and server errors, text that is small or pale |
 | Unclear (*Belirsiz*) | Something was dead, but it is not clear that the persona meant to press it |
 | Persona's mistake (*Kişinin hatası*) | The persona named one control and pressed somewhere else, or stopped too early |
-| Model's comment (*Modelin yorumu*) | Only the model says so, and it is often wrong |
+| Model's comment (*Modelin yorumu*) | Only the model says so, and it is often wrong. If it complains about hard-to-read text and the tool measured none, the report says so |
 
 ## Personas
 
@@ -44,7 +44,7 @@ You can add your own with a blur level, a step limit and a screen size. They are
 1. **Look.** Playwright opens the site and takes a screenshot. Low-vision personas get it blurred.
 2. **Ask.** The model answers with one action (click, type, scroll, and so on) and a short thought.
 3. **Act.** The tool performs it. Personal fields only ever receive the persona's made-up details, whatever the model asked for. The persona cannot leave your site.
-4. **Measure.** The tool compares the page before and after, ignoring parts that move by themselves. It compares what the persona said it would press with what was really under the pointer, and looks for the success sign.
+4. **Measure.** The tool compares the page before and after, ignoring parts that move by themselves. It compares what the persona said it would press with what was really under the pointer, and looks for the success sign. It also checks every page the persona sees for text under 12 px or below the WCAG AA contrast, and for errors in the page.
 
 The server listens on `127.0.0.1` only. The code is Python with FastAPI and Playwright, and plain HTML and JavaScript for the screen.
 
@@ -78,7 +78,7 @@ For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local
 
 ## How accurate is it?
 
-> These numbers belong to an **earlier version** (commit `828a4da`). Several things have changed since, and the current version has not been measured again.
+> These numbers belong to an **earlier version** (commit `828a4da`). Several things have changed since, and the current version has not been measured again. Six more sites are ready for the next round, three of them [held out](benchmark/RULES.md) while the new rules were written.
 
 We built three small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version three times: 36 runs with `qwen3-vl:8b-instruct`, 63 minutes, on 24 December 2026. The [scoring rules](benchmark/RULES.md) (in Turkish) were committed before the first counted run. Every text and score is in [results.json](benchmark/results.json).
 
@@ -137,7 +137,8 @@ It also led to the comparison between what a persona names and what it hits. Rep
 
 ## Not tested yet
 
-- The current version with the local model on the benchmark, and Gemini with more than one run per cell
+- The current version on the benchmark, the six new sites with any model, and Gemini with more than one run per cell
+- The checks for page errors and hard-to-read text on a real website. Text over pictures and inside frames is not checked
 - Elif, the phone persona, and personas you make yourself
 - Gemini 3.8 Flash and OpenAI: the connections are written, but have never run with a real key
 - Drop-down lists with a real model
@@ -151,7 +152,7 @@ Synthetic personas do not replace real people. Treat a finding as a reason to lo
 uv run pytest
 ```
 
-The tests use recorded model answers and need no model. To repeat the benchmark (about an hour with the model; it resumes if interrupted):
+The tests use recorded model answers and need no model. To run the benchmark on all nine sites (108 runs, about three hours with the local model; it resumes if interrupted):
 
 ```bash
 uv run python -m benchmark.run
