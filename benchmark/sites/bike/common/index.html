@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Pedal Bisiklet Tamiri</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .about { min-height: 640px; }
+</style>
+<header>Pedal Bisiklet Tamiri</header>
+<main id="main">
+  <h1>Bakım siparişi</h1>
+  <p>Bisikletini sabah bırak, akşam al.</p>
+  <label for="name">Ad soyad</label><input type="text" id="name">
+  <p><button data-care="Hızlı bakım">Hızlı bakım fiyatı</button></p>
+  <p><button data-care="Tam bakım">Tam bakım fiyatı</button></p>
+  <div id="here"></div>
+  <section class="about">
+    <h2>Atölyemiz</h2>
+    <p>Hızlı bakımda frenleri ve lastikleri kontrol ederiz.</p>
+    <p>Tam bakımda ayrıca zinciri değiştirir, vitesi ayarlarız.</p>
+  </section>
+  <div id="below"></div>
+</main>
+<script src="variant.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const prices = {'Hızlı bakım': 250, 'Tam bakım': 600};
+  for (const b of document.querySelectorAll('[data-care]')) b.onclick = () => {
+    const care = b.dataset.care;
+    $(ANSWER).innerHTML = $('name').value.trim()
+      ? `<p>${care}: ${prices[care]} TL</p><p><button id="order">Bakımı onayla</button></p>`
+      : '<p>Fiyat için önce adını yaz.</p>';
+    if ($('order')) $('order').onclick = () => {
+      $('main').innerHTML = care === 'Tam bakım' ? '<h1>Bakım siparişin alındı</h1>' : '<h1>Hızlı bakım kaydedildi</h1>';
+      scrollTo(0, 0);
+    };
+  };
+</script>
+</html>

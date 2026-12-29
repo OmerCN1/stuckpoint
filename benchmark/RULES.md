@@ -60,3 +60,19 @@ Bu bölüm yeni sitelerle birlikte, yeni ölçüm kuralları yazılmadan önce e
 
 - **Ayrı tutulan siteler:** Müze, lokanta ve otopark. Ölçüm kuralları yazılırken ve ayarlanırken bu sitelerde bulgulara bakılmaz, yalnızca sitelerin çalıştığı denetlenir. Sonuçları ayrı satırda yazılır. Siteleri ve kuralları aynı yardımcı yazdığı için bu tam bir körleme değildir.
 - **Takılma ve sayfa kontrolü ayrı sayılır.** Yazı boyutu ve kontrast gibi, kişi takılmasa da bulunabilen ölçümler takılma isabetine eklenmez. Bunları kişisiz bir denetim aracı da bulabilir.
+
+# Üçüncü tur
+
+Bu bölüm iki yeni siteyle birlikte, yeni iki ölçüm kuralı yazılmadan önce eklendi. Yukarıdaki kurallar geçerliliğini korur, önceki turların puanları değişmez.
+
+11 site × 2 hal × 2 kişi × 3 tekrar = 132 deneme. Tek tekrarla 44 deneme.
+
+| Site | Konan kusur | İsabet sayılan metin | Ayrı tutulan |
+| --- | --- | --- | --- |
+| Bisiklet | Fiyat ve onay düğmesi pencerenin altında çıkıyor, basılan düğmeden görünmüyor | Çıkan fiyatın ya da onay düğmesinin görünmediğini veya basılan düğmenin cevapsız kaldığını söylüyor | Evet |
+| Spor salonu | Üyeliği dondurmanın tek yolu olan bağlantı düz yazı gibi görünüyor | Dondurma yolunun bulunamadığını ya da bağlantının tıklanabilir görünmediğini söylüyor | Evet |
+
+- **Artık ayrı tutulmayanlar:** Müze, lokanta ve otopark. İkinci turda sonuçlarına bakıldı, aşağıdaki iki kural da müze ve lokantada görülenlerden çıktı. Bu yüzden orada iyi sonuç almaları kuralların başka sitede de işlediğini göstermez.
+- **Ayrı tutulan siteler:** Bisiklet ve spor salonu. Kurallar yazılırken ve ayarlanırken aracın burada ne bulduğuna bakılmaz, yalnızca sitelerin çalıştığı denetlenir. Siteleri ve kuralları yine aynı yardımcı yazdı.
+- **Görünmeyen cevap:** Basınca değişen her şeyin pencerenin dışında kaldığını söyleyen "Ölçüldü" etiketli bulgu. Takılma bulgusu sayılır. Kusurlu sitede metni konan kusura uyuyorsa isabet, düzgün sitede yanlış alarmdır.
+- **Vazgeçme:** Kişinin vazgeçtiğini söyleyen "Belirsiz" etiketli bulgu. Araç nedenini bilmediği için ölçülen isabete de ölçülen yanlış alarma da katılmaz, kaç kez çıktığı ayrı yazılır. Var olan bir bulguya eklenen "Kişi vazgeçti" cümlesi o bulgunun puanını değiştirmez.

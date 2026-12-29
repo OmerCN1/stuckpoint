@@ -1,0 +1,2 @@
+/* Planted defect: the only way to freeze the membership looks like the words around it. */
+#freeze { color: inherit; text-decoration: none; cursor: text; }

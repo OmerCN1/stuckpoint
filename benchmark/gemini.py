@@ -1,9 +1,10 @@
-"""Runs one session per cell with Gemini 3.5 Flash-Lite: 36 in all.
+"""Runs one session per cell with Gemini 3.5 Flash-Lite: 44 in all.
 
 uv run python -m benchmark.gemini          shows the plan and sends nothing
 uv run python -m benchmark.gemini --start  runs it; start it again to carry on, also on another day
 
-The first 12, on three sites, are in results-gemini.json. One session per cell is few.
+Earlier versions of the tool: 12 on three sites are in results-gemini.json, 36 on nine sites in
+results-gemini-2.json. One session per cell is few.
 """
 import argparse
 import json
@@ -14,7 +15,7 @@ from stuckpoint.model import ModelClient
 from stuckpoint.usage import Usage
 
 MODEL = "gemini-3.5-flash-lite"
-FOLDER = ROOT / "runs-benchmark" / "gemini-3.5-flash-lite-round-2"
+FOLDER = ROOT / "runs-benchmark" / "gemini-3.5-flash-lite-round-3"
 
 
 def plan(folder=FOLDER, usage=None) -> dict:
