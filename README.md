@@ -2,9 +2,9 @@
 
 Stuckpoint lets synthetic personas try one task on your website in a real browser, and shows where they got stuck. You run it on your own computer before you publish. With the default local model it is free, and screenshots never leave your machine.
 
-![Stuckpoint replaying a run in which a persona presses a dead button again and again](docs/images/demo.gif)
+![Stuckpoint replaying a run in which two personas press “Book table” again and again, because the answer appears outside the window](docs/images/demo.gif)
 
-*A replay of recorded model answers on one of our own practice sites, at 3× speed. The interface is in Turkish.*
+*A replay of recorded answers from one run with `gemini-3.5-flash-lite` on one of our own practice sites, at 3× speed. The run was made for these pictures and is not a measurement.*
 
 A vision model looks at screenshots and decides what to do. It does not decide whether things went well: in early trials it claimed success in nearly every run, including the ones that had failed. So Stuckpoint measures what it can by itself, and keeps the model's opinion separate.
 
@@ -12,18 +12,18 @@ A vision model looks at screenshots and decides what to do. It does not decide w
 
 You enter an address, a task and a **success sign**: text or an address that appears only when the task is done. The personas then try it one after another while you watch. The report replays the runs side by side and lists the findings.
 
-![The report: two runs side by side, and a finding about a button that was pressed 11 times without effect](docs/images/report.png)
+![The report: two runs side by side, and two findings about an answer that appeared outside the window after “Book table” was pressed](docs/images/report.png)
 
-*The same recorded run. The red bars grow while a persona keeps pressing the same dead spot.*
+*The same recorded run. The table had just been taken, but the message was out of sight. The red bars grow while a persona keeps pressing without any change.*
 
-Each finding carries a label (shown in Turkish on the screen):
+Each finding carries a label:
 
 | Label | Meaning |
 | --- | --- |
-| Measured (*Ölçüldü*) | The tool saw it: a control pressed three times with no change, one field filled in three times, an answer that appeared outside the window before the persona pressed again or stopped, going round in circles, running out of steps. Also what is wrong with the pages it saw: script and server errors, text that is small or pale |
-| Unclear (*Belirsiz*) | Something was dead, but it is not clear that the persona meant to press it. Or the persona gave up and the tool does not know why; it then names a few controls that were on screen and never tried |
-| Persona's mistake (*Kişinin hatası*) | The persona named one control and pressed somewhere else, or stopped too early |
-| Model's comment (*Modelin yorumu*) | Only the model says so, and it is often wrong. If it complains about hard-to-read text and the tool measured none, the report says so |
+| Measured | The tool saw it: a control pressed three times with no change, one field filled in three times, an answer that appeared outside the window before the persona pressed again or stopped, going round in circles, running out of steps. Also what is wrong with the pages it saw: script and server errors, text that is small or pale |
+| Unclear | Something was dead, but it is not clear that the persona meant to press it. Or the persona gave up and the tool does not know why; it then names a few controls that were on screen and never tried |
+| Persona's mistake | The persona named one control and pressed somewhere else, or stopped too early |
+| Model's comment | Only the model says so, and it is often wrong. If it complains about hard-to-read text and the tool measured none, the report says so |
 
 ## Personas
 
@@ -70,7 +70,7 @@ Use it only on your own sites, or on sites you have permission to test.
 
 ### Gemini instead of a local model
 
-Copy `gemini-key.example.txt` to `gemini-key.txt` and paste your [key](https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`. Git ignores that file. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Bağlantıyı dene*, which sends one small request.
+Copy `gemini-key.example.txt` to `gemini-key.txt` and paste your [key](https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`. Git ignores that file. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Test the connection*, which sends one small request.
 
 Screenshots then go to Google, and on the free tier Google may use them to improve its products. Use made-up data, and only sites whose pictures you may share. The tool spaces out its requests and counts them, but Google does not guarantee its limits. A run that hits the daily limit ends as unfinished, which is never counted against the site or the persona.
 
@@ -78,7 +78,9 @@ For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local
 
 ## How accurate is it?
 
-We built nine small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version once: 36 runs with `gemini-3.5-flash-lite` on 29 December 2026, commit `ddfba94`. The [scoring rules](benchmark/RULES.md) (in Turkish) were committed before the runs. Every text and score is in [results-gemini-2.json](benchmark/results-gemini-2.json).
+**All numbers below were measured with the Turkish version.** The practice sites, the prompts and the reports were in Turkish then and were translated on 29 December 2026. The English version has not been measured, so the texts in the results files are in Turkish. The recording and the report pictured above come from one demonstration run of the English version, made on 29 December 2026 on the faulty restaurant site. It is not part of any number here.
+
+We built nine small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version once: 36 runs with `gemini-3.5-flash-lite` on 29 December 2026, commit `ddfba94`. The [scoring rules](benchmark/RULES.md) were committed before the runs. Every text and score is in [results-gemini-2.json](benchmark/results-gemini-2.json).
 
 Three of the sites (museum, restaurant, parking) were held out: nobody looked at findings on them while the measuring rules were written.
 
@@ -127,7 +129,7 @@ Two rules were written **after seeing the restaurant and museum results above**,
 - An answer that appears only outside the window is a measured finding, if the persona then presses the same control again or stops.
 - Giving up is reported as unclear, unless a stuck finding on that page already explains it. It counts neither as a hit nor as a false alarm.
 
-We replayed the recorded actions of the 36 runs through the new version, without a model. Both restaurant runs now get the out-of-sight finding, and Mert is no longer blamed. Both museum runs, and one library run, now say that the persona gave up. None of the 18 clean runs got a new finding. This only shows that the rules do what they were written for, on the runs they were written from. The table above still belongs to commit `ddfba94`.
+We replayed the recorded actions of the 36 runs through the new version, without a model. Both restaurant runs now get the out-of-sight finding, and Mert is no longer blamed. Both museum runs, and one library run, now say that the persona gave up. None of the 18 clean runs got a new finding. This only shows that the rules do what they were written for, on the runs they were written from. The demonstration run in the pictures shows the first rule with a real model, but on the same restaurant site, so it is no independent test either. The table above still belongs to commit `ddfba94`.
 
 The benchmark now has 11 sites. The two new ones, a bike repair shop and a gym, were made before the rules and are held out. No model has tried them.
 
@@ -163,7 +165,7 @@ It also led to the comparison between what a persona names and what it hits. Rep
 
 ## Not tested yet
 
-- The current version with any model, including the two newest rules and the two newest sites, and more than one run per cell with Gemini
+- The accuracy of the current version, which is the first in English, including the two newest rules and the two newest sites, and more than one run per cell with Gemini
 - The check for page errors in a run with a real model that meets one: in the benchmark nobody pressed the failing button
 - The checks for page errors and hard-to-read text on a real website. Text over pictures and inside frames is not checked
 - Elif, the phone persona, and personas you make yourself
@@ -179,7 +181,7 @@ Synthetic personas do not replace real people. Treat a finding as a reason to lo
 uv run pytest
 ```
 
-The tests use recorded model answers and need no model. To run the benchmark on all 11 sites (132 runs, about four hours with the local model; it resumes if interrupted):
+The tests use recorded model answers and need no model. Some test pages and recordings are in Turkish on purpose: the recordings are real, and sites in other languages have to work too. To run the benchmark on all 11 sites (132 runs, about four hours with the local model; it resumes if interrupted):
 
 ```bash
 uv run python -m benchmark.run

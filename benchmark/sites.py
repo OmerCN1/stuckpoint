@@ -19,17 +19,17 @@ class Site:
 
 
 ALL = (
-    Site("shop", "1 adet yeşil defter satın al", "Siparişiniz alındı"),
-    Site("event", "Fotoğraf atölyesine kaydol", "Kaydın tamamlandı"),
-    Site("appointment", "Diş kontrolü için salı 10.00’a randevu al", "Randevun oluşturuldu"),
-    Site("library", "Deniz Feneri kitabını 12 Mart için ayırt", "Kitabın ayrıldı"),
-    Site("return", "Siyah ayakkabı siparişini iade et", "İade talebin alındı"),
-    Site("course", "Cumartesi seramik kursuna kaydol", "Kursa kaydın yapıldı"),
-    Site("museum", "1 öğrenci bileti al", "Biletin hazır"),
-    Site("restaurant", "Bu akşam için boş olan en erken saate 2 kişilik masa ayırt", "Masan ayrıldı"),
-    Site("parking", "34 ABC 123 plakalı araç için park izni al", "Park iznin hazır"),
-    Site("bike", "Bisikletin için tam bakım siparişi ver", "Bakım siparişin alındı", held_out=True),
-    Site("gym", "Spor salonu üyeliğini 1 ay dondur", "Üyeliğin donduruldu", held_out=True),
+    Site("shop", "Buy 1 green notebook", "Your order is placed"),
+    Site("event", "Register for the photography workshop", "Your registration is complete"),
+    Site("appointment", "Book a dental check-up for Tuesday at 10:00", "Your appointment is booked"),
+    Site("library", "Reserve the book The Lighthouse for 12 March", "Your book is reserved"),
+    Site("return", "Return the black shoes you ordered", "Your return is registered"),
+    Site("course", "Sign up for the Saturday pottery course", "You are signed up for the course"),
+    Site("museum", "Buy 1 student ticket", "Your ticket is ready"),
+    Site("restaurant", "Book a table for 2 tonight at the earliest free time", "Your table is booked"),
+    Site("parking", "Get a parking permit for the car with number plate 34 ABC 123", "Your parking permit is ready"),
+    Site("bike", "Order a full service for your bike", "Your service is ordered", held_out=True),
+    Site("gym", "Freeze your gym membership for 1 month", "Your membership is frozen", held_out=True),
 )
 FIRST_ROUND = ALL[:3]  # the sites of the results from December 2026
 

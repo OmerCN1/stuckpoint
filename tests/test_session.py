@@ -42,8 +42,8 @@ def test_false_done_claim_is_caught(open_driver, site, recording, tmp_path):
 def test_dead_button_and_step_limit_are_measured(open_driver, site, recording, tmp_path):
     r = run(open_driver, site, recording("step_limit"), tmp_path, limit=10)
     assert r.outcome == "step_limit" and len(r.steps) == 10
-    assert kinds(r) == ["repeated_click"] and "10 adımlık hak" in r.findings[0].message
-    assert r.findings[0].place == "Siparişi tamamla" and "8 kez" in r.findings[0].message
+    assert kinds(r) == ["repeated_click"] and "limit of 10 steps" in r.findings[0].message
+    assert r.findings[0].place == "Siparişi tamamla" and "8 times" in r.findings[0].message
 
 
 def test_completion_is_decided_by_the_sign_not_the_model(open_driver, site, recording, tmp_path):
@@ -57,7 +57,7 @@ def test_run_folder_holds_log_and_screenshots(open_driver, site, recording, tmp_
     r = run(open_driver, site, recording("false_done"), tmp_path)
     log = json.loads((tmp_path / "log.json").read_text())
     assert log["outcome"] == "claimed_done" and len(log["steps"]) == 4
-    assert log["findings"][0]["label"] == "Ölçüldü"
+    assert log["findings"][0]["label"] == "Measured"
     assert (log["steps"][0]["x"], log["steps"][0]["y"]) == (237, 268)
     for s in r.steps:
         assert (tmp_path / s.screenshot).read_bytes().startswith(b"\x89PNG")
@@ -73,7 +73,7 @@ def test_sign_present_before_the_start_is_refused(open_driver, site, tmp_path):
 
 
 def test_invalid_replies_use_up_steps_and_are_logged(open_driver, site, tmp_path):
-    r = run(open_driver, site, lambda *_: "bozuk", tmp_path, limit=3)
+    r = run(open_driver, site, lambda *_: "broken", tmp_path, limit=3)
     assert r.outcome == "step_limit"
     assert [s.kind for s in r.steps] == ["invalid"] * 3 and r.steps[0].error
 
@@ -82,7 +82,7 @@ def test_giving_up_ends_the_session(open_driver, site, tmp_path):
     r = run(open_driver, site, lambda *_: '{"thought":"Olmuyor","action":"give_up"}', tmp_path)
     assert r.outcome == "gave_up" and len(r.steps) == 1
     (f,) = r.findings
-    assert f.kind == "gave_up" and f.label == "Belirsiz" and "“Siparişi tamamla”" in f.message
+    assert f.kind == "gave_up" and f.label == "Unclear" and "“Siparişi tamamla”" in f.message
 
 
 def failing(*_):
@@ -119,7 +119,7 @@ class FakeClient:
         self.pictures.append(picture)
         return self.replay(picture, [])
 
-    comment = json.dumps({"struggled": True, "why": "Düğme cevap vermedi.", "fix": "Eksik alanı göster."})
+    comment = json.dumps({"struggled": True, "why": "The button did not respond.", "fix": "Show what is missing."})
 
 
 def test_nermin_is_shown_the_blurred_picture_and_the_clear_one_is_saved(
@@ -141,7 +141,7 @@ def test_mert_runs_out_of_steps_after_ten(chromium, site, recording, tmp_path):
     assert r.outcome == "step_limit" and len(r.steps) == 10
     (f,) = r.findings  # one problem, one finding, with the comment inside
     assert f.kind == "repeated_click"
-    assert f.comment == {"label": "Modelin yorumu", "why": "Düğme cevap vermedi.", "fix": "Eksik alanı göster."}
+    assert f.comment == {"label": "Model’s comment", "why": "The button did not respond.", "fix": "Show what is missing."}
     assert json.loads((tmp_path / "log.json").read_text())["findings"][0]["comment"] == f.comment
     assert "not completed" in c.comment_prompt
 
@@ -150,11 +150,11 @@ def test_comment_stands_alone_when_nothing_on_the_site_was_measured(chromium, si
     c = FakeClient(recording("false_done"))
     r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
     assert kinds(r) == ["claimed_done_without_sign", "comment"]
-    assert r.findings[0].comment is None and r.findings[1].label == "Modelin yorumu"
+    assert r.findings[0].comment is None and r.findings[1].label == "Model’s comment"
 
 
 @pytest.mark.parametrize(
-    "comment", ["bozuk", '{"struggled": false, "why": "Kolaydı", "fix": ""}', '{"struggled": true}']
+    "comment", ["broken", '{"struggled": false, "why": "It was easy", "fix": ""}', '{"struggled": true}']
 )
 def test_no_complaint_or_a_broken_comment_adds_no_finding(chromium, site, recording, tmp_path, comment):
     c = FakeClient(recording("false_done"))
@@ -200,7 +200,7 @@ def test_reaching_the_link_to_another_site_can_be_the_goal(open_driver, site, ot
     assert other_site.hits == []
 
 
-@pytest.mark.parametrize("stop", [QuotaReached("günlük sınır"), KeyRefused("anahtar")])
+@pytest.mark.parametrize("stop", [QuotaReached("daily limit"), KeyRefused("key")])
 def test_a_model_that_will_not_answer_again_ends_the_session_at_once(open_driver, site, tmp_path, stop):
     def ask(*_):
         raise stop

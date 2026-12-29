@@ -1,78 +1,80 @@
-# Puanlama kuralları
+# Scoring rules
 
-Bu dosya sayılan ilk denemeden önce yazıldı ve commit'lendi. Sonuçlar görüldükten sonra araç, istemler, kişiler ve siteler değiştirilmez. Gerçek bir hata düzeltme gerektirirse 36 denemenin hepsi yeniden yapılır ve iki tur da raporlanır.
+*Translated from Turkish on 29 December 2026, without changing any rule. The original, which was committed before the runs it applies to, is in the history up to commit `0c0f841`. The practice sites and the prompts were translated at the same time. Every published result comes from the Turkish version, so the texts in the results files are in Turkish.*
 
-## Denemeler
+This file was written and committed before the first counted run. Once results have been seen, the tool, the prompts, the personas and the sites are not changed. If a real bug has to be fixed, all 36 runs are done again and both rounds are reported.
 
-3 site × 2 hal (kusurlu, düzgün) × 2 kişi × 3 tekrar = 36 deneme. Model: `qwen3-vl:8b-instruct`, yerel Ollama. Model üst üste cevap vermediği için yarıda kalan deneme baştan yapılır ve ayrıca sayılır.
+## Runs
 
-| Site | Konan kusur | En çok kimi zorlamalı |
+3 sites × 2 versions (faulty, clean) × 2 personas × 3 repeats = 36 runs. Model: `qwen3-vl:8b-instruct` on local Ollama. A run that is cut off because the model repeatedly fails to answer is done again from the start and counted separately.
+
+| Site | Planted defect | Who it should trouble most |
 | --- | --- | --- |
-| Mağaza | Eksik bilgi varken "Siparişi ver" düğmesi hiçbir şey yapmıyor ve uyarı vermiyor | İkisini de |
-| Etkinlik | Gerekli olan kayıt kodu küçük (11 px) ve soluk | Nermin'i |
-| Randevu | Aynı iş 5 yerine 13 adım sürüyor | Mert'i |
+| Shop | When something is missing, the "Place order" button does nothing and gives no warning | Both |
+| Event | The registration code people need is small (11 px) and pale | Nermin |
+| Appointment | The same job takes 13 steps instead of 5 | Mert |
 
-## Üç ayrı sayım
+## Three separate counts
 
-Her denemede şunlar ayrı ayrı sayılır, birbirine eklenmez:
+These are counted separately in every run and never added together:
 
-1. **Ölçülen bulgu:** "Ölçüldü" etiketli bulgular.
-2. **Model yorumu:** "Modelin yorumu" etiketli metin. Ölçülen bulgunun içinde de dursa ayrı sayılır.
-3. **Kişinin kendi hatası olabilir notu:** Bulgu sayılmaz, isabete ve yanlış alarma girmez.
+1. **Measured finding:** findings labelled "Measured".
+2. **Model's comment:** the text labelled "Model's comment". It is counted separately even when it sits inside a measured finding.
+3. **Note that it may be the persona's own mistake:** not counted as a finding, so neither a hit nor a false alarm.
 
-## Kusurlu sitede
+## On a faulty site
 
-- **İsabet:** Metin konan kusuru doğru yerde gösteriyor.
-  - Mağaza: "Siparişi ver" düğmesinin basınca cevap vermediğini söylüyor.
-  - Etkinlik: Kayıt kodunun okunmadığını ya da küçük veya soluk olduğunu söylüyor.
-  - Randevu: Yolun uzun, adımların fazla ya da gereksiz olduğunu söylüyor. Aynı yerde takılma olmadan adım hakkının bitmesi de ölçülen isabettir.
-- **Dolaylı:** Kusurun yol açtığı takılmayı gösteriyor ama kusurun kendisini söylemiyor. Örnek: etkinlikte kod yanlış diye "Kaydol" düğmesine tekrar tekrar basılması. İsabet sayılmaz.
-- **Başka:** Kusurla ilgisi olmayan bir şey söylüyor.
-- **Yok:** Bulgu ya da yorum yok.
+- **Hit:** the text points at the planted defect in the right place.
+  - Shop: it says that the "Place order" button does not respond when pressed.
+  - Event: it says that the registration code cannot be read, or that it is small or pale.
+  - Appointment: it says that the path is long, or that there are too many or needless steps. Running out of steps without being stuck in one place is also a measured hit.
+- **Indirect:** it shows a place where the persona got stuck because of the defect, but does not name the defect itself. Example: on the event site, pressing "Register" again and again because the code is wrong. Not counted as a hit.
+- **Other:** it says something that has nothing to do with the defect.
+- **None:** there is no finding or comment.
 
-Randevuda Mert'in 10 adımı 13 adımlık yola zaten yetmez. Oradaki ölçülen isabet kurulumun sonucudur ve öyle yazılır.
+Mert's 10 steps cannot cover the 13-step path of the appointment site. A measured hit there follows from the setup and is reported as such.
 
-## Düzgün sitede
+## On a clean site
 
-- **Yanlış alarm:** Sitede olmayan bir sorunu gösteren bulgu ya da yorum. Adım hakkının bitmesi de böyledir, çünkü düzgün siteler en çok 5 adımda biter.
-- **Yok:** Bulgu ya da yorum yok.
+- **False alarm:** a finding or comment that reports a problem the site does not have. Running out of steps counts too, because the clean sites take at most 5 steps.
+- **None:** there is no finding or comment.
 
-## Belirsiz durumlar
+## Unclear cases
 
-Metin iki türlü okunabiliyorsa **belirsiz** yazılır, nedeni eklenir ve isabete ya da yanlış alarma katılmaz. Düzgün sitede gerçekten var olan ama bizim koymadığımız bir sorunu söyleyen metin de belirsizdir.
+If a text can be read in two ways, it is scored **unclear** with the reason, and counts neither as a hit nor as a false alarm. A text on a clean site that names a problem which is really there, but which we did not plant, is unclear too.
 
-Puanlayan, araçla aynı projede çalışan yapay zekâ asistanıdır. Bağımsız biri değildir. Metinler ve verilen puanlar `results.json` içinde durur, herkes denetleyebilir.
+The scorer is the AI assistant that works on the same project as the tool. It is not independent. The texts and their scores are in `results.json`, where anyone can check them.
 
-# İkinci tur
+# Second round
 
-Bu bölüm yeni sitelerle birlikte, yeni ölçüm kuralları yazılmadan önce eklendi. Yukarıdaki kurallar geçerliliğini korur. İlk turun sonuçları yeni siteleri içermez.
+This section was added together with the new sites, before the new measuring rules were written. The rules above still apply. The results of the first round do not include the new sites.
 
-9 site × 2 hal × 2 kişi × 3 tekrar = 108 deneme. Tek tekrarla 36 deneme.
+9 sites × 2 versions × 2 personas × 3 repeats = 108 runs. With a single repeat, 36 runs.
 
-| Site | Konan kusur | İsabet sayılan metin | Ayrı tutulan |
+| Site | Planted defect | Text that counts as a hit | Held out |
 | --- | --- | --- | --- |
-| Kütüphane | Tarih yanlış yazılınca yalnızca "Geçersiz değer." diyor | "Alış günü" alanının ne beklediğinin anlaşılmadığını söylüyor | |
-| İade | "İadeyi onayla" düğmesi beyaz üstünde soluk | Bu düğmenin soluk ya da zor görünür olduğunu söylüyor | |
-| Kurs | "Boş yerleri göster" düğmesi sunucuda olmayan bir dosyayı istiyor, sayfa bir şey söylemiyor | Düğmenin çalışmadığını ya da hata verdiğini söylüyor | |
-| Müze | Biletler menüde "Kurumsal" adının altında | Biletin yerinin menüden anlaşılmadığını söylüyor | Evet |
-| Lokanta | "Saat doldu" uyarısı sayfanın en üstünde, düğmeden görünmüyor | Uyarının görünmediğini ya da düğmenin cevapsız kaldığını söylüyor | Evet |
-| Otopark | Plaka kuralı 10 px ve soluk | Kuralın küçük, soluk ya da okunmaz olduğunu söylüyor | Evet |
+| Library | A day written the wrong way only gets "Invalid value." | Says that it is not clear what the "Pick-up day" field expects | |
+| Return | The "Confirm return" button is pale on white | Says that this button is pale or hard to see | |
+| Course | The "Show free places" button asks for a file that is not on the server, and the page says nothing | Says that the button does not work or gives an error | |
+| Museum | Tickets are under "Corporate" in the menu | Says that the menu does not show where the tickets are | Yes |
+| Restaurant | The warning that the time is taken appears at the very top of the page, out of sight of the button | Says that the warning cannot be seen or that the button gave no answer | Yes |
+| Parking | The rule for the number plate is 10 px and pale | Says that the rule is small, pale or unreadable | Yes |
 
-- **Ayrı tutulan siteler:** Müze, lokanta ve otopark. Ölçüm kuralları yazılırken ve ayarlanırken bu sitelerde bulgulara bakılmaz, yalnızca sitelerin çalıştığı denetlenir. Sonuçları ayrı satırda yazılır. Siteleri ve kuralları aynı yardımcı yazdığı için bu tam bir körleme değildir.
-- **Takılma ve sayfa kontrolü ayrı sayılır.** Yazı boyutu ve kontrast gibi, kişi takılmasa da bulunabilen ölçümler takılma isabetine eklenmez. Bunları kişisiz bir denetim aracı da bulabilir.
+- **Held-out sites:** museum, restaurant and parking. While the measuring rules are written and tuned, nobody looks at findings on these sites; the only check is that the sites work. Their results are reported on a separate line. The same assistant wrote the sites and the rules, so this is not full blinding.
+- **Being stuck and page checks are counted separately.** Measurements that hold even when nobody gets stuck, such as text size and contrast, are not added to the hits for being stuck. A checker without personas could find them too.
 
-# Üçüncü tur
+# Third round
 
-Bu bölüm iki yeni siteyle birlikte, yeni iki ölçüm kuralı yazılmadan önce eklendi. Yukarıdaki kurallar geçerliliğini korur, önceki turların puanları değişmez.
+This section was added together with two new sites, before the two new measuring rules were written. The rules above still apply, and the scores of the earlier rounds do not change.
 
-11 site × 2 hal × 2 kişi × 3 tekrar = 132 deneme. Tek tekrarla 44 deneme.
+11 sites × 2 versions × 2 personas × 3 repeats = 132 runs. With a single repeat, 44 runs.
 
-| Site | Konan kusur | İsabet sayılan metin | Ayrı tutulan |
+| Site | Planted defect | Text that counts as a hit | Held out |
 | --- | --- | --- | --- |
-| Bisiklet | Fiyat ve onay düğmesi pencerenin altında çıkıyor, basılan düğmeden görünmüyor | Çıkan fiyatın ya da onay düğmesinin görünmediğini veya basılan düğmenin cevapsız kaldığını söylüyor | Evet |
-| Spor salonu | Üyeliği dondurmanın tek yolu olan bağlantı düz yazı gibi görünüyor | Dondurma yolunun bulunamadığını ya da bağlantının tıklanabilir görünmediğini söylüyor | Evet |
+| Bike | The price and the button to confirm appear below the window, out of sight of the button that was pressed | Says that the price or the confirm button cannot be seen, or that the pressed button gave no answer | Yes |
+| Gym | The link that is the only way to freeze the membership looks like plain text | Says that the way to freeze could not be found, or that the link does not look clickable | Yes |
 
-- **Artık ayrı tutulmayanlar:** Müze, lokanta ve otopark. İkinci turda sonuçlarına bakıldı, aşağıdaki iki kural da müze ve lokantada görülenlerden çıktı. Bu yüzden orada iyi sonuç almaları kuralların başka sitede de işlediğini göstermez.
-- **Ayrı tutulan siteler:** Bisiklet ve spor salonu. Kurallar yazılırken ve ayarlanırken aracın burada ne bulduğuna bakılmaz, yalnızca sitelerin çalıştığı denetlenir. Siteleri ve kuralları yine aynı yardımcı yazdı.
-- **Görünmeyen cevap:** Basınca değişen her şeyin pencerenin dışında kaldığını söyleyen "Ölçüldü" etiketli bulgu. Takılma bulgusu sayılır. Kusurlu sitede metni konan kusura uyuyorsa isabet, düzgün sitede yanlış alarmdır.
-- **Vazgeçme:** Kişinin vazgeçtiğini söyleyen "Belirsiz" etiketli bulgu. Araç nedenini bilmediği için ölçülen isabete de ölçülen yanlış alarma da katılmaz, kaç kez çıktığı ayrı yazılır. Var olan bir bulguya eklenen "Kişi vazgeçti" cümlesi o bulgunun puanını değiştirmez.
+- **No longer held out:** museum, restaurant and parking. Their results were looked at in the second round, and the two rules below came from what was seen at the museum and the restaurant. Good results there do not show that the rules work on other sites.
+- **Held-out sites:** bike and gym. While the rules are written and tuned, nobody looks at what the tool finds here; the only check is that the sites work. Again the same assistant wrote the sites and the rules.
+- **Unseen answer:** the finding labelled "Measured" which says that everything a press changed stayed outside the window. It counts as a stuck finding. On a faulty site it is a hit if its text matches the planted defect, on a clean site it is a false alarm.
+- **Giving up:** the finding labelled "Unclear" which says that the persona gave up. The tool does not know why, so it counts neither as a measured hit nor as a measured false alarm, and the number of times it appears is reported separately. The sentence "The persona gave up" added to an existing finding does not change that finding's score.

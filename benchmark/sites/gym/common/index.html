@@ -1,33 +1,33 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Park Spor Salonu</title>
+<title>Park Gym</title>
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="variant.css">
 <style>
   .row { display: flex; gap: 16px; }
 </style>
-<header>Park Spor Salonu</header>
+<header>Park Gym</header>
 <main id="main">
-  <h1>Üyeliğim</h1>
-  <p>Üyeliğin 30 Haziran’a kadar geçerli.</p>
-  <p>Ara vermek istersen üyeliğini bitirmene gerek yok. Tatilde ya da hastayken
-    <a href="#" id="freeze">üyeliği dondurma</a> hakkın var, kalan günlerin silinmez.</p>
-  <div class="row"><button id="extend">Süreyi uzat</button><button id="hours">Ders saatleri</button></div>
+  <h1>My membership</h1>
+  <p>Your membership runs until 30 June.</p>
+  <p>If you need a break, there is no need to end your membership. On holiday or when ill, you can
+    <a href="#" id="freeze">freeze your membership</a> and keep the days you have left.</p>
+  <div class="row"><button id="extend">Extend</button><button id="hours">Class times</button></div>
   <section id="part"></section>
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  $('extend').onclick = () => { $('part').innerHTML = '<h2>Süreyi uzat</h2><p>Uzatma haziranda açılacak.</p>'; };
-  $('hours').onclick = () => { $('part').innerHTML = '<h2>Ders saatleri</h2><p>Yoga salı 19.00, pilates perşembe 18.00.</p>'; };
+  $('extend').onclick = () => { $('part').innerHTML = '<h2>Extend</h2><p>You can extend from June.</p>'; };
+  $('hours').onclick = () => { $('part').innerHTML = '<h2>Class times</h2><p>Yoga Tuesday 19:00, pilates Thursday 18:00.</p>'; };
   $('freeze').onclick = event => {
     event.preventDefault();
-    $('main').innerHTML = `<h1>Ne kadar ara vereceksin?</h1>
-      <div class="row"><button data-months="1">1 ay</button><button data-months="3">3 ay</button></div>`;
+    $('main').innerHTML = `<h1>How long is your break?</h1>
+      <div class="row"><button data-months="1">1 month</button><button data-months="3">3 months</button></div>`;
     for (const b of document.querySelectorAll('[data-months]')) b.onclick = () => {
-      $('main').innerHTML = `<h1>${b.textContent} ara</h1><p>Bugün başlar.</p><button id="confirm">Onayla</button>`;
+      $('main').innerHTML = `<h1>${b.textContent} break</h1><p>Starts today.</p><button id="confirm">Confirm</button>`;
       $('confirm').onclick = () => {
-        $('main').innerHTML = b.dataset.months === '1' ? '<h1>Üyeliğin donduruldu</h1>' : '<h1>Üç aylık ara kaydedildi</h1>';
+        $('main').innerHTML = b.dataset.months === '1' ? '<h1>Your membership is frozen</h1>' : '<h1>A three-month break was saved</h1>';
       };
     };
   };

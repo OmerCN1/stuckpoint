@@ -1,31 +1,31 @@
 // Everything from sites and the model goes in as text, never as HTML.
 const view = document.getElementById('view');
 const newLink = document.querySelector('.new-link');
-const LIMITS = 'Bu kişiler yapaydır, gerçek insanların yerini tutmaz. Bulguları kendi gözünle doğrula.';
+const LIMITS = 'These personas are synthetic and do not replace real people. Check the findings yourself.';
 const COLOURS = {nermin: '#7b3f98', mert: '#0f6f86', elif: '#3f6b1f'};
 const OTHER_COLOURS = ['#9a4a00', '#2f56b0', '#a02c5c', '#5b5b1a', '#4b4f9e'];
 const SECONDS_PER_STEP = 10.7; // measured in the benchmark with the default model on one Mac
 const OUTCOMES = {
-  completed: 'Başarı işaretine ulaştı',
-  claimed_done: '“Bitti” dedi, işaret çıkmadı',
-  gave_up: 'Vazgeçti',
-  step_limit: 'Adım hakkı bitti',
-  model_error: 'Model cevap vermedi',
-  model_stop: 'Model durdu',
-  stopped: 'Durduruldu',
+  completed: 'Reached the success sign',
+  claimed_done: 'Said “done”, but the sign never appeared',
+  gave_up: 'Gave up',
+  step_limit: 'Ran out of steps',
+  model_error: 'The model did not answer',
+  model_stop: 'The model stopped',
+  stopped: 'Stopped',
 };
-const STATUSES = {running: 'Sürüyor', done: 'Bitti', stopped: 'Durduruldu', failed: 'Yarıda kaldı'};
+const STATUSES = {running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Cut off'};
 const ACTIONS = {
-  click: 'Tıkladı', type: 'Yazdı', choose: 'Listeden seçti', scroll_down: 'Aşağı kaydırdı',
-  scroll_up: 'Yukarı kaydırdı', back: 'Geri döndü', done: '“Bitti” dedi', give_up: 'Vazgeçti',
-  invalid: 'Model kullanılabilir bir cevap vermedi',
+  click: 'Clicked', type: 'Typed', choose: 'Chose from a list', scroll_down: 'Scrolled down',
+  scroll_up: 'Scrolled up', back: 'Went back', done: 'Said “done”', give_up: 'Gave up',
+  invalid: 'The model gave no usable answer',
 };
 const DOING = {
-  ...ACTIONS, click: 'Şuna tıklıyor', type: 'Şuraya yazıyor', choose: 'Listeden seçiyor',
-  scroll_down: 'Aşağı kaydırıyor', scroll_up: 'Yukarı kaydırıyor', back: 'Geri dönüyor',
-  done: '“Bitti” diyor', give_up: 'Vazgeçiyor',
+  ...ACTIONS, click: 'Clicking', type: 'Typing', choose: 'Choosing from a list',
+  scroll_down: 'Scrolling down', scroll_up: 'Scrolling up', back: 'Going back',
+  done: 'Saying “done”', give_up: 'Giving up',
 };
-const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Telefon (390 × 844)'};
+const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Phone (390 × 844)'};
 let draft = {url: '', task: '', sign: '', model: '', size: 'laptop', personas: ['nermin', 'mert']};
 let visit = 0; // grows on every page change, so old timers know to stop
 
@@ -48,19 +48,19 @@ async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
       method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
     });
   } catch {
-    throw new Error('Stuckpoint’e ulaşılamıyor. Terminalde hâlâ çalıştığını kontrol et.');
+    throw new Error('Stuckpoint cannot be reached. Check that it is still running in the terminal.');
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Beklenmeyen bir hata oldu. Ayrıntı terminalde yazıyor.');
+  if (!response.ok) throw new Error(data.error || 'Something unexpected went wrong. The terminal shows the details.');
   return data;
 }
 
 const alertBox = text => el('p', {class: 'message', role: 'alert'}, text);
-const when = iso => new Date(iso).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+const when = iso => new Date(iso).toLocaleString('en-GB', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
 
 // Older runs only noted the name.
 const idOf = person => person.persona_id ?? person.persona.toLowerCase();
-const aboutOf = person => person.description ?? {nermin: 'Az görüyor, sabırlı', mert: 'Aceleci öğrenci'}[idOf(person)] ?? '';
+const aboutOf = person => person.description ?? {nermin: 'Low vision, patient', mert: 'Student in a hurry'}[idOf(person)] ?? '';
 
 function colour(node, id) {
   const sum = [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -80,7 +80,7 @@ async function startPage(turn) {
   try {
     [setup, past, people] = await Promise.all([call('api/setup'), call('api/runs'), call('api/personas')]);
     if (!setup.ollama_running && setup.models.some(m => m.provider === 'ollama' && m.selected))
-      problem = 'Ollama çalışmıyor. Ollama uygulamasını aç ve sayfayı yenile.';
+      problem = 'Ollama is not running. Open the Ollama app and reload this page.';
   } catch (e) {
     problem = e.message;
   }
@@ -94,7 +94,7 @@ async function startPage(turn) {
     return el('div', {class: 'field'}, el('label', {for: name}, label), node, el('small', {id: name + '-hint'}, hint));
   };
   const picker = el('select', {id: 'model'}, setup.models.map((m, i) => el('option', {value: String(i)},
-    (m.label ?? m.model) + (m.provider === 'openai' ? ' (OpenAI)' : '') + (m.tested ? '' : ', test edilmedi'))));
+    (m.label ?? m.model) + (m.provider === 'openai' ? ' (OpenAI)' : '') + (m.tested ? '' : ', not tested'))));
   const remembered = setup.models.findIndex(m => m.model === draft.model);
   picker.value = String(remembered >= 0 ? remembered : Math.max(0, setup.models.findIndex(m => m.selected)));
   const where = el('small'), quota = el('small', {role: 'status'}), checked = el('div', {class: 'errors'});
@@ -102,7 +102,7 @@ async function startPage(turn) {
   const check = el('button', {class: 'text-button', type: 'button', onclick: async () => {
     const m = setup.models[picker.value];
     check.disabled = true;
-    checked.replaceChildren(el('p', {class: 'quiet', role: 'status'}, 'Tek bir küçük istek gönderiliyor'));
+    checked.replaceChildren(el('p', {class: 'quiet', role: 'status'}, 'Sending one small request'));
     try {
       const {ok, message} = await call('api/connection', {provider: m.provider, model: m.model});
       checked.replaceChildren(el('p', {class: ok ? 'message note' : 'message', role: 'status'}, message));
@@ -112,13 +112,13 @@ async function startPage(turn) {
       checked.replaceChildren(alertBox(e.message));
     }
     check.disabled = false;
-  }}, 'Bağlantıyı dene');
+  }}, 'Test the connection');
   const explainQuota = () => {
     const m = setup.models[picker.value];
     const chosen = people.filter(p => draft.personas.includes(p.id));
     const most = chosen.reduce((n, p) => n + p.step_limit + 1, 0); // one more each for the comment
     quota.hidden = m?.per_day === undefined;
-    quota.textContent = m?.per_day === undefined ? '' : `En çok ${most} istek gider. Bugün yaklaşık ${m.left} / ${m.per_day} hakkın kaldı. Bu sayı tahmindir, Google sınırı değiştirebilir.`;
+    quota.textContent = m?.per_day === undefined ? '' : `Sends ${most} requests at most. About ${m.left} of ${m.per_day} are left today. That is an estimate, and Google can change the limit.`;
   };
   const explain = () => {
     const m = setup.models[picker.value];
@@ -127,10 +127,10 @@ async function startPage(turn) {
     where.className = m.leaves_computer ? 'message' : '';
     where.textContent = m.leaves_computer
       ? (m.provider === 'gemini'
-        ? 'Ekran görüntüleri Google’a gider. Ücretsiz katmanda Google bunları ürünlerini geliştirmek için kullanabilir. Yalnızca sahte veri ve paylaşabileceğin siteler kullan.'
-          + (m.key ? '' : ' Önce anahtarını gemini-key.txt dosyasına yapıştır.')
-        : 'Dikkat: bu modelde ekran görüntüleri bilgisayarından çıkar ve modeli çalıştıran şirkete gider.')
-      : 'Ücretsiz. Ekran görüntüleri bilgisayarında kalır.';
+        ? 'Screenshots go to Google. On the free tier Google may use them to improve its products. Use only made-up data and sites you may share.'
+          + (m.key ? '' : ' First paste your key into gemini-key.txt.')
+        : 'Careful: with this model, screenshots leave your computer and go to the company that runs it.')
+      : 'Free. Screenshots stay on your computer.';
     check.hidden = !m.leaves_computer;
     checked.replaceChildren();
     explainQuota();
@@ -143,12 +143,12 @@ async function startPage(turn) {
   size.value = draft.size;
 
   const errors = el('div', {class: 'errors'}, problem ? alertBox(problem) : null);
-  const button = el('button', {class: 'button', type: 'submit'}, 'Denemeyi başlat');
+  const button = el('button', {class: 'button', type: 'submit'}, 'Start the run');
   const form = el('form', {novalidate: true, onsubmit: async event => {
     event.preventDefault();
     errors.replaceChildren();
     button.disabled = true;
-    button.textContent = 'Site kontrol ediliyor';
+    button.textContent = 'Checking the site';
     const m = setup.models[picker.value] || {provider: 'ollama', model: ''};
     try {
       const {id} = await call('api/runs', {
@@ -158,27 +158,27 @@ async function startPage(turn) {
     } catch (e) {
       errors.replaceChildren(alertBox(e.message));
       button.disabled = false;
-      button.textContent = 'Denemeyi başlat';
+      button.textContent = 'Start the run';
     }
   }},
-  input('url', 'Site adresi', 'Yalnızca kendi sitenin ya da denemeye iznin olan bir sitenin adresi.',
+  input('url', 'Site address', 'Only your own site, or one you have permission to test.',
     el('input', {type: 'text', inputmode: 'url', placeholder: 'http://localhost:3000', autocomplete: 'off', spellcheck: 'false'})),
-  input('task', 'Görev', 'Kişinin sitede yapmasını istediğin tek iş.',
-    el('textarea', {rows: '2', placeholder: '1 adet mavi kupa satın al'})),
-  input('sign', 'Başarı işareti', 'Yalnızca görev bitince çıkan bir yazı, /tamam gibi bir adres ya da varılacak dış sitenin adresi. Kararı araç buna bakarak verir.',
-    el('input', {type: 'text', placeholder: 'Siparişiniz alındı', autocomplete: 'off'})),
+  input('task', 'Task', 'The one thing the persona should do on the site.',
+    el('textarea', {rows: '2', placeholder: 'Buy 1 blue mug'})),
+  input('sign', 'Success sign', 'A text that appears only when the task is done, an address such as /done, or the address of the other site it should lead to. The tool decides by this.',
+    el('input', {type: 'text', placeholder: 'Your order is placed', autocomplete: 'off'})),
   el('div', {class: 'pair'},
-    el('div', {class: 'field'}, el('label', {for: 'size'}, 'Ekran'), size),
+    el('div', {class: 'field'}, el('label', {for: 'size'}, 'Screen'), size),
     el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker)),
   el('div', {class: 'field'}, where, quota, el('div', {}, check), checked),
   errors, el('div', {}, button));
 
   show(el('div', {class: 'start'},
-    el('section', {}, el('h1', {}, 'Yayınlamadan önce siteni yapay kişiler denesin'), form),
+    el('section', {}, el('h1', {}, 'Let synthetic personas try your site before you publish'), form),
     el('div', {}, who,
-    el('section', {class: 'past'}, el('h2', {}, 'Önceki denemeler'),
+    el('section', {class: 'past'}, el('h2', {}, 'Earlier runs'),
       past.length ? el('ul', {}, past.map(pastRun))
-        : el('p', {class: 'quiet'}, 'Henüz deneme yok. İlk denemeyi başlatınca burada görünür.')))));
+        : el('p', {class: 'quiet'}, 'No runs yet. Your first one will appear here.')))));
 }
 
 function whoTakesPart(people, changed) {
@@ -189,8 +189,8 @@ function whoTakesPart(people, changed) {
     const steps = chosen.reduce((n, p) => n + p.step_limit, 0);
     const minutes = Math.max(1, Math.round((steps + chosen.length) * SECONDS_PER_STEP / 60));
     estimate.textContent = chosen.length
-      ? `En çok yaklaşık ${minutes} dakika sürer. Kişiler sırayla çalışır, süre bilgisayara ve modele göre değişir.`
-      : 'En az bir kişi seç.';
+      ? `Takes about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} at most. Personas go one after another, and the time depends on the computer and the model.`
+      : 'Choose at least one persona.';
   };
   const boxes = people.map(p => {
     const box = el('input', {type: 'checkbox', id: 'who-' + p.id, checked: draft.personas.includes(p.id), onchange: () => {
@@ -200,20 +200,20 @@ function whoTakesPart(people, changed) {
     }, 'aria-describedby': 'about-' + p.id});
     return colour(el('li', {class: 'choice'}, box, el('div', {},
       el('label', {for: 'who-' + p.id, class: 'who'}, p.name),
-      el('small', {id: 'about-' + p.id}, describeLimits(p) + (p.tested || !p.builtin ? '' : '. Henüz denenmedi')))), p.id);
+      el('small', {id: 'about-' + p.id}, describeLimits(p) + (p.tested || !p.builtin ? '' : '. Not tried yet')))), p.id);
   });
   update();
   return el('section', {class: 'who-takes-part'},
-    el('div', {class: 'title-row'}, el('h2', {}, 'Kimler denesin?'), el('a', {href: '#/personas'}, 'Kişiler')),
+    el('div', {class: 'title-row'}, el('h2', {}, 'Who should try it?'), el('a', {href: '#/personas'}, 'Personas')),
     el('ul', {}, boxes), estimate);
 }
 
-const capital = text => text.charAt(0).toLocaleUpperCase('tr') + text.slice(1);
-const describeLimits = p => p.limits.length ? capital(p.limits.join(', ')) : 'Aracın uyguladığı bir sınırı yok';
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+const describeLimits = p => p.limits.length ? capital(p.limits.join(', ')) : 'No limit that the tool enforces';
 
 // ---- Personas
 
-const EXPERIENCE = {low: 'Az', medium: 'Orta', high: 'Çok'};
+const EXPERIENCE = {low: 'Low', medium: 'Medium', high: 'High'};
 const NEW_PERSONA = {name: '', age: 30, description: '', experience: 'medium', blur: 0, step_limit: 20, size: null};
 
 async function personasPage(turn) {
@@ -232,9 +232,9 @@ async function personasPage(turn) {
     editor.replaceChildren(personaForm(persona, id, refresh, () => editor.replaceChildren()));
     editor.querySelector('input').focus();
   };
-  show(el('div', {class: 'title-row people-title'}, el('h1', {}, 'Kişiler'),
-    el('button', {class: 'button', type: 'button', onclick: () => edit(NEW_PERSONA)}, 'Yeni kişi')),
-  el('p', {class: 'message note'}, 'Kişiyi asıl farklı kılan, aracın uyguladığı sınırdır: bulanıklık, adım hakkı ve ekran boyutu. Yaş ve tanım modele yalnızca yazıyla söylenir, tek başına davranışı pek değiştirmeyebilir.'),
+  show(el('div', {class: 'title-row people-title'}, el('h1', {}, 'Personas'),
+    el('button', {class: 'button', type: 'button', onclick: () => edit(NEW_PERSONA)}, 'New persona')),
+  el('p', {class: 'message note'}, 'What really sets a persona apart is the limit that the tool enforces: blur, number of steps and screen size. Age and description are only told to the model and may change little by themselves.'),
   el('div', {class: 'people'}, el('ul', {}, people.map(p => personaRow(p, edit, refresh))), editor));
 }
 
@@ -242,13 +242,13 @@ function personaRow(p, edit, refresh) {
   const errors = el('div', {class: 'errors'});
   const actions = el('div', {class: 'row-actions'});
   const copy = () => {
-    const name = `${p.name} kopyası`.slice(0, 30);
+    const name = `${p.name} copy`.slice(0, 30);
     edit({...p, name});
   };
   const usual = () => actions.replaceChildren(
-    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: () => edit(p, p.id)}, 'Düzenle')]),
-    el('button', {class: 'text-button', type: 'button', onclick: copy}, 'Kopyala'),
-    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: ask}, 'Sil')]));
+    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: () => edit(p, p.id)}, 'Edit')]),
+    el('button', {class: 'text-button', type: 'button', onclick: copy}, 'Copy'),
+    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: ask}, 'Delete')]));
   const ask = () => {
     actions.replaceChildren(
       el('button', {class: 'text-button danger', type: 'button', onclick: async () => {
@@ -258,12 +258,12 @@ function personaRow(p, edit, refresh) {
         } catch (e) {
           errors.replaceChildren(alertBox(e.message));
         }
-      }}, 'Evet, sil'),
-      el('button', {class: 'text-button', type: 'button', onclick: usual}, 'Vazgeç'));
+      }}, 'Yes, delete'),
+      el('button', {class: 'text-button', type: 'button', onclick: usual}, 'Cancel'));
     actions.firstChild.focus();
   };
   usual();
-  const notes = [p.builtin ? 'Hazır kişi' : 'Senin kişin', p.builtin && !p.tested ? 'henüz denenmedi' : ''].filter(Boolean);
+  const notes = [p.builtin ? 'Built in' : 'Yours', p.builtin && !p.tested ? 'not tried yet' : ''].filter(Boolean);
   return colour(el('li', {class: 'persona'},
     el('div', {}, el('h2', {class: 'who'}, `${p.name}, ${p.age}`), p.description ? el('p', {class: 'break'}, p.description) : null,
       el('p', {}, describeLimits(p)), el('p', {class: 'quiet'}, notes.join(', '))),
@@ -271,26 +271,26 @@ function personaRow(p, edit, refresh) {
 }
 
 function blurWords(blur) {
-  if (!blur) return 'Bulanıklık yok, ekranı olduğu gibi görür.';
-  if (blur < 2) return 'Küçük yazılar zorlaşır, normal yazılar okunur.';
-  if (blur <= 3) return 'Küçük ve soluk yazıların çoğu okunmaz, normal yazıların bir kısmı kaçabilir.';
-  return 'Normal yazılar da zor okunur. Kişi çoğu sitede takılabilir.';
+  if (!blur) return 'No blur, sees the screen as it is.';
+  if (blur < 2) return 'Small text gets hard, normal text can be read.';
+  if (blur <= 3) return 'Most small and pale text cannot be read, and some normal text may be missed.';
+  return 'Normal text is hard to read too. The persona may get stuck on most sites.';
 }
 
 function personaForm(given, id, saved, cancel) {
   const p = {...given};
   const errors = el('div', {class: 'errors'});
   const warning = el('p', {class: 'message', role: 'status'},
-    'Bu kişinin aracın uyguladığı bir sınırı yok. Diğer kişilerden pek farklı davranmayabilir. Bulanıklık ekle, adım hakkını azalt ya da küçük bir ekran seç.');
+    'This persona has no limit that the tool enforces, so it may behave much like the others. Add blur, lower the step limit or choose a small screen.');
   const sample = el('div', {class: 'sample', 'aria-hidden': 'true'},
-    el('strong', {}, 'Sipariş bilgileri'), el('span', {}, 'Teslimat adresini yaz ve devam et.'),
-    el('small', {}, 'Mesafeli satış sözleşmesini okudum, onaylıyorum'));
+    el('strong', {}, 'Order details'), el('span', {}, 'Enter your delivery address and continue.'),
+    el('small', {}, 'I have read and accept the terms of sale'));
   const blurSaid = el('small', {id: 'p-blur-hint'}), stepsSaid = el('small', {id: 'p-steps-hint'}), sizeSaid = el('small', {id: 'p-size-hint'});
   const update = () => {
     sample.style.filter = p.blur ? `blur(${p.blur}px)` : 'none';
-    blurSaid.textContent = `${p.blur.toLocaleString('tr')}: ${blurWords(p.blur)}`;
-    stepsSaid.textContent = `${p.step_limit} adım sonra deneme biter. Aceleci biri için az, sabırlı biri için çok ver. 20 ve üstü sınır sayılmaz.`;
-    sizeSaid.textContent = p.size ? 'Bu kişi siteyi her zaman bu boyutta görür.' : 'Denemeyi başlatırken seçtiğin ekranı kullanır.';
+    blurSaid.textContent = `${p.blur}: ${blurWords(p.blur)}`;
+    stepsSaid.textContent = `The run ends after ${p.step_limit} steps. Give few to someone in a hurry, many to someone patient. 20 or more does not count as a limit.`;
+    sizeSaid.textContent = p.size ? 'This persona always sees the site at this size.' : 'Uses the screen you choose when you start a run.';
     warning.hidden = p.blur > 0 || p.step_limit < 20 || ['tablet', 'phone'].includes(p.size);
   };
   const field = (key, label, node, hint, read = v => v) => {
@@ -312,22 +312,22 @@ function personaForm(given, id, saved, cancel) {
       errors.replaceChildren(alertBox(e.message));
     }
   }},
-  el('h2', {}, id ? `${given.name}: düzenle` : 'Yeni kişi'),
+  el('h2', {}, id ? `Edit ${given.name}` : 'New persona'),
   el('div', {class: 'pair'},
-    field('name', 'Adı', el('input', {type: 'text', maxlength: '30', autocomplete: 'off'})),
-    field('age', 'Yaşı', el('input', {type: 'number', min: '5', max: '110'}), null, number)),
-  field('description', 'Kısa tanım', el('input', {type: 'text', maxlength: '200', autocomplete: 'off', placeholder: 'Muhasebeci, sabırsız'})),
-  field('experience', 'Teknoloji deneyimi', choices(Object.entries(EXPERIENCE))),
-  el('h3', {}, 'Aracın uyguladığı sınırlar'),
-  field('blur', 'Bulanıklık', el('input', {type: 'range', min: '0', max: '6', step: '0.5'}), blurSaid, Number),
+    field('name', 'Name', el('input', {type: 'text', maxlength: '30', autocomplete: 'off'})),
+    field('age', 'Age', el('input', {type: 'number', min: '5', max: '110'}), null, number)),
+  field('description', 'Short description', el('input', {type: 'text', maxlength: '200', autocomplete: 'off', placeholder: 'Accountant, impatient'})),
+  field('experience', 'Experience with technology', choices(Object.entries(EXPERIENCE))),
+  el('h3', {}, 'Limits the tool enforces'),
+  field('blur', 'Blur', el('input', {type: 'range', min: '0', max: '6', step: '0.5'}), blurSaid, Number),
   el('div', {class: 'sample-frame'}, sample),
-  field('step_limit', 'Adım hakkı', el('input', {type: 'range', min: '3', max: '30'}), stepsSaid, Number),
-  field('size', 'Ekranı', choices([['', 'Denemede seçilen'], ...Object.entries(SIZES)]), sizeSaid, v => v || null),
+  field('step_limit', 'Step limit', el('input', {type: 'range', min: '3', max: '30'}), stepsSaid, Number),
+  field('size', 'Screen', choices([['', 'Chosen for the run'], ...Object.entries(SIZES)]), sizeSaid, v => v || null),
   warning,
-  el('p', {class: 'quiet'}, 'Formlara yazacağı sahte ad, adres ve telefon kendiliğinden hazırlanır.'),
+  el('p', {class: 'quiet'}, 'The made-up name, address and phone number for forms are created automatically.'),
   errors,
-  el('div', {class: 'actions'}, el('button', {class: 'button', type: 'submit'}, 'Kaydet'),
-    el('button', {class: 'button plain', type: 'button', onclick: cancel}, 'Vazgeç')));
+  el('div', {class: 'actions'}, el('button', {class: 'button', type: 'submit'}, 'Save'),
+    el('button', {class: 'button plain', type: 'button', onclick: cancel}, 'Cancel')));
   update();
   return form;
 }
@@ -337,7 +337,7 @@ function pastRun(run) {
   return el('li', {}, el('a', {href: '#/run/' + run.id},
     el('strong', {}, run.task),
     el('span', {}, run.url),
-    el('span', {}, `${when(run.created)}, ${STATUSES[run.status].toLocaleLowerCase('tr')}`),
+    el('span', {}, `${when(run.created)}, ${STATUSES[run.status].toLowerCase()}`),
     people.length ? el('span', {}, people.join('. ')) : null));
 }
 
@@ -381,7 +381,7 @@ async function runPage(id, turn) {
 function heading(run, ...actions) {
   return el('div', {class: 'run-head'},
     el('div', {}, el('h1', {}, run.task),
-      el('p', {class: 'quiet break'}, `${run.url} adresinde, ${when(run.created)}. Başarı işareti: “${run.sign}”. Model: ${run.model}. Ekran: ${(SIZES[run.size] ?? 'eski boyut').split(' (')[0].toLocaleLowerCase('tr')}`)),
+      el('p', {class: 'quiet break'}, `${run.url}, ${when(run.created)}. Success sign: “${run.sign}”. Model: ${run.model}. Screen: ${(SIZES[run.size] ?? 'older size').split(' (')[0].toLowerCase()}`)),
     el('div', {class: 'actions'}, actions));
 }
 
@@ -391,9 +391,9 @@ const picture = (run, person, name) => `runs/${run.id}/${idOf(person)}/${name}`;
 function liveFrame(run) {
   const stop = el('button', {class: 'button stop', type: 'button', onclick: async () => {
     stop.disabled = true;
-    stop.textContent = 'Durduruluyor';
+    stop.textContent = 'Stopping';
     await call(`api/runs/${run.id}/stop`, {}).catch(() => {});
-  }}, 'Durdur');
+  }}, 'Stop');
   const stage = el('div');
   show(heading(run, stop), stage);
   return stage;
@@ -402,7 +402,7 @@ function liveFrame(run) {
 // With `acting`, show that step: the picture it was decided on, marked where the persona acts.
 function live(run, stage, person, acting = null) {
   if (!person) {
-    stage.replaceChildren(el('p', {class: 'waiting'}, 'Site açılıyor'));
+    stage.replaceChildren(el('p', {class: 'waiting'}, 'Opening the site'));
     return;
   }
   const step = acting ?? person.steps.at(-1);
@@ -410,20 +410,20 @@ function live(run, stage, person, acting = null) {
   const shot = acting?.screenshot ?? person.current?.screenshot ?? 'final.png';
   const number = acting?.number ?? person.current?.number ?? person.steps.length;
   const later = run.names.slice(run.chosen.indexOf(idOf(person)) + 1);
-  const next = later.length ? `Sırada: ${later.join(', ')}` : 'Son kişi.';
+  const next = later.length ? `Next: ${later.join(', ')}` : 'Last persona.';
   const status = acting ? actionLine(acting, DOING)
-    : person.outcome !== null ? 'Denemeyi yorumluyor' : 'Ekrana bakıp karar veriyor';
+    : person.outcome !== null ? 'Commenting on the run' : 'Looking at the screen and deciding';
   // Keep the picture that is already there, so the view does not flash.
-  const image = el('img', {alt: `${person.persona}, baktığı ekran`, src: picture(run, person, shot)});
+  const image = el('img', {alt: `The screen ${person.persona} is looking at`, src: picture(run, person, shot)});
   const old = stage.querySelector('.shot img');
   stage.replaceChildren(colour(el('div', {class: 'live'},
     shotFrame(person, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
     el('div', {class: 'now'},
       el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
-      el('p', {}, `Adım ${number} / ${person.step_limit}`),
+      el('p', {}, `Step ${number} of ${person.step_limit}`),
       el('p', {class: acting ? 'doing' : 'doing waiting quiet', role: 'status'}, status),
       stuckLine(steps, acting ? steps.length - 1 : -1),
-      step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Düşüncesi' : 'Son düşüncesi'),
+      step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Thought' : 'Last thought'),
         el('p', {class: 'thought'}, step.thought || ACTIONS[step.kind])) : null,
       el('p', {class: 'queue quiet'}, next))), idOf(person)));
 }
@@ -468,10 +468,10 @@ function pileUp(steps) {
 
 function stuckLine(steps, index, choose) {
   const piles = pileUp(steps);
-  return el('div', {class: 'stuck-line', role: 'group', 'aria-label': 'Adımlar'}, steps.map((s, i) => {
+  return el('div', {class: 'stuck-line', role: 'group', 'aria-label': 'Steps'}, steps.map((s, i) => {
     const bar = el('i');
     bar.style.height = 12 + Math.min(piles[i], 12) * 5 + 'px';
-    const label = `Adım ${i + 1}: ${ACTIONS[s.kind]}` + (piles[i] ? `, sayfa değişmedi (${piles[i]}. kez)` : '');
+    const label = `Step ${i + 1}: ${ACTIONS[s.kind]}` + (piles[i] ? `, page did not change (${piles[i]} so far)` : '');
     return el('button', {
       type: 'button', class: piles[i] ? 'stuck' : '', 'aria-label': label, title: label,
       disabled: !choose, onclick: () => choose(i), ...(i === index ? {'aria-current': 'step'} : {}),
@@ -487,17 +487,17 @@ function player(run, person) {
   const count = el('span', {role: 'status'});
   const line = el('div');
   const thought = el('p', {class: 'thought'});
-  const back = el('button', {class: 'step', type: 'button', 'aria-label': 'Önceki adım', onclick: () => go(index - 1)}, '‹');
-  const next = el('button', {class: 'step', type: 'button', 'aria-label': 'Sonraki adım', onclick: () => go(index + 1)}, '›');
+  const back = el('button', {class: 'step', type: 'button', 'aria-label': 'Previous step', onclick: () => go(index - 1)}, '‹');
+  const next = el('button', {class: 'step', type: 'button', 'aria-label': 'Next step', onclick: () => go(index + 1)}, '›');
   const piles = pileUp(person.steps);
 
   function go(to, focusLine = false) {
     index = Math.max(0, Math.min(frames - 1, to));
     const step = person.steps[index];
     image.src = picture(run, person, step ? step.screenshot : 'final.png');
-    image.alt = step ? `${person.persona}, ekran, adım ${index + 1}` : `${person.persona}, son ekran`;
+    image.alt = step ? `${person.persona}, screen at step ${index + 1}` : `${person.persona}, last screen`;
     frame.replaceChildren(image, marker(step, piles[index] ? 'press' : 'press fine'));
-    count.textContent = step ? `Adım ${index + 1} / ${person.steps.length}` : 'Son ekran';
+    count.textContent = step ? `Step ${index + 1} of ${person.steps.length}` : 'Last screen';
     thought.replaceChildren(...(step ? describe(step) : [OUTCOMES[person.outcome] + '.']));
     back.disabled = index === 0;
     next.disabled = index === frames - 1;
@@ -507,7 +507,7 @@ function player(run, person) {
 
   const node = colour(el('section', {class: 'player', 'aria-label': person.persona},
     el('header', {}, el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
-      el('strong', {}, OUTCOMES[person.outcome] ?? 'Yarıda kaldı')),
+      el('strong', {}, OUTCOMES[person.outcome] ?? 'Cut off')),
     frame, line,
     el('div', {class: 'controls'}, back, count, next), thought), idOf(person));
   go(0);
@@ -523,8 +523,8 @@ function player(run, person) {
 function describe(step) {
   const r = step.result;
   const extra = [
-    ...(r?.dialogs ?? []).map(d => `Site uyarı gösterdi: “${d}”`),
-    r?.blocked_url ? `Bu, dış siteye giden bağlantı (${r.blocked_url}). Araç oraya gitmedi.` : '',
+    ...(r?.dialogs ?? []).map(d => `The site showed a message: “${d}”`),
+    r?.blocked_url ? `This link leads to another site (${r.blocked_url}). The tool did not go there.` : '',
   ].filter(Boolean).join(' ');
   return [el('strong', {}, actionLine(step, ACTIONS)), el('br'), step.thought, extra ? el('br') : '', extra];
 }
@@ -541,15 +541,15 @@ function report(run, turn) {
       errors.replaceChildren(alertBox(e.message));
       again.disabled = false;
     }
-  }}, 'Yeniden çalıştır');
+  }}, 'Run again');
   const people = run.personas.filter(p => p.steps.length);
   const players = people.map(p => player(run, p));
-  const status = run.status === 'stopped' ? 'Deneme durduruldu. Buraya kadar olanları görebilirsin.' : run.error;
+  const status = run.status === 'stopped' ? 'The run was stopped. You can see what happened up to that point.' : run.error;
 
   let playing = false;
   const play = el('button', {class: 'button plain', type: 'button', onclick: async () => {
     playing = !playing;
-    play.textContent = playing ? 'Duraklat' : 'Birlikte oynat';
+    play.textContent = playing ? 'Pause' : 'Play together';
     if (!playing) return;
     if (players.every(p => p.index === p.frames - 1)) players.forEach(p => p.go(0));
     while (playing && turn === visit && players.some(p => p.index < p.frames - 1)) {
@@ -557,8 +557,8 @@ function report(run, turn) {
       if (playing) players.forEach(p => p.go(p.index + 1));
     }
     playing = false;
-    play.textContent = 'Birlikte oynat';
-  }}, 'Birlikte oynat');
+    play.textContent = 'Play together';
+  }}, 'Play together');
   const blurred = people.some(p => p.blur);
   const eyes = el('input', {type: 'checkbox', onchange: () => players.forEach(p => p.blur(eyes.checked))});
 
@@ -568,20 +568,20 @@ function report(run, turn) {
     status ? el('p', {class: 'message note', role: 'status'}, status) : null,
     ...(players.length ? [
       el('div', {class: 'together'}, play,
-        blurred ? el('label', {}, eyes, 'Az gören kişinin gördüğü gibi bulanık göster') : null),
+        blurred ? el('label', {}, eyes, 'Blur the picture as the persona with low vision sees it') : null),
       el('div', {class: 'players'}, players.map(p => p.node)),
-      el('section', {class: 'findings'}, el('h2', {}, 'Bulgular'),
+      el('section', {class: 'findings'}, el('h2', {}, 'Findings'),
         el('p', {class: 'quiet'}, findings.length
-          ? '“Ölçüldü” yazanları araç kendisi gördü. “Belirsiz” yazanlarda sorunun sitede mi kişide mi olduğu anlaşılmadı. “Kişinin hatası” sitenin sorunu değildir. “Modelin yorumu” yalnızca modelin söylediğidir, yanlış olabilir.'
-          : complete ? 'Bu denemede takılma ölçülmedi. Bu, sitede sorun olmadığını kanıtlamaz.' : 'Deneme tamamlanmadığı için bulgu yok.'),
+          ? '“Measured” means the tool saw it itself. “Unclear” means it is not known whether the site or the persona is to blame. “Persona’s mistake” is not a problem of the site. “Model’s comment” is only what the model says, and it can be wrong.'
+          : complete ? 'Nothing was measured in this run that held anyone up. That does not prove the site has no problems.' : 'No findings, because the run did not finish.'),
         findings),
     ] : []),
     el('p', {class: 'limits quiet'}, LIMITS));
 }
 
 function tagOf(f) {
-  if (f.persona_mistake) return el('span', {class: 'tag opinion'}, 'Kişinin hatası');
-  return el('span', {class: `tag ${f.label === 'Ölçüldü' ? 'measured' : 'opinion'}`}, f.label);
+  if (f.persona_mistake) return el('span', {class: 'tag opinion'}, 'Persona’s mistake');
+  return el('span', {class: `tag ${f.label === 'Measured' ? 'measured' : 'opinion'}`}, f.label);
 }
 
 function finding(run, person, f, itsPlayer) {
@@ -591,7 +591,7 @@ function finding(run, person, f, itsPlayer) {
   const [x, y] = f.spot ?? [step?.x ?? 0, step?.y ?? 0];
   spot.style.left = x / 10 + '%';
   spot.style.top = y / 10 + '%';
-  const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: ${f.step}. adımı oynatıcıda göster`, onclick: () => {
+  const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: show step ${f.step} in the player`, onclick: () => {
     itsPlayer.go(f.step - 1);
     itsPlayer.node.scrollIntoView({block: 'start'});
   }}, el('img', {alt: '', src: picture(run, person, f.screenshot)}), spot);
@@ -606,14 +606,14 @@ function finding(run, person, f, itsPlayer) {
         el('strong', {class: 'who'}, person.persona)),
       el('h3', {}, f.message),
       el('dl', {},
-        el('dt', {}, 'Yer'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, adım ${f.step}`),
-        f.thought ? [el('dt', {}, 'Düşüncesi'), el('dd', {}, f.thought)] : null,
-        f.fix ? [el('dt', {}, 'Öneri'), el('dd', {}, f.fix)] : null),
+        el('dt', {}, 'Where'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, step ${f.step}`),
+        f.thought ? [el('dt', {}, 'Thought'), el('dd', {}, f.thought)] : null,
+        f.fix ? [el('dt', {}, 'Suggestion'), el('dd', {}, f.fix)] : null),
       f.note ? el('p', {class: 'quiet'}, f.note) : null,
       f.comment ? el('div', {class: 'comment'},
         el('p', {}, el('span', {class: 'tag opinion'}, f.comment.label)),
         el('p', {}, f.comment.why),
-        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Önerisi: '), f.comment.fix) : null,
+        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Its suggestion: '), f.comment.fix) : null,
         f.comment.note ? el('p', {class: 'quiet'}, f.comment.note) : null) : null)), idOf(person));
 }
 

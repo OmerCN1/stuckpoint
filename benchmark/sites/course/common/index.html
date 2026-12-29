@@ -1,32 +1,32 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <meta charset="utf-8">
-<title>Atölye Kursları</title>
+<title>Workshop Courses</title>
 <link rel="stylesheet" href="base.css">
-<header>Atölye Kursları</header>
+<header>Workshop Courses</header>
 <main id="main">
-  <h1>Cumartesi seramik kursu</h1>
-  <p>Her cumartesi 11.00, sekiz hafta.</p>
-  <p><button id="seats">Boş yerleri göster</button></p>
-  <p>Yer durumuna bakmak istemiyorsan <a href="#" id="skip">doğrudan kayıt formuna geç</a>.</p>
+  <h1>Saturday pottery course</h1>
+  <p>Every Saturday at 11:00, for eight weeks.</p>
+  <p><button id="seats">Show free places</button></p>
+  <p>If you do not need to see the free places, <a href="#" id="skip">go straight to the sign-up form</a>.</p>
 </main>
 <script src="variant.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const form = text => {
-    $('main').innerHTML = `<h1>Kayıt</h1><p>${text}</p>
-      <label for="name">Ad soyad</label><input type="text" id="name">
-      <p><button id="signup">Kursa kaydol</button></p><p id="message" role="alert"></p>`;
+    $('main').innerHTML = `<h1>Sign up</h1><p>${text}</p>
+      <label for="name">Full name</label><input type="text" id="name">
+      <p><button id="signup">Join the course</button></p><p id="message" role="alert"></p>`;
     $('signup').onclick = () => {
-      if (!$('name').value.trim()) $('message').textContent = 'Eksik: ad soyad';
-      else $('main').innerHTML = '<h1>Kursa kaydın yapıldı</h1>';
+      if (!$('name').value.trim()) $('message').textContent = 'Missing: full name';
+      else $('main').innerHTML = '<h1>You are signed up for the course</h1>';
     };
   };
   $('seats').onclick = async () => {
     const answer = await fetch(SEATS);
     const {left} = await answer.json();
-    form(`${left} boş yer var.`);
+    form(`${left} places are free.`);
   };
-  $('skip').onclick = event => { event.preventDefault(); form('Cumartesi seramik kursu'); };
+  $('skip').onclick = event => { event.preventDefault(); form('Saturday pottery course'); };
 </script>
 </html>

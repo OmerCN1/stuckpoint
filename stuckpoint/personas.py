@@ -32,7 +32,7 @@ class Persona:
     identity: dict[str, str]
     id: str = ""
     age: int = 0
-    description: str = ""  # for the screen, in Turkish
+    description: str = ""  # for the screen
     experience: str = "medium"
     size: str | None = None  # None: whatever the run uses
     builtin: bool = False
@@ -42,11 +42,11 @@ class Persona:
         """What the tool enforces, in words. Everything else is only told to the model."""
         found = []
         if self.blur:
-            found.append("ekranı bulanık görür")
+            found.append("sees a blurred screen")
         if self.step_limit < FULL_STEPS:
-            found.append(f"en çok {self.step_limit} adım atar")
+            found.append(f"takes {self.step_limit} steps at most")
         if self.size in ("tablet", "phone"):
-            found.append("telefon ekranı kullanır" if self.size == "phone" else "tablet ekranı kullanır")
+            found.append("uses a phone screen" if self.size == "phone" else "uses a tablet screen")
         return found
 
     def view(self, screenshot: bytes) -> bytes:
@@ -64,7 +64,7 @@ def _identity(first: str, last: str, user: str, address: str, city: str) -> dict
         "name": f"{first} {last}", "first_name": first, "last_name": last, "username": user,
         "email": f"{user}@example.com", "phone": "0500 000 00 00", "address": f"{address}, {city}",
         "city": city, "postcode": "00000", "card": "0000 0000 0000 0000",
-        "card_expiry": "01/40", "card_code": "000", "password": "Sahte-Parola-1",
+        "card_expiry": "01/40", "card_code": "000", "password": "Fake-Password-1",
         "national_id": "00000000000",
     }
 
@@ -78,7 +78,7 @@ def make_persona(*, id: str, name: str, age: int, description: str, experience: 
         name=name, about=f"You are {name}, {age}. {description} {EXPERIENCE[experience]}",
         step_limit=step_limit, blur=blur, id=id, age=age, description=description,
         experience=experience, size=size,
-        identity=_identity(name, "Örnek", f"{user or 'kisi'}.ornek", "Örnek Mahallesi Deneme Sokak No 3", "Ankara"),
+        identity=_identity(name, "Example", f"{user or 'persona'}.example", "3 Example Street", "Ankara"),
         **more,
     )
 
@@ -89,19 +89,19 @@ NERMIN = Persona(
     "You are patient and read what you can before acting.",
     step_limit=20,
     blur=2.5,
-    identity=_identity("Nermin", "Örnek", "nermin.ornek", "Örnek Mahallesi Deneme Sokak No 1", "Ankara"),
-    id="nermin", age=68, description="Az görüyor, sabırlı", experience="low", builtin=True, tested=True,
+    identity=_identity("Nermin", "Example", "nermin.example", "1 Example Street", "Ankara"),
+    id="nermin", age=68, description="Low vision, patient", experience="low", builtin=True, tested=True,
 )
 MERT = Persona(
     "Mert",
     "You are Mert, a student in a hurry. You skim, skip long text and want to finish fast.",
     step_limit=10,
     blur=0,
-    identity=_identity("Mert", "Örnek", "mert.ornek", "Deneme Caddesi No 2", "İzmir"),
-    id="mert", age=20, description="Aceleci öğrenci", experience="high", builtin=True, tested=True,
+    identity=_identity("Mert", "Example", "mert.example", "2 Sample Avenue", "Izmir"),
+    id="mert", age=20, description="Student in a hurry", experience="high", builtin=True, tested=True,
 )
 ELIF = make_persona(
-    id="elif", name="Elif", age=24, description="Siteye telefondan giriyor", experience="medium",
+    id="elif", name="Elif", age=24, description="Visits the site on a phone", experience="medium",
     blur=0, step_limit=20, size="phone", builtin=True,
 )
 PERSONAS = (NERMIN, MERT, ELIF)  # ready-made; the user's own are in store.py
@@ -116,7 +116,7 @@ Pick exactly one next action:
 - done: you can see on the page that the task has succeeded
 - give_up: you do not know how to go on
 {rule}
-In thought, say in Turkish in one or two short sentences what you see and what bothers you, if anything.
+In thought, say in English in one or two short sentences what you see and what bothers you, if anything.
 Answer only with JSON."""
 
 

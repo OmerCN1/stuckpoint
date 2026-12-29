@@ -350,10 +350,10 @@ class BrowserDriver:
             return
         where = urlsplit(response.url)
         if origin(response.url) == self._origin and where.path != "/favicon.ico":
-            self._errors.append(f"sunucu “{where.path[:120]}” için {response.status} döndürdü")
+            self._errors.append(f"the server answered “{where.path[:120]}” with {response.status}")
 
     def _note_script_error(self, error):
-        self._errors.append(f"sayfanın kodu durdu ({' '.join(str(error.message).split())[:160]})")
+        self._errors.append(f"the page’s code stopped ({' '.join(str(error.message).split())[:160]})")
 
     def _note_moving(self, now: list[dict]):
         """Whatever changed while the persona was only looking changes by itself."""

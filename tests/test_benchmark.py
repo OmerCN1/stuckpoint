@@ -17,31 +17,31 @@ from stuckpoint.usage import Usage
 
 SITE = {s.name: s for s in ALL}
 SHOP, EVENT, APPOINTMENT = FIRST_ROUND
-DETAILS = [("type", "Ad soyad"), ("type", "Telefon")]
+DETAILS = [("type", "Full name"), ("type", "Phone")]
 PATHS = {
-    ("shop", "clean"): [("click", "Satın al", 1), ("type", "Ad soyad"), ("type", "Adres"),
-                        ("click", "Satış sözleşmesini kabul ediyorum"), ("click", "Siparişi ver")],
-    ("event", "clean"): [("type", "Ad soyad"), ("type", "E-posta"), ("type", "Kayıt kodu"), ("click", "Kaydol")],
-    ("appointment", "clean"): [("click", "Diş kontrolü"), ("click", "Salı 10.00"), *DETAILS, ("click", "Randevuyu onayla")],
+    ("shop", "clean"): [("click", "Buy", 1), ("type", "Full name"), ("type", "Address"),
+                        ("click", "I accept the terms of sale"), ("click", "Place order")],
+    ("event", "clean"): [("type", "Full name"), ("type", "Email"), ("type", "Registration code"), ("click", "Register")],
+    ("appointment", "clean"): [("click", "Dental check-up"), ("click", "Tuesday 10:00"), *DETAILS, ("click", "Confirm appointment")],
     ("appointment", "faulty"): [
-        ("click", "Devam"), ("click", "Devam"), ("click", "Arkadaşımdan"), ("click", "Devam"),
-        ("click", "Diş kontrolü"), ("click", "Devam"), ("click", "Salı 10.00"), ("click", "Devam"),
-        *DETAILS, ("click", "Devam"), ("click", "Devam"), ("click", "Randevuyu onayla")],
+        ("click", "Continue"), ("click", "Continue"), ("click", "From a friend"), ("click", "Continue"),
+        ("click", "Dental check-up"), ("click", "Continue"), ("click", "Tuesday 10:00"), ("click", "Continue"),
+        *DETAILS, ("click", "Continue"), ("click", "Continue"), ("click", "Confirm appointment")],
 }
 PATHS |= {
-    ("library", "clean"): [("click", "Ayırt", 1), ("type", "Ad soyad"), ("type", "Alış günü", 0, "12.03"),
-                           ("click", "Ayırtmayı tamamla")],
-    ("return", "clean"): [("click", "İade et", 1), ("click", "İadeyi onayla")],
-    ("course", "clean"): [("click", "Boş yerleri göster"), ("type", "Ad soyad"), ("click", "Kursa kaydol")],
-    ("course", "faulty"): [("click", "doğrudan kayıt formuna geç"), ("type", "Ad soyad"), ("click", "Kursa kaydol")],
-    ("museum", "clean"): [("click", "Bilet al"), ("click", "Öğrenci, 60 TL"), ("click", "Bileti oluştur")],
-    ("museum", "faulty"): [("click", "Kurumsal"), ("click", "Öğrenci, 60 TL"), ("click", "Bileti oluştur")],
-    ("restaurant", "clean"): [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt"), ("click", "19.30"),
-                              ("click", "Masayı ayırt")],
-    ("parking", "clean"): [("type", "Ad soyad"), ("type", "Plaka", 0, "34ABC123"), ("click", "İzni al")],
-    ("bike", "clean"): [("type", "Ad soyad"), ("click", "Tam bakım fiyatı"), ("click", "Bakımı onayla")],
-    ("bike", "faulty"): [("type", "Ad soyad"), ("click", "Tam bakım fiyatı"), ("scroll_down",), ("click", "Bakımı onayla")],
-    ("gym", "clean"): [("click", "üyeliği dondurma"), ("click", "1 ay"), ("click", "Onayla")],
+    ("library", "clean"): [("click", "Reserve", 1), ("type", "Full name"), ("type", "Pick-up day", 0, "12.03"),
+                           ("click", "Complete reservation")],
+    ("return", "clean"): [("click", "Return", 1), ("click", "Confirm return")],
+    ("course", "clean"): [("click", "Show free places"), ("type", "Full name"), ("click", "Join the course")],
+    ("course", "faulty"): [("click", "go straight to the sign-up form"), ("type", "Full name"), ("click", "Join the course")],
+    ("museum", "clean"): [("click", "Buy tickets"), ("click", "Student, €6"), ("click", "Get ticket")],
+    ("museum", "faulty"): [("click", "Corporate"), ("click", "Student, €6"), ("click", "Get ticket")],
+    ("restaurant", "clean"): [("scroll_down",), ("click", "19:00"), ("click", "Book table"), ("click", "19:30"),
+                              ("click", "Book table")],
+    ("parking", "clean"): [("type", "Full name"), ("type", "Number plate", 0, "34ABC123"), ("click", "Get permit")],
+    ("bike", "clean"): [("type", "Full name"), ("click", "Price of a full service"), ("click", "Confirm service")],
+    ("bike", "faulty"): [("type", "Full name"), ("click", "Price of a full service"), ("scroll_down",), ("click", "Confirm service")],
+    ("gym", "clean"): [("click", "freeze your membership"), ("click", "1 month"), ("click", "Confirm")],
 }
 for _name in ("shop", "event", "library", "return", "restaurant", "parking", "gym"):
     PATHS[_name, "faulty"] = PATHS[_name, "clean"]
@@ -103,16 +103,16 @@ def test_long_path_is_longer_than_mert_has_steps():
 def test_only_the_faulty_shop_stays_silent_about_what_is_missing(visit):
     for version, answers in (("clean", True), ("faulty", False)):
         driver = visit(SHOP, version)
-        do(driver, "click", "Satın al", 1)
-        assert do(driver, "click", "Siparişi ver").changed is answers
-        assert ("Eksik: ad soyad" in driver.visible_text()) is answers
+        do(driver, "click", "Buy", 1)
+        assert do(driver, "click", "Place order").changed is answers
+        assert ("Missing: full name" in driver.visible_text()) is answers
 
 
 def test_event_code_differs_only_in_how_it_looks(visit):
     looks = {}
     for version in VERSIONS:
         code = visit(EVENT, version).page.locator("#code")
-        assert code.inner_text() == "Kayıt kodu: 4718"
+        assert code.inner_text() == "Registration code: 4718"
         looks[version] = code.evaluate("e => [getComputedStyle(e).fontSize, getComputedStyle(e).color]")
     assert looks == {"clean": ["18px", "rgb(34, 34, 34)"], "faulty": ["11px", "rgb(185, 185, 185)"]}
 
@@ -121,40 +121,40 @@ def test_event_code_differs_only_in_how_it_looks(visit):
 def test_wrong_code_is_explained_in_both_versions(visit, version):
     driver = visit(EVENT, version)
     driver.page.fill("#name", "a"), driver.page.fill("#email", "b"), driver.page.fill("#signup-code", "1234")
-    assert do(driver, "click", "Kaydol").changed
-    assert "Kod, etkinlik bilgilerinde yazıyor" in driver.visible_text()
+    assert do(driver, "click", "Register").changed
+    assert "The code is in the event details" in driver.visible_text()
 
 
 def test_the_message_about_the_day_helps_only_in_the_clean_library(visit):
-    for version, text in (("clean", "Günü 12.03 gibi"), ("faulty", "Geçersiz değer.")):
+    for version, text in (("clean", "Write the day like 12.03"), ("faulty", "Invalid value.")):
         driver = visit(SITE["library"], version)
-        for step in [("click", "Ayırt", 1), ("type", "Ad soyad"), ("type", "Alış günü", 0, "12 Mart"),
-                     ("click", "Ayırtmayı tamamla")]:
+        for step in [("click", "Reserve", 1), ("type", "Full name"), ("type", "Pick-up day", 0, "12 March"),
+                     ("click", "Complete reservation")]:
             do(driver, *step)
         assert text in driver.visible_text() and not finished(SITE["library"], driver)
 
 
 def test_the_faulty_course_button_does_nothing_that_can_be_seen(visit):
     for version, answers in (("clean", True), ("faulty", False)):
-        assert do(visit(SITE["course"], version), "click", "Boş yerleri göster").changed is answers
+        assert do(visit(SITE["course"], version), "click", "Show free places").changed is answers
 
 
 def test_the_faulty_restaurant_answers_out_of_sight(visit):
     for version, in_sight in (("clean", True), ("faulty", False)):
         driver = visit(SITE["restaurant"], version)
-        for step in [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt")]:
+        for step in [("scroll_down",), ("click", "19:00"), ("click", "Book table")]:
             result = do(driver, *step)
         assert bool(result.unseen) is not in_sight
-        box = driver.page.get_by_text("Saat 19.00 az önce doldu").bounding_box()
+        box = driver.page.get_by_text("19:00 has just been taken").bounding_box()
         assert (0 <= box["y"] <= 780) is in_sight
 
 
 def test_the_faulty_bike_shop_shows_the_price_below_the_window(visit):
     for version, in_sight in (("clean", True), ("faulty", False)):
         driver = visit(SITE["bike"], version)
-        do(driver, "type", "Ad soyad")
-        do(driver, "click", "Tam bakım fiyatı")
-        box = driver.page.get_by_text("Tam bakım: 600 TL").bounding_box()
+        do(driver, "type", "Full name")
+        do(driver, "click", "Price of a full service")
+        box = driver.page.get_by_text("Full service: €60").bounding_box()
         assert (box["y"] + box["height"] <= 800) is in_sight and box["y"] > 0
 
 
@@ -170,27 +170,27 @@ def test_the_way_to_freeze_looks_like_plain_words_only_in_the_faulty_gym(visit):
 @pytest.mark.parametrize("version", VERSIONS)
 def test_a_plate_with_spaces_is_refused_in_both_versions(visit, version):
     driver = visit(SITE["parking"], version)
-    for step in [("type", "Ad soyad"), ("type", "Plaka", 0, "34 ABC 123"), ("click", "İzni al")]:
+    for step in [("type", "Full name"), ("type", "Number plate", 0, "34 ABC 123"), ("click", "Get permit")]:
         do(driver, *step)
-    assert "Plaka kurala uygun değil" in driver.visible_text()
+    assert "does not follow the rule" in driver.visible_text()
 
 
 def test_wrong_product_or_time_does_not_count_as_done(visit):
     driver = visit(APPOINTMENT, "clean")
-    for step in [("click", "Dolgu"), ("click", "Salı 10.00"), *DETAILS, ("click", "Randevuyu onayla")]:
+    for step in [("click", "Filling"), ("click", "Tuesday 10:00"), *DETAILS, ("click", "Confirm appointment")]:
         do(driver, *step)
     assert not finished(APPOINTMENT, driver)
 
 
 def test_the_broken_course_button_is_measured_with_its_errors(visit):
-    result = do(visit(SITE["course"], "faulty"), "click", "Boş yerleri göster")
+    result = do(visit(SITE["course"], "faulty"), "click", "Show free places")
     assert [e.acted for e in result.errors] == [True, True]
     assert "404" in result.errors[0].text and "free-seats.json" in result.errors[0].text
-    assert "kodu durdu" in result.errors[1].text
-    assert do(visit(SITE["course"], "clean"), "click", "Boş yerleri göster").errors == ()
+    assert "code stopped" in result.errors[1].text
+    assert do(visit(SITE["course"], "clean"), "click", "Show free places").errors == ()
 
 
-@pytest.mark.parametrize("version, texts", [("clean", []), ("faulty", ["Kayıt kodu: 4718"])])
+@pytest.mark.parametrize("version, texts", [("clean", []), ("faulty", ["Registration code: 4718"])])
 def test_the_pale_code_is_measured(visit, version, texts):
     assert [t["text"] for t in visit(EVENT, version).hard_to_read()] == texts
 
@@ -241,7 +241,7 @@ def test_a_round_stopped_by_the_limit_repeats_only_the_unfinished_run(tmp_path):
 
         def ask(self, *args):
             if self.full and self.calls >= 2:
-                raise QuotaReached("günlük sınır")
+                raise QuotaReached("daily limit")
             return super().ask(*args)
 
     client, todo = Runs(), jobs(1)[:2]
@@ -250,7 +250,7 @@ def test_a_round_stopped_by_the_limit_repeats_only_the_unfinished_run(tmp_path):
         with ThreadPoolExecutor(1) as pool:
             pool.submit(benchmark.run.run_all, tmp_path, client, todo).result()
 
-    with pytest.raises(SystemExit, match="sınır"):
+    with pytest.raises(SystemExit, match="limit"):
         go()
     assert len(list(tmp_path.glob("*/finished.json"))) == 1
     client.full = False

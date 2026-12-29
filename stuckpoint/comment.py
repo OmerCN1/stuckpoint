@@ -7,10 +7,13 @@ from stuckpoint.measure import PAGE_CHECKS, Finding, StepRecord
 from stuckpoint.personas import Persona
 from stuckpoint.text import fold
 
-MODEL_OPINION = "Modelin yorumu"
-TEXT = re.compile(r"\b(yazi|metin|metn|punto|harf|font)")
-HARD = re.compile(r"\b(küçü|ufak|soluk|silik|kontrast|okunaksiz|okuyama|okunmu|okumak)")
-READABLE = "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+MODEL_OPINION = "Model’s comment"
+TEXT = re.compile(r"\b(text|writing|words?|letters?|print|fonts?|labels?|characters?)\b")
+HARD = re.compile(
+    r"\b(small|tiny|pale|faint|faded|contrast|blurry|blurred|light gr[ae]y|illegible|unreadable)\b"
+    r"|\b(hard|harder|difficult|difficulty|trouble|struggled?|unable|could ?n[o’']t|can ?n?[o’']t)\b.{0,25}\b(read|see)(ing)?\b"
+)
+READABLE = "The tool checked: all text it could measure is at least 12 px and has enough contrast."
 
 COMMENT_SCHEMA = {
     "type": "object",
@@ -24,7 +27,7 @@ COMMENT_SCHEMA = {
 }
 
 INSTRUCTIONS = """You have just tried a website. The picture shows the last page you saw.
-Look back at your steps and answer in Turkish, only with JSON:
+Look back at your steps and answer in English, only with JSON:
 - struggled: whether something on the site made the task hard for you
 - why: what it was and where, in one or two sentences
 - fix: one change to the site that would have helped, in one sentence

@@ -87,12 +87,12 @@ def test_key_is_read_and_the_file_closed_to_others(tmp_path, text):
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-@pytest.mark.parametrize("text", [None, "", "GEMINI_API_KEY=", "GEMINI_API_KEY=buraya yapıştır", "GEMINI_API_KEY=kısa"])
+@pytest.mark.parametrize("text", [None, "", "GEMINI_API_KEY=", "GEMINI_API_KEY=paste it here", "GEMINI_API_KEY=short"])
 def test_missing_key_is_explained_with_the_place_to_put_it(tmp_path, text):
     path = tmp_path / "gemini-key.txt" if text is None else write(tmp_path, text)
     with pytest.raises(ConfigError, match="gemini-key.txt") as e:
         read_gemini_key(path)
-    assert "kısa" not in str(e.value) and "buraya yapıştır" not in str(e.value)
+    assert "short" not in str(e.value) and "paste it here" not in str(e.value)
 
 
 def test_key_is_ignored_by_git_and_the_example_has_none():
@@ -119,7 +119,7 @@ def test_request_goes_to_google_with_the_key_in_the_header_only(connect):
 ])
 def test_wrong_key_stops_at_once_in_plain_words(connect, status, text):
     client, seen = connect(httpx.Response(status, text=text))
-    with pytest.raises(KeyRefused, match="anahtar") as e:
+    with pytest.raises(KeyRefused, match="refused the key") as e:
         client.ask("s", "u", b"")
     assert len(seen) == 1 and KEY not in str(e.value)
 
@@ -154,7 +154,7 @@ def test_minute_limit_is_waited_out(connect, clock, busy, waited):
 
 def test_minute_limit_that_never_ends_stops_the_run(connect, clock):
     client, seen = connect(limit())
-    with pytest.raises(QuotaReached, match="dakikalık"):
+    with pytest.raises(QuotaReached, match="per-minute"):
         client.ask("s", "u", b"")
     assert len(seen) == 5 and clock.waits == sorted(clock.waits)  # each wait is longer than the last
 
@@ -162,7 +162,7 @@ def test_minute_limit_that_never_ends_stops_the_run(connect, clock):
 @pytest.mark.parametrize("busy", [limit(day=True), limit(day=True, delay="20s"), limit(header="40000")])
 def test_daily_limit_stops_at_once(connect, clock, busy):
     client, seen = connect(busy)
-    with pytest.raises(QuotaReached, match="günlük"):
+    with pytest.raises(QuotaReached, match="daily"):
         client.ask("s", "u", b"")
     assert len(seen) == 1 and clock.waits == []
 
@@ -226,8 +226,8 @@ def test_a_point_that_cannot_be_read_is_never_guessed(reply):
 
 
 def test_prompt_and_schema_agree_with_the_convention():
-    local, _ = build_prompt(NERMIN, "görev", [])
-    google, _ = build_prompt(NERMIN, "görev", [], YX)
+    local, _ = build_prompt(NERMIN, "task", [])
+    google, _ = build_prompt(NERMIN, "task", [], YX)
     assert "x runs from 0 (left edge)" in local and "[y, x]" not in local
     assert "[y, x]" in google and "point x, y" not in google
     assert {"x", "y"} <= set(XY.schema["properties"]) and "point" not in XY.schema["properties"]
@@ -238,7 +238,7 @@ def test_prompt_and_schema_agree_with_the_convention():
 
 
 @pytest.mark.parametrize("point, words", [
-    ([200, 800], "çalışıyor"), ([800, 200], "yer değiştirmiş"), ([500, 500], "yanlış yer"),
+    ([200, 800], "connection works"), ([800, 200], "swapped"), ([500, 500], "wrong place"),
 ])
 def test_connection_check_is_one_request_that_also_checks_the_order(connect, point, words):
     answer = {"choices": [{"message": {"content": json.dumps(

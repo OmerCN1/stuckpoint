@@ -44,14 +44,14 @@ def test_identity_is_complete_and_clearly_fake(persona):
 
 @pytest.mark.parametrize("persona", PERSONAS)
 def test_persona_is_told_exactly_what_the_tool_will_type(persona):
-    system, _ = build_prompt(persona, "görev", [])
+    system, _ = build_prompt(persona, "task", [])
     told = system.split("use: ")[1].rstrip(".")
     typed = "; ".join(f"{k}: {persona.identity[k]}" for k in ("name", "email", "phone", "address"))
     assert told == typed and persona.identity["city"] in persona.identity["address"]
 
 
 def step(n, kind="click", **kw):
-    return StepRecord(n, kind, f"düşünce {n} " + "x" * 500, "/", kw.pop("result", Result(True)), "s.png", **kw)
+    return StepRecord(n, kind, f"thought {n} " + "x" * 500, "/", kw.pop("result", Result(True)), "s.png", **kw)
 
 
 def test_prompt_carries_persona_task_and_identity():
@@ -61,34 +61,34 @@ def test_prompt_carries_persona_task_and_identity():
 
 
 def test_prompt_stays_short_in_a_long_session():
-    system, user = build_prompt(NERMIN, "görev", [step(i) for i in range(1, 20)])
-    assert "düşünce 19" in user and "düşünce 2 " not in user
+    system, user = build_prompt(NERMIN, "task", [step(i) for i in range(1, 20)])
+    assert "thought 19" in user and "thought 2 " not in user
     assert len(system) + len(user) < 5000
 
 
 def test_prompt_tells_what_the_picture_cannot_show():
     select = Target("s", "Şehir", True, False, options=("Ankara", "İzmir"))
-    _, user = build_prompt(MERT, "görev", [step(1, result=Result(False, select))])
+    _, user = build_prompt(MERT, "task", [step(1, result=Result(False, select))])
     assert "Ankara" in user and "İzmir" in user
-    _, user = build_prompt(MERT, "görev", [step(1, result=Result(True, dialogs=["Ad gerekli"]))])
+    _, user = build_prompt(MERT, "task", [step(1, result=Result(True, dialogs=["Ad gerekli"]))])
     assert "Ad gerekli" in user
 
 
 def test_an_old_list_is_not_offered_again():
     select = Target("s", "Şehir", True, False, options=("Ankara",))
-    _, user = build_prompt(MERT, "görev", [step(1, result=Result(False, select)), step(2)])
+    _, user = build_prompt(MERT, "task", [step(1, result=Result(False, select)), step(2)])
     assert "Ankara" not in user
 
 
 def test_prompt_says_neutrally_that_a_repeat_brought_nothing_new():
-    _, user = build_prompt(MERT, "görev", [step(1), step(2, result=Result(True, repeat=True))])
+    _, user = build_prompt(MERT, "task", [step(1), step(2, result=Result(True, repeat=True))])
     assert user.count("brought nothing new") == 1
 
 
 def test_prompt_says_neutrally_what_a_click_landed_on():
     picture = Target("p", "", False, False)
-    _, user = build_prompt(MERT, "görev", [step(1, result=Result(False, picture, intent="miss", wanted="Contact"))])
+    _, user = build_prompt(MERT, "task", [step(1, result=Result(False, picture, intent="miss", wanted="Contact"))])
     assert "landed on a spot that is not a button or link" in user and "Contact" not in user
     play = Target("b", "Play", True, False)
-    _, user = build_prompt(MERT, "görev", [step(1, result=Result(True, play, intent="miss", wanted="Contact"))])
+    _, user = build_prompt(MERT, "task", [step(1, result=Result(True, play, intent="miss", wanted="Contact"))])
     assert "landed on “Play”" in user and "Contact" not in user

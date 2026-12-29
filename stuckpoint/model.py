@@ -64,9 +64,9 @@ class ModelClient:
                 return self._send(body)
             except _Limited as e:
                 if e.daily:
-                    raise QuotaReached("Modelin günlük sınırı doldu. Yarın kaldığın yerden devam edebilirsin.") from e
+                    raise QuotaReached("The model’s daily limit is used up. You can carry on tomorrow.") from e
                 if limited == len(LIMIT_WAITS):
-                    raise QuotaReached("Modelin dakikalık sınırı uzun süre açılmadı. Biraz sonra yeniden dene.") from e
+                    raise QuotaReached("The model’s per-minute limit did not clear for a long time. Try again later.") from e
                 self._pause(max(e.seconds, 0) or LIMIT_WAITS[limited])
                 limited += 1
             except _Retryable as e:
@@ -88,16 +88,16 @@ class ModelClient:
             reply = self._send(self._body(system, user, out.getvalue(), self.convention.schema))
             action = parse_reply(self.convention.to_xy(reply))
         except _Limited as e:
-            raise QuotaReached(f"Anahtar çalışıyor ama modelin {'günlük' if e.daily else 'dakikalık'} sınırı dolu.") from e
+            raise QuotaReached(f"The key works, but the model’s {'daily' if e.daily else 'per-minute'} limit is used up.") from e
         except _Retryable as e:
-            raise ModelError(f"Modelden cevap alınamadı: {e}") from e
+            raise ModelError(f"The model did not answer: {e}") from e
         except InvalidReply:
-            return False, "Anahtar çalışıyor ama model beklenen biçimde cevap vermedi."
+            return False, "The key works, but the model did not answer in the expected format."
         if abs(action.x - x) <= 100 and abs(action.y - y) <= 100:
-            return True, "Bağlantı çalışıyor. Model küçük bir deneme resminde doğru yeri gösterdi."
+            return True, "The connection works. The model pointed at the right place in a small test picture."
         if abs(action.x - y) <= 100 and abs(action.y - x) <= 100:
-            return False, "Anahtar çalışıyor ama modelin verdiği konumlar yer değiştirmiş. Deneme başlatma, önce bu düzeltilmeli."
-        return False, "Anahtar çalışıyor ama model deneme resminde yanlış yer gösterdi."
+            return False, "The key works, but the model’s positions are swapped. Do not start a run until this is fixed."
+        return False, "The key works, but the model pointed at the wrong place in the test picture."
 
     def close(self):
         """Also ends a request that is still running, so a stopped run frees the model."""
@@ -155,8 +155,8 @@ class ModelClient:
                 raise _Retryable(message)
             if response.status_code in (401, 403) or "api key" in text.lower():
                 raise KeyRefused(
-                    f"Modelin sahibi anahtarı kabul etmedi (HTTP {response.status_code}). "
-                    "Anahtarı doğru yapıştırdığını ve hâlâ geçerli olduğunu kontrol et."
+                    f"The model’s provider refused the key (HTTP {response.status_code}). "
+                    "Check that you pasted it correctly and that it is still valid."
                 )
             raise ModelError(message)
         try:
