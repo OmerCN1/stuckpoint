@@ -224,14 +224,13 @@ def _gave_up(steps: list[StepRecord]) -> Finding:
     }
     untried = [name for name in last.controls or () if fold(name) not in used]
     message = f"Kişi {last.number}. adımda bu sayfada vazgeçti. Nedenini araç bilmiyor."
+    fix = "Denemeyi izle. Denedikleri neden işe yaramadı, sayfa bunu açıkça söylüyor mu, bak."
     if untried:
         more = f" ve {len(untried) - CONTROLS_SHOWN} öğe daha" if len(untried) > CONTROLS_SHOWN else ""
         names = ", ".join(f"“{name}”" for name in untried[:CONTROLS_SHOWN])
+        fix = "Denemeyi izle. Göreve giden yol bu sayfada görünüyor mu ve adından anlaşılıyor mu, bak."
         message += f" Ekranda olup hiç denemedikleri: {names}{more}."
-    return replace(_finding(
-        "gave_up", message,
-        "Denemeyi izle. Göreve giden yol bu sayfada görünüyor mu ve adından anlaşılıyor mu, bak.", last,
-    ), label=UNSURE)
+    return replace(_finding("gave_up", message, fix, last), label=UNSURE)
 
 
 def _find_unseen(steps: list[StepRecord], outcome: str) -> tuple[list[Finding], set[int]]:
@@ -258,7 +257,9 @@ def _find_unseen(steps: list[StepRecord], outcome: str) -> tuple[list[Finding], 
         reported |= {s.number, *(t.number for t in again)}
         name = f"“{r.target.label}” öğesine" if r.target.label else "Bir öğeye"
         texts = ", ".join(f"“{t}”" for t in r.unseen[:TEXTS_SHOWN])
-        message = f"{name} basılınca değişen her şey pencerenin dışında kaldı: {texts}."
+        message = f"{name} basılınca değişen her şey pencerenin dışında kaldı: {texts}"
+        if not r.unseen[:TEXTS_SHOWN][-1].endswith((".", "!", "?")):
+            message += "."
         if again:
             message += f" Kişi aynı öğeye {len(again)} kez daha bastı."
         findings.append(_finding(

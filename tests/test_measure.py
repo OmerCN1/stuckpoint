@@ -304,7 +304,9 @@ def test_an_unseen_answer_with_presses_and_a_false_done_is_one_finding():
     (f,) = find_problems(steps, "claimed_done")
     assert f.kind == "unseen_answer" and f.label == "Ölçüldü" and not f.persona_mistake and f.step == 1
     assert f.place == "Siparişi tamamla" and "“Saat doldu”" in f.message and "5 kez daha" in f.message
-    assert "bitirdiğini söyledi" in f.message
+    assert "bitirdiğini söyledi" in f.message and "“Saat doldu”. Kişi" in f.message
+    (f,) = find_problems([unseen(1, "Saat doldu."), end(2, "done")], "claimed_done")
+    assert "“Saat doldu.” Kişi" in f.message
 
 
 @pytest.mark.parametrize("steps, outcome", [
@@ -356,7 +358,7 @@ def test_only_a_few_untried_controls_are_named():
     (f,) = find_problems([give_up(1, *"ABCDEF")], "gave_up")
     assert "“D” ve 2 öğe daha" in f.message and "“E”" not in f.message
     (f,) = find_problems([end(1, "give_up")], "gave_up")
-    assert "denemedikleri" not in f.message
+    assert "denemedikleri" not in f.message and "Denedikleri" in f.fix
 
 
 def test_giving_up_where_a_problem_was_found_belongs_to_that_problem():
