@@ -3,7 +3,7 @@ import json
 import re
 from dataclasses import replace
 
-from stuckpoint.measure import PAGE_CHECKS, Finding, StepRecord
+from stuckpoint.measure import PAGE_CHECKS, TEXTS_SHOWN, Finding, StepRecord
 from stuckpoint.personas import Persona
 from stuckpoint.text import fold
 
@@ -14,6 +14,18 @@ HARD = re.compile(
     r"|\b(hard|harder|difficult|difficulty|trouble|struggled?|unable|could ?n[o’']t|can ?n?[o’']t)\b.{0,25}\b(read|see)(ing)?\b"
 )
 READABLE = "The tool checked: all text it could measure is at least 12 px and has enough contrast."
+DOUBTFUL = "The tool found no small or pale text, but it could not judge all of it: "
+# Signs that a comment is about more than size and contrast. When in doubt it stays a finding.
+MORE = re.compile(
+    r"\b(find|finding|found|locate|where|how to|what to|whether|which one|know|click\w*|press\w*|tap|tapp\w+"
+    r"|respon\w+|react\w*|happen\w*|work|works|worked|working|nothing|never|chang\w+|stuck|again|repeat\w*"
+    r"|wrong|incorrect|invalid|errors?|warnings?|reject\w*|accept\w*|expect\w*|formats?|full|unavailable|missing"
+    r"|confus\w+|unclear|understand\w*|vague|ambiguous|mean|means|meaning|steps?|long|slow\w*|took|wast\w+|wait\w*"
+    r"|scroll\w*|hidden|hides?|behind|covered|covers|overlap\w*|cut off|disappear\w*|moving|moves|animat\w+"
+    # Hard to read for a reason that is not measured.
+    r"|images?|pictures?|photos?|icons?|logos?|videos?|maps?|charts?"
+    r"|crowded|cramped|clutter\w*|dense|spacing|close together|italics?|cursive|thin|fancy|capitals?)\b"
+)
 
 COMMENT_SCHEMA = {
     "type": "object",
@@ -47,10 +59,13 @@ def build_comment_prompt(
     return f"{persona.about}\n{INSTRUCTIONS}", "\n".join(lines)
 
 
-def add_comment(reply: str, findings: list[Finding], steps: list[StepRecord]) -> list[Finding]:
+def add_comment(
+    reply: str, findings: list[Finding], steps: list[StepRecord], final_text: dict | None = None
+) -> list[Finding]:
     """Put the comment inside the last problem measured on the site, or alone if there is none.
 
-    No complaint, or an answer that cannot be read, changes nothing.
+    No complaint, or an answer that cannot be read, changes nothing. A comment that only calls text
+    small or pale is set aside when the tool measured every page and found none.
     """
     try:
         data = json.loads(reply)
@@ -61,8 +76,17 @@ def add_comment(reply: str, findings: list[Finding], steps: list[StepRecord]) ->
         return findings
     why, fix = why.strip(), fix.strip()
     about_text = bool(TEXT.search(fold(why)) and HARD.search(fold(why)))
-    note = READABLE if about_text and all(s.hard_to_read == [] for s in steps) else ""
-    step = steps[-1]
+    looks = [(s.hard_to_read, s.doubtful_text) for s in steps]
+    looks.append((final_text["hard"], final_text["doubtful"]) if final_text else (None, None))
+    note, step = "", steps[-1]
+    if about_text and all(hard == [] and doubtful is not None for hard, doubtful in looks):
+        doubtful = list(dict.fromkeys(t for _, texts in looks for t in texts))
+        note = DOUBTFUL + ", ".join(f"“{t}”" for t in doubtful[:TEXTS_SHOWN]) + "." if doubtful else READABLE
+        if not doubtful and _only_about_text(why):
+            return findings + [Finding(
+                "comment", MODEL_OPINION, why, "", step.url, step.number, step.screenshot, step.thought, fix,
+                note=note, set_aside=True,
+            )]
     for i in reversed(range(len(findings))):
         if about_text and findings[i].kind == "hard_to_read" or not (
             findings[i].persona_mistake or findings[i].kind in PAGE_CHECKS
@@ -72,3 +96,8 @@ def add_comment(reply: str, findings: list[Finding], steps: list[StepRecord]) ->
     return findings + [Finding(
         "comment", MODEL_OPINION, why, "", step.url, step.number, step.screenshot, step.thought, fix, note=note
     )]
+
+
+def _only_about_text(why: str) -> bool:
+    sentences = [s for s in re.split(r"[.!?;]+\s+|[.!?;]+$", fold(why)) if s.strip()]
+    return all(HARD.search(s) and not MORE.search(s) for s in sentences)

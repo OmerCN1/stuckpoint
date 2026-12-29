@@ -134,6 +134,10 @@ form { display: grid; gap: 16px; }
 .finding dt { color: var(--quiet); }
 .finding dd { overflow-wrap: anywhere; }
 .comment { margin-top: 16px; padding-left: 16px; border-left: 3px solid var(--line); max-width: 72ch; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.aside { margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--line); max-width: 72ch; font-size: 15px; }
+.aside h2 { font-size: 18px; font-weight: 600; }
+.aside ul { list-style: none; margin: 0; padding: 0; }
+.aside li { margin-top: 14px; overflow-wrap: anywhere; }
 .limits { margin-top: 32px; padding-top: 18px; border-top: 1px solid #aab4cd; max-width: 75ch; }
 
 @media (max-width: 900px) {

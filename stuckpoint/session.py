@@ -4,7 +4,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from playwright.sync_api import Browser
@@ -38,6 +38,7 @@ class SessionResult:
     outcome: str  # completed, claimed_done, gave_up, step_limit, model_error, model_stop or stopped
     steps: list[StepRecord]
     findings: list[Finding]
+    final_text: dict | None = None  # check_text of the last page, which no step was taken on
 
 
 def run_session(
@@ -66,7 +67,8 @@ def run_session(
         shot = driver.screenshot()
         name = f"step-{number:02}.png"
         (run_dir / name).write_bytes(shot)
-        hard = driver.hard_to_read()
+        seen = driver.check_text() or {}
+        text = {"hard_to_read": seen.get("hard"), "doubtful_text": seen.get("doubtful")}
         save(None, current={"number": number, "screenshot": name})
         url = driver.page.url
         start = time.monotonic()
@@ -80,8 +82,7 @@ def run_session(
             break
         except (InvalidReply, ModelError) as e:
             seconds = round(time.monotonic() - start, 1)
-            steps.append(StepRecord(number, "invalid", "", url, None, name, error=str(e), seconds=seconds,
-                                    hard_to_read=hard))
+            steps.append(StepRecord(number, "invalid", "", url, None, name, error=str(e), seconds=seconds, **text))
             failures = failures + 1 if isinstance(e, ModelError) else 0
             if failures == MODEL_FAILURES:
                 outcome = "model_error"
@@ -93,7 +94,7 @@ def run_session(
         point = (action.x, action.y) if action.kind in POINT_ACTIONS else (None, None)
         steps.append(StepRecord(
             number, action.kind, action.thought, url, result, name, action.text, *point,
-            seconds=seconds, hard_to_read=hard, controls=driver.controls() if ends == "gave_up" else None,
+            seconds=seconds, **text, controls=driver.controls() if ends == "gave_up" else None,
         ))
         left_for = result.blocked_url if result else None
         if sign_present() or (left_for and sign.is_url and sign.present(left_for, "")):
@@ -103,9 +104,10 @@ def run_session(
             outcome = ends
             break
     (run_dir / FINAL).write_bytes(driver.screenshot())
+    final_text = driver.check_text()
     findings = find_problems(steps, outcome)
-    save(outcome, findings, **more)
-    return SessionResult(outcome, steps, findings)
+    save(outcome, findings, final_text=final_text, **more)
+    return SessionResult(outcome, steps, findings, final_text)
 
 
 def run_persona(
@@ -140,10 +142,10 @@ def run_persona(
         reply = _unless_stopped(lambda: client.ask(*prompt, picture, COMMENT_SCHEMA), should_stop)
     except (ModelError, Stopped):
         return session
-    findings = add_comment(reply, session.findings, session.steps)
+    findings = add_comment(reply, session.findings, session.steps, session.final_text)
     log = json.loads((run_dir / LOG).read_text(encoding="utf-8"))
     _write_log(run_dir, {**log, "findings": [asdict(f) for f in findings]})
-    return SessionResult(session.outcome, session.steps, findings)
+    return replace(session, findings=findings)
 
 
 def _write_log(run_dir: Path, data: dict):

@@ -6,8 +6,10 @@ CONTRAST = 4.5  # WCAG 2 AA
 LARGE_CONTRAST = 3  # the same, for text of 24 px, or 18.66 px in bold
 MOST = 20  # texts kept for one picture
 
-# Text over a picture or a gradient, faded text and disabled controls are left out: their contrast
+# Text over a picture or a gradient, faded text and disabled controls are not reported: their contrast
 # cannot be told from the styles, or is allowed to be low. Text of another frame is not looked at.
+# Such text goes to "doubtful" instead, as does small or pale text inside fields. A complaint about
+# text cannot be called unfounded while any of it is on screen.
 JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST]) => {
   const canvas = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
   const rgba = colour => {
@@ -36,51 +38,83 @@ JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST]) => {
     }
     return layers.reduceRight((below, top) => over(top, below), [255, 255, 255]);
   };
-  const zoom = visualViewport.scale, found = [];
-  const look = (e, node) => {
-    const text = node.data.trim().replace(/\\s+/g, ' ');
-    if (!/[\\p{L}\\p{N}]/u.test(text) || e.closest(':disabled,[aria-disabled=true]')) return;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const r = [...range.getClientRects()].find(r => r.width > 1 && r.height > 1);
-    if (!r) return;
-    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+  const zoom = visualViewport.scale, found = [], doubtful = [];
+  const shown = text => /[\\p{L}\\p{N}]/u.test(text);
+  const onTop = (e, x, y) => {
     let top = document.elementFromPoint(x, y);  // null outside the window
     while (top?.shadowRoot?.elementFromPoint(x, y) && top.shadowRoot.elementFromPoint(x, y) !== top)
       top = top.shadowRoot.elementFromPoint(x, y);
-    if (top !== e) return;
-    const s = getComputedStyle(e), px = parseFloat(s.fontSize) * zoom;
-    if (s.visibility !== 'visible') return;
-    const back = behind(e), ink = rgba(s.color);
+    return top === e;
+  };
+  const measure = (e, s) => {
+    const px = parseFloat(s.fontSize) * zoom, back = behind(e), ink = rgba(s.color);
     let contrast = null;
     if (back) {
       const [a, b] = [light(over(ink, back)), light(back)];
       contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     }
     const large = px >= 24 || (px >= 18.66 && parseInt(s.fontWeight) >= 700);
-    const pale = contrast !== null && contrast < (large ? LARGE_CONTRAST : CONTRAST);
-    const small = px < SMALL_PX;
-    if (!pale && !small) return;
+    return {px, contrast, small: px < SMALL_PX, pale: contrast !== null && contrast < (large ? LARGE_CONTRAST : CONTRAST)};
+  };
+  const look = (e, node) => {
+    const text = node.data.trim().replace(/\\s+/g, ' ');
+    if (!shown(text)) return;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = [...range.getClientRects()].find(r => r.width > 1 && r.height > 1);
+    if (!r) return;
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (!onTop(e, x, y)) return;
+    const s = getComputedStyle(e);
+    if (s.visibility !== 'visible') return;
+    const {px, contrast, small, pale} = measure(e, s);
+    const disabled = e.closest(':disabled,[aria-disabled=true]');
+    // An SVG paints its text with "fill", which is not looked at.
+    if (contrast === null || e instanceof SVGElement || disabled && (small || pale)) doubtful.push(text.slice(0, 80));
+    if (disabled || !pale && !small) return;
     found.push({
       text: text.slice(0, 80), small, pale, px: Math.round(px * 10) / 10,
       contrast: contrast === null ? null : Math.floor(contrast * 10) / 10,
       x: Math.round(x / visualViewport.width * 1000), y: Math.round(y / visualViewport.height * 1000),
     });
   };
+  // What a field or an <input> button shows is no text of the page, and the inside of a frame is not reached.
+  const lookInside = e => {
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.width <= 1 || r.height <= 1 || s.visibility !== 'visible') return;
+    if (e.matches('iframe,frame,object,embed')) {
+      if (r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) doubtful.push('a frame');
+      return;
+    }
+    if (!onTop(e, r.x + r.width / 2, r.y + r.height / 2)) return;
+    const text = (e.matches('select') ? e.selectedOptions[0]?.text : e.value) || '', shows = text || e.placeholder || '';
+    if (!shown(shows)) return;
+    const {contrast, small, pale} = measure(e, text ? s : getComputedStyle(e, '::placeholder'));
+    if (contrast === null || small || pale) doubtful.push(shows.trim().slice(0, 80));
+  };
+  const INSIDE = 'iframe,frame,object,embed,select,textarea,'
+    + 'input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image],[type=password])';
   const walk = root => {
     for (const e of root.children) {
+      if (e.matches(INSIDE)) lookInside(e);
       for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) look(e, n);
       if (e.shadowRoot) walk(e.shadowRoot);
       walk(e);
     }
   };
   if (document.body) walk(document.body);
-  return found.sort((a, b) => (a.contrast ?? 21) - (b.contrast ?? 21)).slice(0, MOST);
+  return {
+    hard: found.sort((a, b) => (a.contrast ?? 21) - (b.contrast ?? 21)).slice(0, MOST),
+    doubtful: [...new Set(doubtful)].slice(0, MOST),
+  };
 }"""
 
 
-def hard_to_read(page: Page) -> list[dict] | None:
-    """The small or pale texts now on screen, palest first. None if the page could not be read."""
+def check_text(page: Page) -> dict | None:
+    """The text now on screen. None if the page could not be read.
+
+    hard: the small or pale texts, palest first. doubtful: texts that could not be judged.
+    """
     try:
         return page.evaluate(JS, [SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST])
     except Error:  # the page was being replaced

@@ -192,7 +192,7 @@ def test_the_broken_course_button_is_measured_with_its_errors(visit):
 
 @pytest.mark.parametrize("version, texts", [("clean", []), ("faulty", ["Registration code: 4718"])])
 def test_the_pale_code_is_measured(visit, version, texts):
-    assert [t["text"] for t in visit(EVENT, version).hard_to_read()] == texts
+    assert [t["text"] for t in visit(EVENT, version).check_text()["hard"]] == texts
 
 
 def test_versions_differ_in_one_file_only():

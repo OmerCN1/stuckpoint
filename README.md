@@ -25,7 +25,7 @@ Each finding carries a label:
 | Measured | The tool saw it: a control pressed three times with no change, one field filled in three times, an answer that appeared outside the window before the persona pressed again or stopped, going round in circles, running out of steps. Also what is wrong with the pages it saw: script and server errors, text that is small or pale |
 | Unclear | Something was dead, but it is not clear that the persona meant to press it. Or the persona gave up and the tool does not know why; it then names a few controls that were on screen and never tried |
 | Persona's mistake | The persona named one control and pressed somewhere else, or stopped too early |
-| Model's comment | Only the model says so, and it is often wrong. If it complains about hard-to-read text and the tool measured none, the report says so |
+| Model's comment | Only the model says so, and it is often wrong. If it only calls the text small or pale, and the tool measured every page and found no such text, it is not counted as a finding: the report shows it apart, under “Not counted as findings” |
 
 ## Personas
 
@@ -134,6 +134,17 @@ Two rules were written **after seeing the restaurant and museum results above**,
 We replayed the recorded actions of the 36 runs through the new version, without a model. Both restaurant runs now get the out-of-sight finding, and Mert is no longer blamed. Both museum runs, and one library run, now say that the persona gave up. None of the 18 clean runs got a new finding. This only shows that the rules do what they were written for, on the runs they were written from. The demonstration run in the pictures shows the first rule with a real model, but on the same restaurant site, so it is no independent test either. The table above still belongs to commit `ddfba94`.
 
 The benchmark now has 11 sites. The two new ones, a bike repair shop and a gym, were made before the rules and are held out. No model has tried them.
+
+**Comments that the measurement contradicts** are no longer findings. This rule too was written **after seeing the results above**, to answer Nermin's false alarms. A comment is set aside only if small or pale text is all it complains about, and the tool could judge all text on every page of the run, the last one included. If any text is over a picture, faded or inside a frame, or if the comment also says that something could not be found or did not respond, it stays a finding.
+
+We replayed Nermin's 18 recorded runs through this rule, without a model. The rule reads English and the recorded comments are Turkish, so we translated the comments for this check:
+
+| Nermin's comments in the 36 runs | As published | With this rule |
+| --- | --- | --- |
+| False alarms, 9 clean runs | 7 | 3 |
+| Hits, 9 faulty runs | 5 | 5 |
+
+Of the 3 that remain, one also says that a time was taken, one is about finding fields rather than text, and one uses words that the rule does not know. On the faulty sites 2 more comments were set aside, neither of them a hit. This shows what the rule does to the runs it was written from; how often it is right on new runs is not known. **The table of the 36 runs above is unchanged** and still counts these comments the old way.
 
 ### Earlier rounds
 

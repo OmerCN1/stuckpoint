@@ -55,6 +55,7 @@ class StepRecord:
     error: str = ""
     seconds: float = 0  # how long the model took
     hard_to_read: list[dict] | None = None  # small or pale texts in the screenshot, None if not measured
+    doubtful_text: list[str] | None = None  # texts in it that could not be judged, None if not measured
     controls: list[str] | None = None  # the names on screen, only kept when the persona gave up
 
 
@@ -73,6 +74,7 @@ class Finding:
     comment: dict | None = None  # the model's opinion on this finding
     note: str = ""  # what the tool measured about a comment
     spot: tuple[int, int] | None = None  # 0-1000, where to look in the screenshot
+    set_aside: bool = False  # a comment that the tool's own measurement contradicts: shown, but not a finding
 
 
 def _finding(kind: str, message: str, fix: str, step: StepRecord, place: str = "") -> Finding:

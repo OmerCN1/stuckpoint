@@ -153,6 +153,15 @@ def test_comment_stands_alone_when_nothing_on_the_site_was_measured(chromium, si
     assert r.findings[0].comment is None and r.findings[1].label == "Model’s comment"
 
 
+def test_a_complaint_about_readable_text_is_kept_apart_from_the_findings(chromium, site, recording, tmp_path):
+    c = FakeClient(recording("false_done"))
+    c.comment = json.dumps({"struggled": True, "why": "The text is small and pale.", "fix": "Make it bigger."})
+    r = run_persona(chromium, c, MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
+    assert [(f.kind, f.set_aside) for f in r.findings] == [("claimed_done_without_sign", False), ("comment", True)]
+    log = json.loads((tmp_path / "log.json").read_text())
+    assert log["findings"][1]["set_aside"] and log["final_text"] == {"hard": [], "doubtful": []}
+
+
 @pytest.mark.parametrize(
     "comment", ["broken", '{"struggled": false, "why": "It was easy", "fix": ""}', '{"struggled": true}']
 )
