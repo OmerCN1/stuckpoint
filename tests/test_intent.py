@@ -9,6 +9,7 @@ MENU = ["Play", "About", "Projects", "Experience", "Contact", "Read more : Weath
     "thought, wanted",
     [
         ("Ayşe'nin e-posta adresini bulmak için 'Contact' kısmına gitmem gerekiyor.", "Contact"),
+        ("I will click the 'Contact' link to find Ayşe's address.", "Contact"),
         ("“Contact” bağlantısına basıyorum", "Contact"),
         ("Contact menüsüne tıklamalıyım", "Contact"),
         ("'Read more' düğmesine basacağım", "Read more : Weather app"),

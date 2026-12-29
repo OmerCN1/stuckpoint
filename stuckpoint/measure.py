@@ -6,16 +6,16 @@ from urllib.parse import parse_qsl, urlsplit
 from stuckpoint.browser import Result
 from stuckpoint.text import fold
 
-MEASURED = "Ölçüldü"
-UNSURE = "Belirsiz"
+MEASURED = "Measured"
+UNSURE = "Unclear"
 REPEAT_LIMIT = 3
 NEAR = 20  # of 1000: the same control pressed again, though the page put something before it
 PAGE_CHECKS = {"page_error", "hard_to_read"}  # true of the page, whether or not anyone got stuck
 TEXTS_SHOWN = 3
 CONTROLS_SHOWN = 4
 DID = {
-    "click": "Tıkladı", "type": "Yazdı", "choose": "Listeden seçti", "scroll_down": "Aşağı kaydırdı",
-    "scroll_up": "Yukarı kaydırdı", "back": "Geri döndü",
+    "click": "Clicked", "type": "Typed", "choose": "Chose from a list", "scroll_down": "Scrolled down",
+    "scroll_up": "Scrolled up", "back": "Went back",
 }
 
 
@@ -118,28 +118,28 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
         name = names.most_common(1)[0][0]
         findings.append(replace(_finding(
             "missed_click",
-            f"Kişi “{name}” öğesine basmak istedi ama {len(clicks)} kez başka bir yere bastı. "
-            "Bu kişinin kendi hatası, sitenin değil.",
-            "Sitede bir şey değiştirmen gerekmez.", clicks[REPEAT_LIMIT - 1], name,
+            f"The persona wanted to press “{name}” but pressed somewhere else {len(clicks)} times. "
+            "That is the persona’s own mistake, not the site’s.",
+            "Nothing on the site needs to change.", clicks[REPEAT_LIMIT - 1], name,
         ), persona_mistake=True))
     for clicks in dead.values():
         if len(clicks) < REPEAT_LIMIT:
             continue
         reported |= {s.number for s in clicks}
         target = clicks[0].result.target
-        where = f"“{target.label}” öğesine" if target.label else "Aynı öğeye"
+        where = f"“{target.label}”" if target.label else "The same control"
         fix = (
-            "Bir koşul eksik olduğu için çalışmıyorsa bunu yanında yaz ve eksik yeri göster. "
-            "Koşul yoksa bu öğenin gerçekten çalıştığını kontrol et."
+            "If it does not work because something is missing, say so next to it and show what. "
+            "Otherwise check that it really works."
         )
         if not target.interactive:
-            where = "Sayfada tıklanabilir olmayan bir yere"
-            fix = "Kişi burayı tıklanabilir sandı. Tıklanabilir yap ya da öyle görünmesini engelle."
-        message = f"{where} {len(clicks)} kez basıldı, sayfa hiç değişmedi."
+            where = "A place on the page that cannot be clicked"
+            fix = "The persona took this for something to click. Make it clickable, or make it look less so."
+        message = f"{where} was pressed {len(clicks)} times and the page never changed."
         sure = (clicks[0].url, target.key) in meant
         if not sure:
-            message += " Kişinin gerçekten buraya basmak isteyip istemediği anlaşılmıyor."
-            fix = "Önce denemeyi izle. " + fix
+            message += " It is not clear that the persona meant to press here."
+            fix = "Watch the run first. " + fix
         found = _finding("repeated_click", message, fix, clicks[REPEAT_LIMIT - 1], target.label)
         findings.append(found if sure else replace(found, label=UNSURE))
     if not steps:
@@ -154,8 +154,8 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
             continue
         reported |= {s.number for s in fills}
         findings.append(_finding(
-            "refilled", (f"“{label}” alanı" if label else "Aynı alan") + f" {len(fills)} kez dolduruldu.",
-            "Alanın ne beklediği ve hata mesajının neyi düzelteceği açık mı, bak.",
+            "refilled", (f"The field “{label}”" if label else "The same field") + f" was filled in {len(fills)} times.",
+            "Check that it is clear what the field expects, and that the error message says what to correct.",
             fills[REPEAT_LIMIT - 1], label,
         ))
     repeats = [
@@ -169,8 +169,8 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
         ))
         findings.append(replace(_finding(
             "loop",
-            f"Kişi daha önce yaptığını {len(repeats)} kez yineledi ve yeni bir yere ulaşmadı ({', '.join(done[:3])}).",
-            "Bu sayfadan nereye gidileceği belli mi, bak. Kişi yolu bulamadıysa doğru bağlantıyı öne çıkar.",
+            f"The persona repeated earlier actions {len(repeats)} times and got nowhere new ({', '.join(done[:3])}).",
+            "Check that this page shows where to go next. If the persona did not find the way, make the right link stand out.",
             repeats[REPEAT_LIMIT - 1],
         ), url=repeats[-1].url))
     last = steps[-1]
@@ -179,37 +179,37 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
         # The tool, not the site or the persona, ended this path.
         return [_finding(
             "external_link",
-            f"Kişi dış siteye giden bağlantıya bastı ({left[-1].result.blocked_url}). Araç başka siteye geçmediği için deneme burada kaldı.",
-            "Görev bu bağlantıda bitiyorsa başarı işareti olarak bu adresi yaz.",
+            f"The persona pressed a link to another site ({left[-1].result.blocked_url}). The tool does not leave your site, so the run got no further.",
+            "If the task ends at this link, use its address as the success sign.",
             left[-1], left[-1].result.target.label if left[-1].result.target else "",
         )]
     cause = next(
         (i for i, f in enumerate(findings) if f.url == last.url and not f.persona_mistake), None
     )
     if outcome == "claimed_done":
-        message = "Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok."
+        message = "The persona said the task was done, but the success sign is not on the page."
         if cause is not None:
             findings[cause] = _with_ending(findings[cause], message)
         else:
             findings.append(replace(_finding(
                 "claimed_done_without_sign",
-                message + " Bu sayfada takıldığı bir yer ölçülmedi, bu kişinin kendi hatası olabilir.",
-                "Önce denemeyi izle. Kişi erken bıraktıysa sitede bir şey değiştirmen gerekmez.", last,
+                message + " Nothing was measured that held it up on this page, so this may be the persona’s own mistake.",
+                "Watch the run first. If the persona stopped too early, nothing on the site needs to change.", last,
             ), persona_mistake=True))
     if outcome == "step_limit":
-        message = f"{len(steps)} adımlık hak bitti, görev tamamlanmadı."
+        message = f"The limit of {len(steps)} steps ran out before the task was done."
         if wasted := sum(s.kind == "invalid" for s in steps):
-            message += f" Bu adımların {wasted} tanesinde model kullanılabilir bir cevap vermedi."
+            message += f" In {wasted} of them the model gave no usable answer."
         if cause is not None:
             findings[cause] = _with_ending(findings[cause], message)
         else:
             findings.append(_finding(
                 "step_limit", message,
-                "Adımları izle. Yol uzunsa kısalt, kişi aynı yerde döndüyse önce o sorunu düzelt.", last,
+                "Watch the steps. If the path is long, shorten it. If the persona went round in one place, fix that first.", last,
             ))
     if outcome == "gave_up":
         if cause is not None:
-            findings[cause] = _with_ending(findings[cause], "Kişi vazgeçti.")
+            findings[cause] = _with_ending(findings[cause], "The persona gave up.")
         else:
             findings.append(_gave_up(steps))
     return findings
@@ -223,13 +223,13 @@ def _gave_up(steps: list[StepRecord]) -> Finding:
         if s.kind in ("click", "type", "choose") and s.result and s.result.target
     }
     untried = [name for name in last.controls or () if fold(name) not in used]
-    message = f"Kişi {last.number}. adımda bu sayfada vazgeçti. Nedenini araç bilmiyor."
-    fix = "Denemeyi izle. Denedikleri neden işe yaramadı, sayfa bunu açıkça söylüyor mu, bak."
+    message = f"The persona gave up on this page at step {last.number}. The tool does not know why."
+    fix = "Watch the run. Check whether the page says clearly why the things it tried did not work."
     if untried:
-        more = f" ve {len(untried) - CONTROLS_SHOWN} öğe daha" if len(untried) > CONTROLS_SHOWN else ""
+        more = f" and {len(untried) - CONTROLS_SHOWN} more" if len(untried) > CONTROLS_SHOWN else ""
         names = ", ".join(f"“{name}”" for name in untried[:CONTROLS_SHOWN])
-        fix = "Denemeyi izle. Göreve giden yol bu sayfada görünüyor mu ve adından anlaşılıyor mu, bak."
-        message += f" Ekranda olup hiç denemedikleri: {names}{more}."
+        fix = "Watch the run. Check that the way to the task can be seen on this page and that its name gives it away."
+        message += f" On screen but never tried: {names}{more}."
     return replace(_finding("gave_up", message, fix, last), label=UNSURE)
 
 
@@ -255,15 +255,15 @@ def _find_unseen(steps: list[StepRecord], outcome: str) -> tuple[list[Finding], 
             if _same_control(s, t) and (t is after or t.result.unseen or not t.result.changed)
         ]
         reported |= {s.number, *(t.number for t in again)}
-        name = f"“{r.target.label}” öğesine" if r.target.label else "Bir öğeye"
+        name = f"“{r.target.label}”" if r.target.label else "a control"
         texts = ", ".join(f"“{t}”" for t in r.unseen[:TEXTS_SHOWN])
-        message = f"{name} basılınca değişen her şey pencerenin dışında kaldı: {texts}"
+        message = f"After {name} was pressed, everything that changed was outside the window: {texts}"
         if not r.unseen[:TEXTS_SHOWN][-1].endswith((".", "!", "?")):
             message += "."
         if again:
-            message += f" Kişi aynı öğeye {len(again)} kez daha bastı."
+            message += f" The persona pressed it {len(again)} more time{'s' if len(again) > 1 else ''}."
         findings.append(_finding(
-            "unseen_answer", message, "Cevabı basılan öğenin yanında göster ya da sayfayı cevaba kaydır.",
+            "unseen_answer", message, "Show the answer next to what was pressed, or scroll the page to it.",
             s, r.target.label,
         ))
     return findings, reported
@@ -295,17 +295,17 @@ def _add_page_errors(findings: list[Finding], steps: list[StepRecord]) -> list[F
         ), None)
         if dead is not None:
             findings[dead] = replace(
-                findings[dead], message=f"{findings[dead].message} Basınca hata oluştu: {said}.",
-                fix="Önce bu hatayı düzelt, sonra yeniden dene.",
+                findings[dead], message=f"{findings[dead].message} Pressing it caused an error: {said}.",
+                fix="Fix this error first, then run it again.",
             )
             continue
-        when = "Sayfa açılırken ya da beklerken"
+        when = "While the page was loading or waiting"
         if acted:
-            when = f"“{label}” kullanılınca" if label else f"{s.number}. adımda"
-        silent = " Sayfada kişiye bir şey gösterilmedi." if acted and not s.result.changed else ""
+            when = f"When “{label}” was used" if label else f"At step {s.number}"
+        silent = " The page showed the persona nothing." if acted and not s.result.changed else ""
         findings.append(_finding(
-            "page_error", f"{when} hata oluştu: {said}.{silent}",
-            "Hatayı tarayıcının geliştirici araçlarında aç ve düzelt.", s, label,
+            "page_error", f"{when}, an error occurred: {said}.{silent}",
+            "Open the error in the browser’s developer tools and fix it.", s, label,
         ))
     return findings
 
@@ -320,19 +320,19 @@ def _find_hard_to_read(steps: list[StepRecord]) -> list[Finding]:
         return []
     texts = sorted(seen.values(), key=lambda pair: (pair[0]["contrast"] or 21, pair[0]["px"]))
     worst, step = texts[0]
-    more = f" ve {len(texts) - TEXTS_SHOWN} yazı daha" if len(texts) > TEXTS_SHOWN else ""
+    more = f" and {len(texts) - TEXTS_SHOWN} more" if len(texts) > TEXTS_SHOWN else ""
     return [replace(_finding(
         "hard_to_read",
-        "Okunması zor yazı var: " + ", ".join(_look(t) for t, _ in texts[:TEXTS_SHOWN]) + more
-        + ". Bu, kişinin burada takıldığı anlamına gelmez.",
-        "Yazıları en az 12 px yap. Kontrast en az 4,5 olsun, büyük yazılarda 3 yeter.",
+        "Some text is hard to read: " + ", ".join(_look(t) for t, _ in texts[:TEXTS_SHOWN]) + more
+        + ". This does not mean that the persona got stuck here.",
+        "Make text at least 12 px. Contrast should be at least 4.5, or 3 for large text.",
         step, worst["text"],
     ), spot=(worst["x"], worst["y"]))]
 
 
 def _look(text: dict) -> str:
-    how = [f"{text['px']:g} px".replace(".", ",")] if text["small"] else []
-    how += [f"kontrast {text['contrast']}".replace(".", ",")] if text["pale"] else []
+    how = [f"{text['px']:g} px"] if text["small"] else []
+    how += [f"contrast {text['contrast']}"] if text["pale"] else []
     return f"“{text['text']}” ({', '.join(how)})"
 
 

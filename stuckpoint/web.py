@@ -51,7 +51,7 @@ def create_app(
     async def guard(request: Request, call_next):
         sender = request.headers.get("origin")
         if sender and urlsplit(sender).netloc != request.headers.get("host"):
-            return JSONResponse({"error": "Bu istek başka bir siteden geldi."}, 403)
+            return JSONResponse({"error": "This request came from another site."}, 403)
         response = await call_next(request)
         response.headers.update(HEADERS)
         return response
@@ -63,8 +63,8 @@ def create_app(
 
     @app.exception_handler(ConfigError)
     def config_error(_, e):
-        about_key = "Gemini anahtarı" in str(e) or key_file.name in str(e)
-        text = str(e) if about_key else f"Ayar dosyası okunamadı ({settings_file.name}): {e}"
+        about_key = "Gemini key" in str(e) or key_file.name in str(e)
+        text = str(e) if about_key else f"The settings file could not be read ({settings_file.name}): {e}"
         return JSONResponse({"error": text}, 400)
 
     @app.exception_handler(ModelError)
@@ -73,11 +73,11 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     def invalid(_, e):
-        return JSONResponse({"error": "Gönderilen bilgiler eksik ya da hatalı."}, 400)
+        return JSONResponse({"error": "Something in the request is missing or wrong."}, 400)
 
     @app.exception_handler(Busy)
     def busy(_, e):
-        return JSONResponse({"error": "Şu anda başka bir deneme sürüyor. Bitmesini bekle ya da durdur."}, 409)
+        return JSONResponse({"error": "Another run is in progress. Wait for it to end, or stop it."}, 409)
 
     def ollama_url(own: Settings) -> str:
         return own.base_url if own.provider == "ollama" else BASE_URLS["ollama"]
@@ -91,13 +91,13 @@ def create_app(
         elif given.provider == "gemini" and given.model in GEMINI:
             chosen = Settings("gemini", given.model, BASE_URLS["gemini"], read_gemini_key(key_file))
         else:
-            raise StartError(f"Bu model ayar dosyasında yok ({settings_file.name}).")
+            raise StartError(f"This model is not in the settings file ({settings_file.name}).")
         if chosen.provider == "ollama":
             found = find_models(chosen.base_url)
             if found is None:
-                raise StartError("Ollama çalışmıyor. Ollama uygulamasını aç ve yeniden dene.")
+                raise StartError("Ollama is not running. Open the Ollama app and try again.")
             if chosen.model not in found:
-                raise StartError(f"Model bilgisayarında yok. Terminalde çalıştır: ollama pull {chosen.model}")
+                raise StartError(f"The model is not on your computer. Run this in the terminal: ollama pull {chosen.model}")
         return chosen
 
     def begin(given: RunInput):
@@ -140,7 +140,7 @@ def create_app(
     def try_connection(given: ModelChoice):
         settings = pick(given)
         if settings.local_server:
-            raise StartError("Yerel model için bağlantı denemesi gerekmez.")
+            raise StartError("A local model needs no connection test.")
         client = make_client(settings)
         try:
             ok, message = client.check()
@@ -176,13 +176,13 @@ def create_app(
     @app.get("/api/runs/{run_id}")
     def get(run_id: str):
         run = runs.get(run_id)
-        return run or JSONResponse({"error": "Bu deneme bulunamadı."}, 404)
+        return run or JSONResponse({"error": "This run was not found."}, 404)
 
     @app.post("/api/runs/{run_id}/repeat")
     def repeat(run_id: str):
         run = runs.get(run_id)
         if not run:
-            return JSONResponse({"error": "Bu deneme bulunamadı."}, 404)
+            return JSONResponse({"error": "This run was not found."}, 404)
         return begin(RunInput(
             **{k: run[k] for k in ("url", "task", "sign", "provider", "model", "size") if k in run},
             personas=tuple(run["chosen"]),
@@ -192,7 +192,7 @@ def create_app(
     def stop(run_id: str):
         if runs.stop(run_id):
             return {}
-        return JSONResponse({"error": "Bu deneme zaten bitmiş."}, 409)
+        return JSONResponse({"error": "This run has already ended."}, 409)
 
     @app.get("/runs/{run_id}/{persona}/{name}")
     def picture(run_id: str, persona: str, name: str):

@@ -24,7 +24,7 @@ RUN_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 PERSONA_ID = re.compile(r"[a-z]+|p-[0-9a-f]{8}")
 MOST_PERSONAS = 6
 PICTURE = re.compile(r"(step-\d{2,3}|final)\.png")
-CUT_OFF = "Araç kapandığı için bu deneme yarıda kaldı."
+CUT_OFF = "This run was cut off because Stuckpoint was closed."
 
 log = logging.getLogger("stuckpoint")
 
@@ -60,13 +60,13 @@ def clean_input(given: RunInput) -> RunInput:
     except ValueError:
         valid = False
     if not valid:
-        raise StartError("Site adresi geçerli değil. Örnek: http://localhost:3000")
+        raise StartError("The site address is not valid. Example: http://localhost:3000")
     if not given.task.strip():
-        raise StartError("Görev boş. Kişinin ne yapmasını istediğini yaz.")
+        raise StartError("The task is empty. Say what the persona should do.")
     if not given.sign.strip():
-        raise StartError("Başarı işareti boş. Görev bitince sayfada çıkan bir yazıyı ya da adresi yaz.")
+        raise StartError("The success sign is empty. Enter a text or an address that appears when the task is done.")
     if given.size not in SIZES:
-        raise StartError("Ekran boyutu laptop, tablet ya da telefon olabilir.")
+        raise StartError("The screen can be laptop, tablet or phone.")
     return replace(given, url=url, task=given.task.strip(), sign=given.sign.strip())
 
 
@@ -82,12 +82,12 @@ class RunManager:
 
     def _chosen(self, ids: tuple[str, ...]) -> list[Persona]:
         if not ids:
-            raise StartError("En az bir kişi seç.")
+            raise StartError("Choose at least one persona.")
         if len(set(ids)) != len(ids) or len(ids) > MOST_PERSONAS:
-            raise StartError(f"Bir denemeye en çok {MOST_PERSONAS} farklı kişi katılabilir.")
+            raise StartError(f"At most {MOST_PERSONAS} different personas can take part in a run.")
         known = {p.id: p for p in self._store.all()}
         if any(i not in known for i in ids):
-            raise StartError("Seçilen kişilerden biri silinmiş. Kişileri yeniden seç.")
+            raise StartError("One of the chosen personas has been deleted. Choose again.")
         return [known[i] for i in ids]
 
     def start(self, given: RunInput, settings: Settings) -> str:
@@ -179,11 +179,11 @@ class _ActiveRun:
         except Exception as e:
             log.exception("run %s failed", self.id)
             if self.checked.is_set():
-                self._save("failed", "Deneme yarıda kaldı: tarayıcı ya da site cevap vermedi.")
+                self._save("failed", "The run was cut off: the browser or the site did not respond.")
             elif "Executable doesn't exist" in str(e):
-                self.start_error = "Tarayıcı kurulu değil. Terminalde çalıştır: uv run playwright install chromium"
+                self.start_error = "The browser is not installed. Run this in the terminal: uv run playwright install chromium"
             else:
-                self.start_error = "Deneme başlatılamadı. Ayrıntı terminalde yazıyor."
+                self.start_error = "The run could not start. The terminal shows the details."
         finally:
             self.client.close()
             self.checked.set()
@@ -194,15 +194,15 @@ class _ActiveRun:
         except Error as e:
             log.info("could not open %s: %s", self.input.url, e)
             raise StartError(
-                f"Site açılmadı: {self.input.url}. Adresi ve sitenin çalıştığını kontrol et."
+                f"The site did not open: {self.input.url}. Check the address and that the site is running."
             ) from e
         try:
             if driver.first_status >= 400:
-                raise StartError(f"Site hata verdi ({driver.first_status}). Adresi kontrol et.")
+                raise StartError(f"The site answered with an error ({driver.first_status}). Check the address.")
             if SuccessSign(self.input.sign).present(driver.page.url, driver.visible_text()):
                 raise StartError(
-                    "Başarı işareti görev başlamadan önce de sayfada zaten var. "
-                    "Yalnızca görev bitince çıkan bir işaret yaz."
+                    "The success sign is already on the page before the task begins. "
+                    "Enter a sign that appears only when the task is done."
                 )
         finally:
             driver.close()
@@ -218,10 +218,10 @@ class _ActiveRun:
                 return self._save("stopped")
             if result.outcome == "model_stop":
                 said = json.loads((self.folder / persona.id / "log.json").read_text(encoding="utf-8"))["model_message"]
-                full = "Yarım kaldı: model sınırı doldu. " if "sınırı" in said else "Yarım kaldı. "
+                full = "Unfinished: the model’s limit is used up. " if "limit" in said else "Unfinished. "
                 return self._save("failed", full + said)
             if result.outcome == "model_error":
-                return self._save("failed", f"Model üst üste cevap vermedi: {result.steps[-1].error}")
+                return self._save("failed", f"The model failed to answer several times in a row: {result.steps[-1].error}")
         self._save("done")
 
     def _save(self, status: str, error: str = ""):

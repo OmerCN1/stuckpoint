@@ -61,8 +61,8 @@ def test_three_dead_clicks_are_one_finding():
     found = find_problems([step(i) for i in range(1, 6)], "gave_up")
     assert kinds(found) == ["repeated_click"]
     f = found[0]
-    assert f.label == "Ölçüldü" and f.place == "Siparişi tamamla"
-    assert "5 kez" in f.message
+    assert f.label == "Measured" and f.place == "Siparişi tamamla"
+    assert "5 times" in f.message
     assert (f.step, f.screenshot, f.thought) == (3, "step-03.png", "düşünce 3")
 
 
@@ -105,25 +105,25 @@ def test_same_button_on_different_pages_is_counted_separately():
 
 def test_place_without_a_control_is_described_as_such():
     f = find_problems([step(i, EMPTY) for i in range(1, 4)], "gave_up")[0]
-    assert "tıklanabilir olmayan" in f.message
+    assert "cannot be clicked" in f.message
 
 
 def test_claiming_done_without_the_sign_is_a_finding():
     found = find_problems([step(1, None, kind="done")], "claimed_done")
-    assert kinds(found) == ["claimed_done_without_sign"] and found[0].label == "Ölçüldü"
+    assert kinds(found) == ["claimed_done_without_sign"] and found[0].label == "Measured"
 
 
 def test_done_without_being_stuck_is_marked_as_a_possible_mistake_of_the_persona():
     alone = find_problems([step(1, None, kind="done")], "claimed_done")[0]
-    assert alone.persona_mistake and "kendi hatası olabilir" in alone.message
+    assert alone.persona_mistake and "may be the persona’s own mistake" in alone.message
 
 
 def test_what_follows_from_a_dead_button_is_part_of_the_same_finding():
     clicks = [step(i) for i in range(1, 5)]
     (limit,) = find_problems(clicks, "step_limit")
-    assert limit.kind == "repeated_click" and "4 adımlık hak" in limit.message
+    assert limit.kind == "repeated_click" and "limit of 4 steps" in limit.message
     (done,) = find_problems(clicks + [step(5, None, kind="done")], "claimed_done")
-    assert done.kind == "repeated_click" and "bitirdiğini söyledi" in done.message
+    assert done.kind == "repeated_click" and "said the task was done" in done.message
     assert not done.persona_mistake
 
 
@@ -148,8 +148,8 @@ def back(n, repeat=True):
 
 def test_going_round_in_circles_is_one_finding():
     (f,) = find_problems([back(1, False)] + [back(i) for i in range(2, 6)], "step_limit")
-    assert f.kind == "loop" and f.label == "Ölçüldü"
-    assert "4 kez" in f.message and "Geri döndü" in f.message and "5 adımlık hak" in f.message
+    assert f.kind == "loop" and f.label == "Measured"
+    assert "4 times" in f.message and "Went back" in f.message and "limit of 5 steps" in f.message
     assert f.step == 4  # the third repeat
 
 
@@ -170,7 +170,7 @@ def test_a_link_to_another_site_is_not_a_failure():
     for outcome in ("step_limit", "claimed_done", "gave_up"):
         (f,) = find_problems(steps, outcome)
         assert f.kind == "external_link" and not f.persona_mistake
-        assert "dış siteye giden bağlantı" in f.message and OUT in f.message
+        assert "a link to another site" in f.message and OUT in f.message
     assert find_problems(steps, "completed") == []
 
 
@@ -188,7 +188,7 @@ def test_wanting_one_thing_and_hitting_another_is_the_personas_own_miss():
     steps = [miss(1), miss(2, other, repeat=True), miss(3, repeat=True), miss(4, other, repeat=True)]
     (f,) = find_problems(steps, "completed")
     assert f.kind == "missed_click" and f.persona_mistake
-    assert "“Contact”" in f.message and "4 kez" in f.message and "kendi hatası" in f.message
+    assert "“Contact”" in f.message and "4 times" in f.message and "own mistake" in f.message
 
 
 def test_a_near_miss_without_a_name_is_the_personas_own_too():
@@ -204,19 +204,19 @@ def test_misses_are_no_loop_and_hide_no_ending():
 
 def test_a_dead_button_that_was_meant_stays_measured():
     (f,) = find_problems([step(1), step(2, intent="unsure"), step(3, intent="unsure")], "gave_up")
-    assert f.kind == "repeated_click" and f.label == "Ölçüldü"
+    assert f.kind == "repeated_click" and f.label == "Measured"
 
 
 @pytest.mark.parametrize("target", [BUTTON, EMPTY])
 def test_a_dead_place_nobody_can_say_was_meant_is_unsure(target):
     (f,) = find_problems([step(i, target, intent="unsure") for i in range(1, 4)], "gave_up")
-    assert f.kind == "repeated_click" and f.label == "Belirsiz" and not f.persona_mistake
+    assert f.kind == "repeated_click" and f.label == "Unclear" and not f.persona_mistake
 
 
 def test_a_button_that_was_meant_once_is_dead_for_every_press():
     steps = [step(1), miss(2, BUTTON, "Kayıt kodu"), miss(3, BUTTON, "Kayıt kodu")]
     (f,) = find_problems(steps, "gave_up")
-    assert f.kind == "repeated_click" and f.label == "Ölçüldü" and "3 kez" in f.message
+    assert f.kind == "repeated_click" and f.label == "Measured" and "3 times" in f.message
 
 
 def test_a_button_that_was_never_meant_is_a_miss():
@@ -233,8 +233,8 @@ def fill(n, target=CODE, typed="4718", **more):
 
 def test_filling_one_field_again_and_again_is_one_finding():
     (f,) = find_problems([fill(i, typed=str(i)) for i in range(1, 6)], "step_limit")
-    assert f.kind == "refilled" and f.label == "Ölçüldü" and f.place == "Kayıt kodu" and f.step == 3
-    assert "“Kayıt kodu” alanı 5 kez dolduruldu" in f.message and "5 adımlık hak" in f.message
+    assert f.kind == "refilled" and f.label == "Measured" and f.place == "Kayıt kodu" and f.step == 3
+    assert "The field “Kayıt kodu” was filled in 5 times" in f.message and "limit of 5 steps" in f.message
 
 
 def test_filling_a_field_twice_or_different_fields_is_normal():
@@ -253,25 +253,25 @@ def test_filling_a_field_again_is_not_a_loop_too():
     assert kinds(find_problems(steps, "gave_up")) == ["refilled"]
 
 
-GONE = PageError("sunucu “/yer.json” için 404 döndürdü", True)
-BROKE = PageError("sayfanın kodu durdu (x is null)", True)
+GONE = PageError("the server answered “/yer.json” with 404", True)
+BROKE = PageError("the page’s code stopped (x is null)", True)
 
 
 def test_errors_that_come_together_are_one_finding_and_are_told_once():
     (f,) = find_problems([step(1, errors=(GONE, BROKE)), step(2, errors=(GONE, BROKE))], "completed")
-    assert f.kind == "page_error" and f.step == 1 and f.label == "Ölçüldü"
-    assert "“Siparişi tamamla” kullanılınca hata oluştu" in f.message
-    assert "404" in f.message and "x is null" in f.message and "bir şey gösterilmedi" in f.message
+    assert f.kind == "page_error" and f.step == 1 and f.label == "Measured"
+    assert "When “Siparişi tamamla” was used, an error occurred" in f.message
+    assert "404" in f.message and "x is null" in f.message and "showed the persona nothing" in f.message
 
 
 def test_an_error_while_loading_is_not_blamed_on_the_action():
-    (f,) = find_problems([step(1, changed=True, errors=(PageError("sayfanın kodu durdu (y)", False),))], "completed")
-    assert "Sayfa açılırken" in f.message and not f.place
+    (f,) = find_problems([step(1, changed=True, errors=(PageError("the page’s code stopped (y)", False),))], "completed")
+    assert "While the page was loading" in f.message and not f.place
 
 
 def test_the_error_behind_a_dead_button_belongs_to_that_button():
     (f,) = find_problems([step(i, errors=(GONE,)) for i in range(1, 4)], "gave_up")
-    assert f.kind == "repeated_click" and "Basınca hata oluştu" in f.message and "404" in f.message
+    assert f.kind == "repeated_click" and "Pressing it caused an error" in f.message and "404" in f.message
 
 
 def test_a_page_error_does_not_hide_how_the_run_ended():
@@ -288,7 +288,7 @@ def test_all_texts_that_are_hard_to_read_are_one_finding_worst_first():
     steps = [replace(step(i, changed=True), hard_to_read=seen) for i in (1, 2)]
     (f,) = find_problems(steps, "completed")
     assert f.kind == "hard_to_read" and f.place == "b" and f.spot == (100, 200) and f.step == 1
-    assert "“b” (11 px, kontrast 1,9), “c” (kontrast 2,0), “a” (kontrast 3,1) ve 1 yazı daha" in f.message
+    assert "“b” (11 px, contrast 1.9), “c” (contrast 2.0), “a” (contrast 3.1) and 1 more" in f.message
 
 
 def unseen(n, *texts, **more):
@@ -302,11 +302,11 @@ def end(n, kind, url=PAGE):
 def test_an_unseen_answer_with_presses_and_a_false_done_is_one_finding():
     steps = [unseen(1)] + [step(i, repeat=i > 2) for i in range(2, 7)] + [end(7, "done")]
     (f,) = find_problems(steps, "claimed_done")
-    assert f.kind == "unseen_answer" and f.label == "Ölçüldü" and not f.persona_mistake and f.step == 1
-    assert f.place == "Siparişi tamamla" and "“Saat doldu”" in f.message and "5 kez daha" in f.message
-    assert "bitirdiğini söyledi" in f.message and "“Saat doldu”. Kişi" in f.message
+    assert f.kind == "unseen_answer" and f.label == "Measured" and not f.persona_mistake and f.step == 1
+    assert f.place == "Siparişi tamamla" and "“Saat doldu”" in f.message and "5 more times" in f.message
+    assert "said the task was done" in f.message and "“Saat doldu”. The persona" in f.message
     (f,) = find_problems([unseen(1, "Saat doldu."), end(2, "done")], "claimed_done")
-    assert "“Saat doldu.” Kişi" in f.message
+    assert "“Saat doldu.” The persona" in f.message
 
 
 @pytest.mark.parametrize("steps, outcome", [
@@ -350,22 +350,22 @@ def give_up(n, *controls, url=PAGE):
 def test_giving_up_without_a_known_cause_is_unclear_and_names_what_was_not_tried():
     steps = [step(1, changed=True), give_up(2, "SİPARİŞİ TAMAMLA", "Sergiler", "Kurumsal")]
     (f,) = find_problems(steps, "gave_up")
-    assert f.kind == "gave_up" and f.label == "Belirsiz" and not f.persona_mistake and f.url == PAGE
-    assert "2. adımda" in f.message and f.message.endswith("denemedikleri: “Sergiler”, “Kurumsal”.")
+    assert f.kind == "gave_up" and f.label == "Unclear" and not f.persona_mistake and f.url == PAGE
+    assert "at step 2" in f.message and f.message.endswith("never tried: “Sergiler”, “Kurumsal”.")
 
 
 def test_only_a_few_untried_controls_are_named():
     (f,) = find_problems([give_up(1, *"ABCDEF")], "gave_up")
-    assert "“D” ve 2 öğe daha" in f.message and "“E”" not in f.message
+    assert "“D” and 2 more" in f.message and "“E”" not in f.message
     (f,) = find_problems([end(1, "give_up")], "gave_up")
-    assert "denemedikleri" not in f.message and "Denedikleri" in f.fix
+    assert "never tried" not in f.message and "it tried" in f.fix
 
 
 def test_giving_up_where_a_problem_was_found_belongs_to_that_problem():
     (f,) = find_problems([step(i) for i in range(1, 4)] + [give_up(4, "Sergiler")], "gave_up")
-    assert f.kind == "repeated_click" and f.label == "Ölçüldü" and f.message.endswith("Kişi vazgeçti.")
+    assert f.kind == "repeated_click" and f.label == "Measured" and f.message.endswith("The persona gave up.")
     (f,) = find_problems([unseen(1), give_up(2)], "gave_up")
-    assert f.kind == "unseen_answer" and f.message.endswith("Kişi vazgeçti.")
+    assert f.kind == "unseen_answer" and f.message.endswith("The persona gave up.")
 
 
 def test_giving_up_is_not_hung_on_another_page_a_slip_of_the_persona_or_a_page_check():

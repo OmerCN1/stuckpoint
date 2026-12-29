@@ -78,7 +78,7 @@ def read_gemini_key(path: Path = GEMINI_KEY_FILE) -> str:
     except FileNotFoundError:
         text = ""
     except (OSError, UnicodeDecodeError) as e:
-        raise ConfigError(f"{path.name} okunamadı.") from e
+        raise ConfigError(f"{path.name} could not be read.") from e
     return find_key(text, path.name)
 
 
@@ -91,8 +91,8 @@ def find_key(text: str, name: str) -> str:
                 return key
             break
     raise ConfigError(
-        f"Gemini anahtarı yok ya da eksik yapıştırılmış. {name} dosyasında "
-        "GEMINI_API_KEY= yazan satırın devamına anahtarını yapıştır ve kaydet."
+        f"The Gemini key is missing or was not pasted in full. In {name}, "
+        "paste your key after GEMINI_API_KEY= on the same line and save the file."
     )
 
 
