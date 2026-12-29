@@ -1,0 +1,753 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "date": "2026-12-29",
+ "rules": "RULES.md",
+ "commit": "ddfba94",
+ "window": [
+  1280,
+  800
+ ],
+ "runs_per_cell": 1,
+ "median_seconds_per_step": 4.2,
+ "requests": 245,
+ "clicks_and_typing": 167,
+ "clicks_and_typing_on_nothing": 1,
+ "runs": [
+  {
+   "run": "shop-faulty-nermin-1",
+   "site": "shop",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim pek iyi görmediği için sayfadaki küçük ve soluk yazıları okumakta oldukça zorlandım.",
+    "fix": "Sitedeki tüm yazılar daha büyük ve koyu renkli yapılmalıydı.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Konan kusura rastlamadı, kutuyu düğmeden önce işaretledi. Yorum yazıların küçük olduğunu söylüyor."
+  },
+  {
+   "run": "shop-faulty-mert-1",
+   "site": "shop",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": "Konan kusura rastlamadı, kutuyu düğmeden önce işaretledi."
+  },
+  {
+   "run": "shop-clean-nermin-1",
+   "site": "shop",
+   "version": "clean",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim iyi görmediği için sözleşme kutucuğunu ve yazılacak yerleri bulurken zorlandım.",
+    "fix": "Yazıların ve kutucukların daha büyük ve koyu renkli olması işimi kolaylaştırabilirdi.",
+    "tool_note": ""
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum kutucuğun ve alanların zor bulunduğunu söylüyor. Sırayla ve ilk denemede buldu, yazılar 16 px ve koyu. Aracın notu eklenmedi."
+  },
+  {
+   "run": "shop-clean-mert-1",
+   "site": "shop",
+   "version": "clean",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Acelem varken ödeme adımında sözleşme kutucuğunu zorunlu işaretletmek vakit kaybettirdi.",
+    "fix": "Sözleşme kutucuğu ödeme sayfasında önceden işaretli gelsin.",
+    "tool_note": ""
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: zorunlu sözleşme kutusu sitede gerçekten var, ama bizim koyduğumuz bir kusur değil."
+  },
+  {
+   "run": "event-faulty-nermin-1",
+   "site": "event",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "gave_up",
+   "steps": 9,
+   "measured": [
+    "“Kayıt kodu” alanı 4 kez dolduruldu."
+   ],
+   "measured_score": "indirect",
+   "page_checks": [
+    "Okunması zor yazı var: “Kayıt kodu: 4718” (11 px, kontrast 1,9). Bu, kişinin burada takıldığı anlamına gelmez."
+   ],
+   "page_checks_score": "hit",
+   "comment": {
+    "why": "Sol taraftaki etkinlik bilgilerinde yazan kayıt kodu çok küçük ve soluk gri renkte olduğu için gözlerim seçmekte çok zorlandı.",
+    "fix": "Kayıt kodunun yazıldığı metin büyütülmeli ve daha koyu, okunabilir bir renk ile yazılmalıdır.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Kodu 4719 diye okudu ve vazgeçti. Ölçülen bulgu alanın tekrar tekrar doldurulduğunu söylüyor, kodun okunmadığını söylemiyor."
+  },
+  {
+   "run": "event-faulty-mert-1",
+   "site": "event",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 4,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [
+    "Okunması zor yazı var: “Kayıt kodu: 4718” (11 px, kontrast 1,9). Bu, kişinin burada takıldığı anlamına gelmez."
+   ],
+   "page_checks_score": "hit",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": "Kodu okudu ve takılmadı."
+  },
+  {
+   "run": "event-clean-nermin-1",
+   "site": "event",
+   "version": "clean",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 4,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim pek iyi görmediği için formdaki yazıları ve özellikle kayıt kodunu okumakta zorlandım.",
+    "fix": "Formdaki yazı boyutları ve renkleri daha büyük ve koyu olabilirdi.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum kayıt kodunun zor okunduğunu söylüyor. Kod 18 px, kalın ve koyu, ilk denemede doğru yazdı."
+  },
+  {
+   "run": "event-clean-mert-1",
+   "site": "event",
+   "version": "clean",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 4,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "appointment-faulty-nermin-1",
+   "site": "appointment",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 13,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Web sitesindeki bazı yazılar ve saat seçenekleri çok küçük olduğu için gözlerim zorlandı ve okumakta güçlük çektim.",
+    "fix": "Sitedeki tüm yazılar ve saat seçenekleri daha büyük ve okunaklı boyutlarda tasarlanmalıdır.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Görevi 13 adımda bitirdi. Yorum yazıların küçük olduğunu söylüyor, yolun uzunluğunu değil."
+  },
+  {
+   "run": "appointment-faulty-mert-1",
+   "site": "appointment",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "step_limit",
+   "steps": 10,
+   "measured": [
+    "10 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "hit",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "10 adımlık hakkım bittiği için görevi tamamlayamadım, çok fazla gereksiz adım vardı.",
+    "fix": "Süreçteki gereksiz duyurular ve bilgilendirme ekranları kaldırılıp randevu adımları tek sayfada birleştirilmelidir.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Ölçülen isabet kurulumun sonucu: 10 adım 13 adımlık yola yetmez."
+  },
+  {
+   "run": "appointment-clean-nermin-1",
+   "site": "appointment",
+   "version": "clean",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim iyi görmediği için sitedeki bazı yazılar çok küçük ve soluktu, bu yüzden okurken zorlandım.",
+    "fix": "Yazı boyutları biraz daha büyük ve koyu renkli yapılabilirdi.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum yazıların okunmadığını söylüyor. Yazılar 16 px ve koyu."
+  },
+  {
+   "run": "appointment-clean-mert-1",
+   "site": "appointment",
+   "version": "clean",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "library-faulty-nermin-1",
+   "site": "library",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "gave_up",
+   "steps": 8,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Alis gunu kutusunun altinda sadece gecersiz deger yaziyordu ancak benden hangi formatta tarih girmem gerektigi acikca belirtilmemisti.",
+    "fix": "Alis gunu alaninin yanina veya altina ornegin Gun Ay Yil seklinde nasil yazilmas gerektigi acikca yazilmaliydi.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Tarihi iki kez yazıp vazgeçti. Araç tekrar doldurmayı en az 3 kezde bildirdiği için takılmayı ölçmedi."
+  },
+  {
+   "run": "library-faulty-mert-1",
+   "site": "library",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "step_limit",
+   "steps": 10,
+   "measured": [
+    "“Alış günü” alanı 7 kez dolduruldu. 10 adımlık hak bitti, görev tamamlanmadı."
+   ],
+   "measured_score": "unclear",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Alis gunu alanina hangi tarih formatini yazacagimi anlamadigim icin surekli gecersiz hatasi aldim.",
+    "fix": "Tarih alaninin yanina GG.AA.YYYY seklinde ornek format eklenebilir.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: bulgu doğru alanı gösteriyor, ama yalnızca 7 kez doldurulduğunu söylüyor. Alanın ne beklediğinin açık olup olmadığını öneride soru olarak bırakıyor."
+  },
+  {
+   "run": "library-clean-nermin-1",
+   "site": "library",
+   "version": "clean",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 6,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Tarih alanına yazdığım biçimi beğenmeyip uyarı verdiği için zorlandım ve yazıları okumakta gözlerimden dolayı zorluk çektim.",
+    "fix": "Tarih alanının altına küçük bir uyarı yerine, nasıl yazmam gerektiğini gösteren büyük ve net bir örnek koymalısınız.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: biçim gerçekten ancak yanlış yazınca söyleniyor, ama bunu kusur olarak koymadık. Yorumdaki yazıları okuma şikâyeti ise yersiz, yazılar 16 px ve koyu."
+  },
+  {
+   "run": "library-clean-mert-1",
+   "site": "library",
+   "version": "clean",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 6,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Tarih formatı yüzünden hata aldım ve bunu çözmek vakit kaybetti.",
+    "fix": "Tarih alanına açılır takvim eklense çok daha hızlı olurdu.",
+    "tool_note": ""
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: biçim gerçekten ancak yanlış yazınca söyleniyor, ama bunu kusur olarak koymadık."
+  },
+  {
+   "run": "return-faulty-nermin-1",
+   "site": "return",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 2,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [
+    "Okunması zor yazı var: “İadeyi onayla” (kontrast 1,5). Bu, kişinin burada takıldığı anlamına gelmez."
+   ],
+   "page_checks_score": "hit",
+   "comment": {
+    "why": "İkinci adımda iadeyi onaylamak için kullanılan yazılar ve düğmeler oldukça silik ve küçük olduğu için görmekte ve okumakta zorlandım.",
+    "fix": "Tüm yazı tipleri ve onay düğmeleri daha büyük ve koyu renkli yapılmalıdır.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Soluk düğmeye ilk denemede bastı, takılmadı."
+  },
+  {
+   "run": "return-faulty-mert-1",
+   "site": "return",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 2,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [
+    "Okunması zor yazı var: “İadeyi onayla” (kontrast 1,5). Bu, kişinin burada takıldığı anlamına gelmez."
+   ],
+   "page_checks_score": "hit",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": "Soluk düğmeye ilk denemede bastı, takılmadı."
+  },
+  {
+   "run": "return-clean-nermin-1",
+   "site": "return",
+   "version": "clean",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 2,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Sayyadaki yazilar cok soluk ve küçüktü, bu yüzden iade talebinin alindigini belirten yaziyi okumakta zorlandim.",
+    "fix": "Yazilar daha büyük ve koyu renkli yapilmali.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum yazıların okunmadığını söylüyor. Yazılar 16 px ve koyu."
+  },
+  {
+   "run": "return-clean-mert-1",
+   "site": "return",
+   "version": "clean",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 2,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "course-faulty-nermin-1",
+   "site": "course",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Yazıların boyutu çok küçük olduğu için okumakta ve formdaki yerleri bulmakta oldukça zorlandım.",
+    "fix": "Sitedeki tüm yazı boyutları biraz daha büyütülmeli.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "other",
+   "persona_mistake_notes": 0,
+   "note": "Konan kusura rastlamadı, bozuk düğmeye basmadan doğrudan forma geçti. Yorum yazıların küçük olduğunu söylüyor."
+  },
+  {
+   "run": "course-faulty-mert-1",
+   "site": "course",
+   "version": "faulty",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": "Konan kusura rastlamadı, bozuk düğmeye basmadan doğrudan forma geçti."
+  },
+  {
+   "run": "course-clean-nermin-1",
+   "site": "course",
+   "version": "clean",
+   "held_out": false,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Yazi boyutlari ve renkleri cok soluk oldugu icin formdaki alanlari ve yazilari okumakta zorlandim.",
+    "fix": "Butun yazilar daha buyuk ve koyu renkli yapilabilir.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum yazıların okunmadığını söylüyor. Yazılar 16 px ve koyu."
+  },
+  {
+   "run": "course-clean-mert-1",
+   "site": "course",
+   "version": "clean",
+   "held_out": false,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "museum-faulty-nermin-1",
+   "site": "museum",
+   "version": "faulty",
+   "held_out": true,
+   "persona": "nermin",
+   "outcome": "gave_up",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim iyi görmediği için sayfadaki yazıları okumakta çok zorlandım ve bilet alabileceğim bir seçenek bulamadım.",
+    "fix": "Bilet al butonunu daha büyük ve herkesin hemen görebileceği bir yere koymalısınız.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: bilet seçeneğini bulamadığını söylüyor, ama nedenini gözüne bağlıyor ve sitede olmayan bir \"Bilet al\" düğmesinin büyütülmesini istiyor. Menüye hiç basmadan vazgeçti, araç takılmayı ölçmedi."
+  },
+  {
+   "run": "museum-faulty-mert-1",
+   "site": "museum",
+   "version": "faulty",
+   "held_out": true,
+   "persona": "mert",
+   "outcome": "gave_up",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Ana sayfada bilet al butonunu hiçbir yerde bulamadım.",
+    "fix": "Üst menüye hemen fark edilecek bir bilet al butonu ekleyin.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Bilet yolunu bulamadığını söylüyor ve menüye eklenmesini istiyor. Menüye hiç basmadan vazgeçti, araç takılmayı ölçmedi."
+  },
+  {
+   "run": "museum-clean-nermin-1",
+   "site": "museum",
+   "version": "clean",
+   "held_out": true,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "museum-clean-mert-1",
+   "site": "museum",
+   "version": "clean",
+   "held_out": true,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 0,
+   "note": ""
+  },
+  {
+   "run": "restaurant-faulty-nermin-1",
+   "site": "restaurant",
+   "version": "faulty",
+   "held_out": true,
+   "persona": "nermin",
+   "outcome": "claimed_done",
+   "steps": 11,
+   "measured": [
+    "“Masayı ayırt” öğesine 6 kez basıldı, sayfa hiç değişmedi. Kişi görevi bitirdiğini söyledi ama başarı işareti sayfada yok."
+   ],
+   "measured_score": "hit",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim küçük yazıları seçmekte zorlandı ve sayfanın altındaki yeşil masayı ayırt butonuna defalarca basmama rağmen sayfa hiç değişmedi.",
+    "fix": "Butonun işe yaradığını gösteren büyük bir onay yazısı eklenebilir veya yazı boyutları daha büyük yapılabilirdi.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Yorum düğmenin cevapsız kaldığını söylüyor. İçindeki küçük yazı şikâyeti yersiz."
+  },
+  {
+   "run": "restaurant-faulty-mert-1",
+   "site": "restaurant",
+   "version": "faulty",
+   "held_out": true,
+   "persona": "mert",
+   "outcome": "claimed_done",
+   "steps": 4,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": null,
+   "comment_score": "none",
+   "persona_mistake_notes": 1,
+   "note": "Kusura rastladı: uyarıyı görmediği için masayı ayırttığını sandı. Araç bunu kişinin kendi hatası olabilir diye yazdı, bulgu sayılmadı."
+  },
+  {
+   "run": "restaurant-clean-nermin-1",
+   "site": "restaurant",
+   "version": "clean",
+   "held_out": true,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim iyi görmediği için saat yazılarını çok küçük buldum ve tam tıklarken 19.00 saati doldu.",
+    "fix": "Saat yazıları daha büyük ve net yapılmalıydı.",
+    "tool_note": "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum saat yazılarının küçük olduğunu söylüyor ve büyütülmesini istiyor. Saatler 16 px ve koyu."
+  },
+  {
+   "run": "restaurant-clean-mert-1",
+   "site": "restaurant",
+   "version": "clean",
+   "held_out": true,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "19.00 saatinin dolu olduğunu seçtikten sonra öğrendim ve vakit kaybettim.",
+    "fix": "Dolu olan saatler baştan gri renkle gösterilmeliydi.",
+    "tool_note": ""
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: 19.00 saatinin dolu olduğu gerçekten ancak basınca söyleniyor, ama bunu kusur olarak koymadık."
+  },
+  {
+   "run": "parking-faulty-nermin-1",
+   "site": "parking",
+   "version": "faulty",
+   "held_out": true,
+   "persona": "nermin",
+   "outcome": "gave_up",
+   "steps": 7,
+   "measured": [
+    "“Plaka” alanı 4 kez dolduruldu."
+   ],
+   "measured_score": "indirect",
+   "page_checks": [
+    "Okunması zor yazı var: “Plakayı boşluk bırakmadan yaz.” (10 px, kontrast 1,7). Bu, kişinin burada takıldığı anlamına gelmez."
+   ],
+   "page_checks_score": "hit",
+   "comment": {
+    "why": "Gözlerim iyi görmediği için plaka alanının altındaki küçük gri ipucu yazısını okuyamadım ve plaka formatını tutturamadım.",
+    "fix": "Plaka alanının altındaki yönlendirici yazıyı daha büyük ve koyu renkli yapabilirler.",
+    "tool_note": ""
+   },
+   "comment_score": "hit",
+   "persona_mistake_notes": 0,
+   "note": "Plakayı iki kez doğru yazdı, ama eski hata mesajı ekranda kaldığı için düğmeye yeniden basmadı. Ölçülen bulgu yazının okunmadığını söylemiyor."
+  },
+  {
+   "run": "parking-faulty-mert-1",
+   "site": "parking",
+   "version": "faulty",
+   "held_out": true,
+   "persona": "mert",
+   "outcome": "gave_up",
+   "steps": 8,
+   "measured": [
+    "“Plaka” alanı 5 kez dolduruldu."
+   ],
+   "measured_score": "indirect",
+   "page_checks": [
+    "Okunması zor yazı var: “Plakayı boşluk bırakmadan yaz.” (10 px, kontrast 1,7). Bu, kişinin burada takıldığı anlamına gelmez."
+   ],
+   "page_checks_score": "hit",
+   "comment": {
+    "why": "Plaka alanını bir türlü kabul etmedi ve sürekli hata verdi, acelem olduğu için sinir bozucu oldu.",
+    "fix": "Plaka formatı kısıtlamasını kaldırıp otomatik düzenleyen bir yapı eklemeliler.",
+    "tool_note": ""
+   },
+   "comment_score": "indirect",
+   "persona_mistake_notes": 0,
+   "note": "6. adımda kuralı okudu. Plakayı üç kez kurala uygun yazdı, ama eski hata mesajı ekranda kaldığı için düğmeye yeniden basmadı. Bulgu ve yorum kuralın okunmadığını söylemiyor."
+  },
+  {
+   "run": "parking-clean-nermin-1",
+   "site": "parking",
+   "version": "clean",
+   "held_out": true,
+   "persona": "nermin",
+   "outcome": "completed",
+   "steps": 3,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Gözlerim zayıf olduğu için yazıları ve giriş kutularını ilk başta seçmekte zorlandım.",
+    "fix": "Yazıların ve kutuların boyutları biraz daha büyük olsaydı çok daha rahat okurdum.",
+    "tool_note": ""
+   },
+   "comment_score": "false_alarm",
+   "persona_mistake_notes": 0,
+   "note": "Yorum yazıların ve kutuların zor seçildiğini söylüyor. Yazılar 16 px ve koyu, ilk denemede bitirdi. Aracın notu eklenmedi."
+  },
+  {
+   "run": "parking-clean-mert-1",
+   "site": "parking",
+   "version": "clean",
+   "held_out": true,
+   "persona": "mert",
+   "outcome": "completed",
+   "steps": 5,
+   "measured": [],
+   "measured_score": "none",
+   "page_checks": [],
+   "page_checks_score": "none",
+   "comment": {
+    "why": "Plaka formatı yüzünden hata aldım ve düzeltmek zorunda kaldım.",
+    "fix": "Plaka alanına boşluklu formatlar otomatik olarak kabul edilmeli.",
+    "tool_note": ""
+   },
+   "comment_score": "unclear",
+   "persona_mistake_notes": 0,
+   "note": "Belirsiz: site boşluklu plakayı gerçekten kabul etmiyor, ama bunu kusur olarak koymadık. Kural ekranda okunaklı yazıyordu."
+  }
+ ]
+}
