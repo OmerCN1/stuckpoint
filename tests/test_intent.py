@@ -52,3 +52,36 @@ def test_text_that_was_taken_for_a_button():
 def test_text_with_the_name_of_a_field_leaves_it_open_which_was_meant():
     thought = "'Kayıt kodu' yanlış diyor, tekrar bakıyorum"
     assert compare(thought, "", "Kayıt kodu: 4718", ["Kayıt kodu", "Kaydol"]) == ("unsure", "")
+
+
+FORM = ["Copy email address", "Email", "Send"]
+
+
+@pytest.mark.parametrize(
+    "thought",
+    [
+        "I can see the email address. I will click Copy to finish.",
+        "I need the email address, so I press the 'Copy' button.",
+        "I will click COPY next to the email address.",
+    ],
+)
+def test_a_control_can_be_named_by_the_text_on_it(thought):
+    """Its label for screen readers can be longer than what a person sees."""
+    assert compare(thought, "Copy email address", "Copy", FORM) == ("match", "Copy email address")
+
+
+@pytest.mark.parametrize(
+    "thought, wanted",
+    [
+        ("I will click Send now.", "Send"),
+        ("I want to copy the address, so I press 'Email'.", "Email"),
+        ("I will click Copyright, then Send.", "Send"),
+    ],
+)
+def test_naming_another_control_is_still_a_miss(thought, wanted):
+    assert compare(thought, "Copy email address", "Copy", FORM) == ("miss", wanted)
+
+
+def test_a_word_that_may_be_the_button_or_an_ordinary_verb_blames_nobody():
+    thought = "I will use the copy button next to the email address."
+    assert compare(thought, "Copy email address", "Copy", FORM) == ("unsure", "")

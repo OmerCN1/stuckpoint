@@ -326,6 +326,14 @@ def test_result_says_whether_the_named_control_was_hit(driver):
     assert driver.page.inner_text("#out") == ""  # the click is never moved to the named control
 
 
+def test_a_control_named_by_its_visible_text_was_hit(open_driver, site):
+    page = open_driver(site.url + "/copy.html")
+    copy = page.perform(Action("click", "I see the email address. I will click Copy.", 100, 50))
+    assert (copy.intent, copy.wanted) == ("match", "Copy email address")
+    email = page.perform(Action("click", "I will click Email.", 100, 50))
+    assert (email.intent, email.wanted) == ("miss", "Email")
+
+
 def test_errors_of_the_page_are_kept_with_the_step_they_belong_to(open_driver, site):
     d = open_driver(site.url + "/errors.html")
     d.screenshot()

@@ -223,3 +223,18 @@ def test_a_model_that_writes_y_first_clicks_the_right_place(chromium, site, tmp_
 
     r = run_persona(chromium, Google(None), MERT, site.url + "/checkout.html", "Sipariş ver", SIGN, tmp_path)
     assert (r.steps[0].x, r.steps[0].y) == (287, 385) and r.steps[0].result.target.label == "Adres"
+
+
+@pytest.mark.parametrize(
+    "thought, kind, persona_mistake",
+    [("I see the email address. I will click Copy.", "repeated_click", False),
+     ("I will click Email.", "missed_click", True)],
+)
+def test_a_dead_button_is_the_sites_fault_unless_another_control_was_named(
+    open_driver, site, tmp_path, thought, kind, persona_mistake
+):
+    driver = open_driver(site.url + "/copy.html")
+    reply = json.dumps({"thought": thought, "action": "click", "x": 100, "y": 50})
+    r = run_session(driver, lambda *_: reply, SuccessSign("Copied"), 4, tmp_path)
+    f = r.findings[0]
+    assert (f.kind, f.label, f.persona_mistake) == (kind, "Measured", persona_mistake)

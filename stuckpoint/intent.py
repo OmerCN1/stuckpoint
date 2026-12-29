@@ -18,16 +18,22 @@ def compare(thought: str, hit: str, hit_text: str, controls: list[str]) -> tuple
     """Return "match", "miss" or "unsure", and the control that was wanted.
 
     `hit` is the label of the control that was pressed, or empty if it was none; `hit_text` is
-    the text at that spot. `controls` are the labels of the controls on screen.
+    the text at that spot, which can differ from the label. `controls` are the labels of the
+    controls on screen.
     """
     quotes = [fold(q) for q in QUOTED.findall(thought)]
     said = fold(thought)
     if hit and _named(hit, quotes, said):
         return "match", hit
+    shown = _shown(hit_text, quotes, thought) if hit else ""
+    if shown == "named":
+        return "match", hit
     for label in sorted(set(filter(None, controls)), key=lambda c: _place(c, quotes, said)):
         if label != hit and _named(label, quotes, said):
             if not hit and fold(hit_text).startswith(fold(label)):
                 return "unsure", ""  # this text carries the same name as that control
+            if shown == "perhaps" and fold(label) not in quotes:
+                return "unsure", ""
             return "miss", label
     if not hit and hit_text and _named(hit_text, quotes, ""):
         return "match", hit_text
@@ -39,6 +45,21 @@ def _named(label: str, quotes: list[str], said: str) -> bool:
     if any(label == q or label.startswith(q) or SequenceMatcher(None, label, q).ratio() >= ALIKE for q in quotes):
         return True
     return len(label) >= SHORTEST and bool(re.search(rf"(?<!\w){re.escape(label)}", said))
+
+
+def _shown(text: str, quotes: list[str], thought: str) -> str:
+    """Whether the text on a control was "named", "perhaps" named, or not ("").
+
+    A button often shows one word that is also a verb: "copy" in small letters may be either.
+    """
+    if fold(text) in quotes:
+        return "named"
+    if len(text) < SHORTEST:
+        return ""
+    found = re.findall(rf"(?<!\w){re.escape(text)}(?!\w)", thought, re.IGNORECASE)
+    if any(not f.islower() for f in found):
+        return "named"
+    return "perhaps" if found else ""
 
 
 def _place(label: str, quotes: list[str], said: str) -> tuple:
