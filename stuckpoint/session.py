@@ -126,7 +126,7 @@ def run_persona(
             _unless_stopped(lambda: client.ask(*prompt, picture, convention.schema), should_stop)
         )
 
-    driver = BrowserDriver(browser, url, persona.identity, size)
+    driver = BrowserDriver(browser, url, persona.identity, size, persona.mouse)
     try:
         about = {"persona": persona.name, "persona_id": persona.id, "description": persona.description,
                  "blur": persona.blur, "url": url, "task": task,

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Keyboard</title>
+<style>
+  body { margin: 0; height: 2500px; font: 16px sans-serif; }
+  .at { position: absolute; left: 50px; width: 300px; height: 30px; margin: 0; }
+  .hand { cursor: pointer; }
+  .hidden { position: absolute; opacity: 0; }
+</style>
+<a class="at" style="top:10px" href="#start">Start</a>
+<button class="at" style="top:50px" data-says="real">Real button</button>
+<span class="at hand" style="top:90px" role="button" data-says="fake">Fake button</span>
+<div class="at hand" style="top:130px" data-says="plain">Plain box</div>
+<div class="at" style="top:170px" role="button" tabindex="0" id="space">Space only</div>
+<div class="at" style="top:210px" role="button" tabindex="0" data-says="deaf">Mouse only</div>
+<label class="at" style="top:250px"><input type="checkbox" id="terms"> Terms</label>
+<label class="at" style="top:290px"><input type="file" style="display:none"> Upload</label>
+<div class="at" style="top:330px">
+  <label><input type="radio" name="size" value="s" checked> Small</label>
+  <label id="large"><input type="radio" name="size" value="l"> Large</label>
+</div>
+<div class="at" style="top:370px" role="tablist">
+  <button role="tab" tabindex="0" id="tab1">One</button>
+  <button role="tab" tabindex="-1" id="tab2" data-says="tab two">Two</button>
+</div>
+<button class="at" style="top:410px" disabled>Switched off</button>
+<a class="at" style="top:450px; height:15px" href="#same" tabindex="-1">Picture link</a>
+<a class="at" style="top:470px; height:15px" href="#same">Title link</a>
+<label class="at" style="top:490px">City <select id="city"><option>Ankara</option><option>Izmir</option></select></label>
+<label class="at" style="top:530px">Colour <input id="colour"></label>
+<p class="at" style="top:570px">Only text</p>
+<div class="at hand" style="top:610px" data-says="card"><a href="#card">Card</a></div>
+<p class="at" style="top:650px; left:500px" id="said">nothing</p>
+<iframe style="position:absolute; left:500px; top:50px; width:300px; height:120px" srcdoc="
+  <body style='margin:0'><button style='position:absolute;left:10px;top:10px;width:200px;height:30px' onclick='this.textContent=&quot;Pressed inside&quot;'>Inside</button>
+  <span role='button' style='position:absolute;left:10px;top:60px;width:200px;height:30px'>Fake inside</span></body>"></iframe>
+<button class="at" style="top:2300px">Last</button>
+<script>
+  const say = text => { document.getElementById('said').textContent = text; };
+  for (const e of document.querySelectorAll('[data-says]')) e.addEventListener('click', () => say(e.dataset.says));
+  document.getElementById('space').addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); say('space'); } });
+  const tabs = [document.getElementById('tab1'), document.getElementById('tab2')];
+  tabs.forEach((t, i) => t.addEventListener('keydown', e => { if (e.key === 'ArrowRight') tabs[1 - i].focus(); }));
+  window.pointer = 0;
+  for (const kind of ['mousedown', 'wheel']) addEventListener(kind, () => { window.pointer++; }, true);
+</script>
+</html>

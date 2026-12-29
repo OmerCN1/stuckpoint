@@ -2,7 +2,7 @@
 const view = document.getElementById('view');
 const newLink = document.querySelector('.new-link');
 const LIMITS = 'These personas are synthetic and do not replace real people. Check the findings yourself.';
-const COLOURS = {nermin: '#7b3f98', mert: '#0f6f86', elif: '#3f6b1f'};
+const COLOURS = {nermin: '#7b3f98', mert: '#0f6f86', elif: '#3f6b1f', deniz: '#8a4b12'};
 const OTHER_COLOURS = ['#9a4a00', '#2f56b0', '#a02c5c', '#5b5b1a', '#4b4f9e'];
 const SECONDS_PER_STEP = 10.7; // measured in the benchmark with the default model on one Mac
 const OUTCOMES = {
@@ -214,7 +214,7 @@ const describeLimits = p => p.limits.length ? capital(p.limits.join(', ')) : 'No
 // ---- Personas
 
 const EXPERIENCE = {low: 'Low', medium: 'Medium', high: 'High'};
-const NEW_PERSONA = {name: '', age: 30, description: '', experience: 'medium', blur: 0, step_limit: 20, size: null};
+const NEW_PERSONA = {name: '', age: 30, description: '', experience: 'medium', blur: 0, step_limit: 20, size: null, mouse: true};
 
 async function personasPage(turn) {
   newLink.hidden = false;
@@ -234,7 +234,7 @@ async function personasPage(turn) {
   };
   show(el('div', {class: 'title-row people-title'}, el('h1', {}, 'Personas'),
     el('button', {class: 'button', type: 'button', onclick: () => edit(NEW_PERSONA)}, 'New persona')),
-  el('p', {class: 'message note'}, 'What really sets a persona apart is the limit that the tool enforces: blur, number of steps and screen size. Age and description are only told to the model and may change little by themselves.'),
+  el('p', {class: 'message note'}, 'What really sets a persona apart is the limit that the tool enforces: blur, number of steps, screen size and having no mouse. Age and description are only told to the model and may change little by themselves.'),
   el('div', {class: 'people'}, el('ul', {}, people.map(p => personaRow(p, edit, refresh))), editor));
 }
 
@@ -281,17 +281,19 @@ function personaForm(given, id, saved, cancel) {
   const p = {...given};
   const errors = el('div', {class: 'errors'});
   const warning = el('p', {class: 'message', role: 'status'},
-    'This persona has no limit that the tool enforces, so it may behave much like the others. Add blur, lower the step limit or choose a small screen.');
+    'This persona has no limit that the tool enforces, so it may behave much like the others. Add blur, lower the step limit, choose a small screen or take away the mouse.');
   const sample = el('div', {class: 'sample', 'aria-hidden': 'true'},
     el('strong', {}, 'Order details'), el('span', {}, 'Enter your delivery address and continue.'),
     el('small', {}, 'I have read and accept the terms of sale'));
   const blurSaid = el('small', {id: 'p-blur-hint'}), stepsSaid = el('small', {id: 'p-steps-hint'}), sizeSaid = el('small', {id: 'p-size-hint'});
+  const mouseSaid = el('small', {id: 'p-mouse-hint'});
   const update = () => {
     sample.style.filter = p.blur ? `blur(${p.blur}px)` : 'none';
     blurSaid.textContent = `${p.blur}: ${blurWords(p.blur)}`;
     stepsSaid.textContent = `The run ends after ${p.step_limit} steps. Give few to someone in a hurry, many to someone patient. 20 or more does not count as a limit.`;
     sizeSaid.textContent = p.size ? 'This persona always sees the site at this size.' : 'Uses the screen you choose when you start a run.';
-    warning.hidden = p.blur > 0 || p.step_limit < 20 || ['tablet', 'phone'].includes(p.size);
+    mouseSaid.textContent = p.mouse ? 'Points and clicks wherever it wants.' : 'Gets only where the Tab and arrow keys lead. Finds what cannot be used without a mouse.';
+    warning.hidden = !p.mouse || p.blur > 0 || p.step_limit < 20 || ['tablet', 'phone'].includes(p.size);
   };
   const field = (key, label, node, hint, read = v => v) => {
     node.id = 'p-' + key;
@@ -304,9 +306,9 @@ function personaForm(given, id, saved, cancel) {
   const number = v => v === '' ? null : Number(v);
   const form = el('form', {novalidate: true, onsubmit: async event => {
     event.preventDefault();
-    const {name, age, description, experience, blur, step_limit, size} = p;
+    const {name, age, description, experience, blur, step_limit, size, mouse} = p;
     try {
-      await call('api/personas' + (id ? '/' + id : ''), {name, age, description, experience, blur, step_limit, size}, id ? 'PUT' : 'POST');
+      await call('api/personas' + (id ? '/' + id : ''), {name, age, description, experience, blur, step_limit, size, mouse}, id ? 'PUT' : 'POST');
       saved();
     } catch (e) {
       errors.replaceChildren(alertBox(e.message));
@@ -323,6 +325,7 @@ function personaForm(given, id, saved, cancel) {
   el('div', {class: 'sample-frame'}, sample),
   field('step_limit', 'Step limit', el('input', {type: 'range', min: '3', max: '30'}), stepsSaid, Number),
   field('size', 'Screen', choices([['', 'Chosen for the run'], ...Object.entries(SIZES)]), sizeSaid, v => v || null),
+  field('mouse', 'How it gets around', choices([['true', 'Mouse and keyboard'], ['false', 'Keyboard only']]), mouseSaid, v => v === 'true'),
   warning,
   el('p', {class: 'quiet'}, 'The made-up name, address and phone number for forms are created automatically.'),
   errors,
@@ -452,15 +455,19 @@ function marker(step, look) {
 function actionLine(step, words) {
   const r = step.result, label = r?.target?.label;
   const what = step.kind === 'type' ? r?.typed : step.kind === 'choose' ? step.text : '';
-  return words[step.kind] + (label ? `: ${label}` : '') + (what ? ` (“${what}”)` : '');
+  const word = NOT_PRESSED.includes(r?.reach) ? 'Could not get there with the keyboard' : words[step.kind];
+  return word + (label ? `: ${label}` : '') + (what ? ` (“${what}”)` : '');
 }
+
+// Same as in keyboard.py: the persona without a mouse never got to press these.
+const NOT_PRESSED = ['unreachable', 'perhaps_unreachable', 'several', 'gone', 'too_far'];
 
 // How many times the same spot was pressed with nothing happening, for each step.
 function pileUp(steps) {
   const seen = {};
   return steps.map(s => {
     const r = s.result, t = r?.target;
-    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length || r.intent === 'miss' || (t.beside && r.intent !== 'match')) return 0;
+    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length || NOT_PRESSED.includes(r.reach) || r.intent === 'miss' || (t.beside && r.intent !== 'match')) return 0;
     const key = s.url + ' ' + t.key;
     return seen[key] = (seen[key] || 0) + 1;
   });
@@ -595,7 +602,7 @@ function setAside(person, f) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled', 'unseen_answer'].includes(f.kind);
+  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled', 'unseen_answer', 'out_of_reach'].includes(f.kind);
   const [x, y] = f.spot ?? [step?.x ?? 0, step?.y ?? 0];
   spot.style.left = x / 10 + '%';
   spot.style.top = y / 10 + '%';

@@ -36,10 +36,13 @@ What makes a persona different is a limit that the tool enforces, not the descri
 | Nermin, 68, low vision | The model gets blurred screenshots |
 | Mert, a student in a hurry | 10 steps instead of 20 |
 | Elif, on her phone | Phone-sized screen (**not tried with a real model yet**) |
+| Deniz, cannot use a mouse | Real key presses only, the pointer never moves (**not tried with a real model yet**) |
 
-You can add your own with a blur level, a step limit and a screen size. They are kept in a local file that Git ignores.
+You can add your own with a blur level, a step limit, a screen size, and with or without a mouse. They are kept in a local file that Git ignores.
 
 ![Making a persona, with a live preview of the blur](docs/images/personas.png)
+
+**Deniz finds what the keyboard cannot reach.** The model still names a place on the screenshot, because counting presses of Tab on a picture is beyond it. The tool then presses Tab, and the arrow keys inside groups such as tabs and menus, until the focus is on that control, and uses Enter or Space. If Tab has gone all the way round without stopping there, the control was never pressed, and the report says so with the number of presses. It is "Measured" if the page marks the thing as a control, and "Unclear" if it only looks like one. A focus that is hard to see, and keys that a site invents for itself, are not checked.
 
 ## How it works
 
@@ -181,7 +184,7 @@ It also led to the comparison between what a persona names and what it hits. Rep
 - The accuracy of the current version, which is the first in English, including the two newest rules and the two newest sites, and more than one run per cell with Gemini
 - The check for page errors in a run with a real model that meets one: in the benchmark nobody pressed the failing button
 - The checks for page errors and hard-to-read text on a real website. Text over pictures and inside frames is not checked
-- Elif, the phone persona, and personas you make yourself
+- Elif, the phone persona, Deniz, the persona without a mouse, and personas you make yourself. In the tests the keyboard gets through the clean version of nine practice sites, but there the steps are written by us and not chosen by a model
 - Gemini 3.8 Flash and OpenAI: the connections are written, but have never run with a real key
 - Drop-down lists with a real model
 - Sites that need a login, which are not supported

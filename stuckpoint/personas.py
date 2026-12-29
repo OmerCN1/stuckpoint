@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from PIL import Image, ImageFilter
 
 from stuckpoint.coordinates import XY, Convention
+from stuckpoint.keyboard import NOT_PRESSED
 from stuckpoint.measure import StepRecord
 from stuckpoint.text import fold
 
@@ -37,12 +38,15 @@ class Persona:
     size: str | None = None  # None: whatever the run uses
     builtin: bool = False
     tested: bool = False
+    mouse: bool = True
 
     def limits(self) -> list[str]:
         """What the tool enforces, in words. Everything else is only told to the model."""
         found = []
         if self.blur:
             found.append("sees a blurred screen")
+        if not self.mouse:
+            found.append("uses only the keyboard, never a mouse")
         if self.step_limit < FULL_STEPS:
             found.append(f"takes {self.step_limit} steps at most")
         if self.size in ("tablet", "phone"):
@@ -70,14 +74,15 @@ def _identity(first: str, last: str, user: str, address: str, city: str) -> dict
 
 
 def make_persona(*, id: str, name: str, age: int, description: str, experience: str,
-                 blur: float, step_limit: int, size: str | None, **more) -> Persona:
+                 blur: float, step_limit: int, size: str | None, mouse: bool = True, **more) -> Persona:
     """A persona from what the user fills in. The fake identity follows from the name."""
     user = unicodedata.normalize("NFKD", fold(name))
     user = re.sub(r"[^a-z]+", ".", "".join(c for c in user if not unicodedata.combining(c))).strip(".")
     return Persona(
-        name=name, about=f"You are {name}, {age}. {description} {EXPERIENCE[experience]}",
+        name=name, about=f"You are {name}, {age}. {description} {EXPERIENCE[experience]}"
+        + ("" if mouse else " You use only the keyboard, never a mouse."),
         step_limit=step_limit, blur=blur, id=id, age=age, description=description,
-        experience=experience, size=size,
+        experience=experience, size=size, mouse=mouse,
         identity=_identity(name, "Example", f"{user or 'persona'}.example", "3 Example Street", "Ankara"),
         **more,
     )
@@ -104,7 +109,11 @@ ELIF = make_persona(
     id="elif", name="Elif", age=24, description="Visits the site on a phone", experience="medium",
     blur=0, step_limit=20, size="phone", builtin=True,
 )
-PERSONAS = (NERMIN, MERT, ELIF)  # ready-made; the user's own are in store.py
+DENIZ = make_persona(
+    id="deniz", name="Deniz", age=35, description="Cannot use a mouse", experience="high",
+    blur=0, step_limit=20, size="laptop", builtin=True, mouse=False,
+)
+PERSONAS = (NERMIN, MERT, ELIF, DENIZ)  # ready-made; the user's own are in store.py
 USUAL = ("nermin", "mert")  # who takes part unless the user chooses
 
 RULES = """You are using a website in a browser. All you know about the page is the picture you get.
@@ -119,6 +128,10 @@ Pick exactly one next action:
 In thought, say in English in one or two short sentences what you see and what bothers you, if anything.
 Answer only with JSON."""
 
+# Counting presses of Tab on a picture is beyond the model, so it names the place and the tool does the walking.
+KEYBOARD_RULES = """You have no mouse. For click and type, the Tab and arrow keys take you to the point you give, and Enter or Space presses it.
+If they cannot take you there, you are told so. Then look for another way that works with the keyboard."""
+
 
 def build_prompt(
     persona: Persona, task: str, steps: list[StepRecord], convention: Convention = XY
@@ -127,6 +140,8 @@ def build_prompt(
     me = persona.identity
     details = "; ".join(f"{k}: {me[k]}" for k in ("name", "email", "phone", "address"))
     rules = RULES.format(place=convention.place, rule=convention.rule)
+    if not persona.mouse:
+        rules += "\n" + KEYBOARD_RULES
     system = f"{persona.about}\n{rules}\nWhen a form asks about you, use: {details}."
     lines = [f"Task: {task[:600]}"]
     recent = steps[-RECENT_STEPS:]
@@ -152,7 +167,7 @@ def _describe(step: StepRecord) -> str:
         parts += [f"The page said: {message[:200]}" for message in r.dialogs]
         if r.blocked_url:
             parts.append("That link leads to another site, so you stayed here.")
-        if step.kind == "click" and r.target and (r.intent == "miss" or not r.target.interactive):
+        if step.kind == "click" and r.target and r.reach not in NOT_PRESSED and (r.intent == "miss" or not r.target.interactive):
             spot = f"“{r.target.label}”" if r.target.label else "a spot that is not a button or link"
             parts.append(f"That click landed on {spot}.")
         if r.repeat:

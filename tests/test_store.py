@@ -3,7 +3,7 @@ import json
 import pytest
 
 from stuckpoint.fields import KINDS
-from stuckpoint.personas import MERT, NERMIN, build_prompt
+from stuckpoint.personas import MERT, NERMIN, PERSONAS, build_prompt
 from stuckpoint.store import PersonaError, PersonaStore
 
 AYSE = {
@@ -42,6 +42,14 @@ def test_own_persona_is_kept_in_the_file(store, tmp_path):
     assert store.get(made.id) is None
 
 
+def test_a_file_from_before_the_mouse_could_be_taken_away_still_works(store, tmp_path):
+    made = store.save({**AYSE, "mouse": False})
+    path = tmp_path / "personas.local.json"
+    assert store.get(made.id).mouse is False and "only the keyboard" in made.about
+    path.write_text(json.dumps([{k: v for k, v in e.items() if k != "mouse"} for e in json.loads(path.read_text())]))
+    assert store.get(made.id).mouse is True
+
+
 def test_fake_identity_is_made_up_from_the_name(store):
     who = store.save(AYSE).identity
     assert set(who) == set(KINDS)
@@ -57,7 +65,8 @@ def test_prompt_describes_the_persona(store):
 @pytest.mark.parametrize(
     "limits, number",
     [({"blur": 0, "step_limit": 20, "size": None}, 0), ({"blur": 0, "step_limit": 20, "size": "laptop"}, 0),
-     ({"blur": 0, "step_limit": 19, "size": None}, 1), ({"blur": 1, "step_limit": 9, "size": "phone"}, 3)],
+     ({"blur": 0, "step_limit": 19, "size": None}, 1), ({"blur": 1, "step_limit": 9, "size": "phone"}, 3),
+     ({"blur": 0, "step_limit": 20, "size": None, "mouse": False}, 1)],
 )
 def test_limits_count_only_what_the_tool_enforces(store, limits, number):
     assert len(store.save({**AYSE, **limits}).limits()) == number
@@ -66,7 +75,7 @@ def test_limits_count_only_what_the_tool_enforces(store, limits, number):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"name": ""}, {"name": "A" * 31}, {"name": "<b>Ali</b>"}, {"name": "../x"}, {"name": "nermin"},
+        {"mouse": "no"}, {"mouse": None}, {"name": ""}, {"name": "A" * 31}, {"name": "<b>Ali</b>"}, {"name": "../x"}, {"name": "nermin"},
         {"age": 4}, {"age": 111}, {"age": "forty"}, {"age": True}, {"age": 30.5},
         {"description": "x" * 201}, {"experience": "guru"},
         {"blur": -1}, {"blur": 7}, {"blur": "much"}, {"blur": float("nan")},
@@ -76,7 +85,7 @@ def test_limits_count_only_what_the_tool_enforces(store, limits, number):
 def test_unusable_values_are_refused_in_words(store, bad):
     with pytest.raises(PersonaError) as e:
         store.save({**AYSE, **bad})
-    assert str(e.value) and len(store.all()) == 3
+    assert str(e.value) and store.all() == list(PERSONAS)
 
 
 def test_names_are_not_used_twice(store):

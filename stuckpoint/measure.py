@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from urllib.parse import parse_qsl, urlsplit
 
 from stuckpoint.browser import Result
+from stuckpoint.keyboard import NOT_PRESSED, PERHAPS, REACHED, UNREACHABLE
 from stuckpoint.text import fold
 
 MEASURED = "Measured"
@@ -86,7 +87,7 @@ def _finding(kind: str, message: str, fix: str, step: StepRecord, place: str = "
 def _is_dead_click(step: StepRecord) -> bool:
     r = step.result
     return bool(
-        step.kind == "click" and r and r.target
+        step.kind == "click" and r and r.target and r.reach not in NOT_PRESSED
         and not r.changed and not r.blocked_url and not r.target.editable
         and not r.target.options
     )
@@ -101,6 +102,9 @@ def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
 def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
     """One finding per problem: an ending caused by a dead spot belongs to that spot's finding."""
     findings, reported = _find_unseen(steps, outcome)
+    out_of_reach, tried = _find_out_of_reach(steps)
+    findings += out_of_reach
+    reported |= tried
     dead: dict[tuple, list[StepRecord]] = {}
     missed: dict[str, list[StepRecord]] = {}
     clicks = [s for s in steps if _is_dead_click(s) and s.number not in reported]
@@ -138,6 +142,8 @@ def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
             where = "A place on the page that cannot be clicked"
             fix = "The persona took this for something to click. Make it clickable, or make it look less so."
         message = f"{where} was pressed {len(clicks)} times and the page never changed."
+        if clicks[0].result.reach == REACHED:
+            message += " It was pressed with the keyboard. Whether it works with a mouse was not tried."
         sure = (clicks[0].url, target.key) in meant
         if not sure:
             message += " It is not clear that the persona meant to press here."
@@ -233,6 +239,35 @@ def _gave_up(steps: list[StepRecord]) -> Finding:
         fix = "Watch the run. Check that the way to the task can be seen on this page and that its name gives it away."
         message += f" On screen but never tried: {names}{more}."
     return replace(_finding("gave_up", message, fix, last), label=UNSURE)
+
+
+def _find_out_of_reach(steps: list[StepRecord]) -> tuple[list[Finding], set[int]]:
+    """Controls the keyboard could not get to. Once is enough: the tool pressed Tab all the way round."""
+    tried: dict[tuple, list[StepRecord]] = {}
+    for s in steps:
+        if s.result and s.result.target and s.result.reach in (UNREACHABLE, PERHAPS):
+            tried.setdefault((s.url, s.result.target.key, s.result.target.label), []).append(s)
+    findings = []
+    for (_, _, label), tries in tried.items():
+        first = tries[0]
+        presses = f"{first.result.tabs} time{'' if first.result.tabs == 1 else 's'}"
+        message = (
+            (f"“{label}”" if label else "A control without a name") + " cannot be reached with the keyboard. "
+            f"Tab was pressed {presses}, all the way round the page, and never stopped there."
+        )
+        if len(tries) > 1:
+            message += f" The persona tried {len(tries)} times."
+        fix = (
+            "Use a real button, link or field. Otherwise add tabindex=\"0\" and make Enter and Space work. "
+            "If the keyboard has another way to do the same, check that it is easy to find."
+        )
+        sure = first.result.reach == UNREACHABLE
+        if not sure:
+            message += " The tool is not sure that it is meant to be pressed, or that no other key leads there."
+            fix = "Try it yourself without a mouse. " + fix
+        found = _finding("out_of_reach", message, fix, first, label)
+        findings.append(found if sure else replace(found, label=UNSURE))
+    return findings, {s.number for tries in tried.values() for s in tries}
 
 
 def _find_unseen(steps: list[StepRecord], outcome: str) -> tuple[list[Finding], set[int]]:

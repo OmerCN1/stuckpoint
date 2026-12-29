@@ -76,8 +76,8 @@ def chromium():
 def open_driver(chromium):
     drivers = []
 
-    def _open(url, identity=None, size=Size(1000, 700)):
-        driver = BrowserDriver(chromium, url, identity or {}, size)
+    def _open(url, identity=None, size=Size(1000, 700), mouse=True):
+        driver = BrowserDriver(chromium, url, identity or {}, size, mouse)
         drivers.append(driver)
         return driver
 

@@ -57,8 +57,8 @@ def visit(chromium):
     """Open a site the way a persona gets it: through the tool, by pointing at the picture."""
     drivers = []
     with SiteServer() as server:
-        def _open(site, version):
-            driver = BrowserDriver(chromium, server.url(site, version), NERMIN.identity, SIZES["laptop"])
+        def _open(site, version, mouse=True):
+            driver = BrowserDriver(chromium, server.url(site, version), NERMIN.identity, SIZES["laptop"], mouse)
             drivers.append(driver)
             return driver
         yield _open
@@ -94,6 +94,15 @@ def test_site_can_be_completed(visit, site, version):
     assert len(path) <= NERMIN.step_limit
     if version == "clean":
         assert len(path) <= MERT.step_limit / 2
+
+
+@pytest.mark.parametrize("site", [s for s in ALL if not s.held_out], ids=lambda s: s.name)
+def test_nothing_on_the_clean_sites_is_out_of_reach_without_a_mouse(visit, site):
+    driver = visit(site, "clean", mouse=False)
+    for step in PATHS[site.name, "clean"]:
+        result = do(driver, *step)
+        assert result.changed and result.reach in ("", "reached")
+    assert finished(site, driver)
 
 
 def test_long_path_is_longer_than_mert_has_steps():
