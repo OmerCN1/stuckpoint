@@ -1,4 +1,4 @@
-"""Runs the 36 counted sessions one after another. Start it again to carry on where it stopped.
+"""Runs the 108 counted sessions one after another. Start it again to carry on where it stopped.
 
 uv run python -m benchmark.run
 """
@@ -72,5 +72,5 @@ def run_all(folder: Path, client, todo=None):
 
 
 if __name__ == "__main__":
-    run_all(ROOT / "runs-benchmark" / "round-1", ModelClient(Settings("ollama", MODEL, BASE_URLS["ollama"])))
+    run_all(ROOT / "runs-benchmark" / "round-2", ModelClient(Settings("ollama", MODEL, BASE_URLS["ollama"])))
     print("ALL DONE")

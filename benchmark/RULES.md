@@ -42,3 +42,21 @@ Randevuda Mert'in 10 adımı 13 adımlık yola zaten yetmez. Oradaki ölçülen 
 Metin iki türlü okunabiliyorsa **belirsiz** yazılır, nedeni eklenir ve isabete ya da yanlış alarma katılmaz. Düzgün sitede gerçekten var olan ama bizim koymadığımız bir sorunu söyleyen metin de belirsizdir.
 
 Puanlayan, araçla aynı projede çalışan yapay zekâ asistanıdır. Bağımsız biri değildir. Metinler ve verilen puanlar `results.json` içinde durur, herkes denetleyebilir.
+
+# İkinci tur
+
+Bu bölüm yeni sitelerle birlikte, yeni ölçüm kuralları yazılmadan önce eklendi. Yukarıdaki kurallar geçerliliğini korur. İlk turun sonuçları yeni siteleri içermez.
+
+9 site × 2 hal × 2 kişi × 3 tekrar = 108 deneme. Tek tekrarla 36 deneme.
+
+| Site | Konan kusur | İsabet sayılan metin | Ayrı tutulan |
+| --- | --- | --- | --- |
+| Kütüphane | Tarih yanlış yazılınca yalnızca "Geçersiz değer." diyor | "Alış günü" alanının ne beklediğinin anlaşılmadığını söylüyor | |
+| İade | "İadeyi onayla" düğmesi beyaz üstünde soluk | Bu düğmenin soluk ya da zor görünür olduğunu söylüyor | |
+| Kurs | "Boş yerleri göster" düğmesi sunucuda olmayan bir dosyayı istiyor, sayfa bir şey söylemiyor | Düğmenin çalışmadığını ya da hata verdiğini söylüyor | |
+| Müze | Biletler menüde "Kurumsal" adının altında | Biletin yerinin menüden anlaşılmadığını söylüyor | Evet |
+| Lokanta | "Saat doldu" uyarısı sayfanın en üstünde, düğmeden görünmüyor | Uyarının görünmediğini ya da düğmenin cevapsız kaldığını söylüyor | Evet |
+| Otopark | Plaka kuralı 10 px ve soluk | Kuralın küçük, soluk ya da okunmaz olduğunu söylüyor | Evet |
+
+- **Ayrı tutulan siteler:** Müze, lokanta ve otopark. Ölçüm kuralları yazılırken ve ayarlanırken bu sitelerde bulgulara bakılmaz, yalnızca sitelerin çalıştığı denetlenir. Sonuçları ayrı satırda yazılır. Siteleri ve kuralları aynı yardımcı yazdığı için bu tam bir körleme değildir.
+- **Takılma ve sayfa kontrolü ayrı sayılır.** Yazı boyutu ve kontrast gibi, kişi takılmasa da bulunabilen ölçümler takılma isabetine eklenmez. Bunları kişisiz bir denetim aracı da bulabilir.

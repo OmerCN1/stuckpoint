@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Semt Kütüphanesi</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  li { display: flex; align-items: center; gap: 24px; padding: 14px 0; border-bottom: 1px solid #ddd; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li span { width: 260px; }
+</style>
+<header>Semt Kütüphanesi</header>
+<main id="main">
+  <h1>Kitaplar</h1>
+  <ul>
+    <li><span>Kayıp Harita</span><button data-book="Kayıp Harita">Ayırt</button></li>
+    <li><span>Deniz Feneri</span><button data-book="Deniz Feneri">Ayırt</button></li>
+    <li><span>Kuzey Rüzgârı</span><button data-book="Kuzey Rüzgârı">Ayırt</button></li>
+  </ul>
+</main>
+<script src="variant.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const form = book => {
+    $('main').innerHTML = `<h1>${book}</h1>
+      <label for="name">Ad soyad</label><input type="text" id="name">
+      <label for="day">Alış günü</label><input type="text" id="day">
+      <p><button id="reserve">Ayırtmayı tamamla</button></p><p id="message" role="alert"></p>`;
+    $('reserve').onclick = () => {
+      if (!$('name').value.trim()) $('message').textContent = 'Eksik: ad soyad';
+      else if (!/^\d\d\.\d\d$/.test($('day').value.trim())) $('message').textContent = WRONG_DAY;
+      else {
+        const right = book === 'Deniz Feneri' && $('day').value.trim() === '12.03';
+        $('main').innerHTML = right ? '<h1>Kitabın ayrıldı</h1>' : '<h1>Başka bir ayırtma kaydedildi</h1>';
+      }
+    };
+  };
+  for (const b of document.querySelectorAll('[data-book]')) b.onclick = () => form(b.dataset.book);
+</script>
+</html>

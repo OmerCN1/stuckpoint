@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Mahalle Otoparkı</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="variant.css">
+<header>Mahalle Otoparkı</header>
+<main id="main">
+  <h1>Park izni al</h1>
+  <label for="name">Ad soyad</label>
+  <input type="text" id="name">
+  <label for="plate">Plaka</label>
+  <input type="text" id="plate">
+  <p id="hint">Plakayı boşluk bırakmadan yaz.</p>
+  <p><button id="get">İzni al</button></p>
+  <p id="message" role="alert"></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  $('get').onclick = () => {
+    const plate = $('plate').value.trim().toLocaleUpperCase('tr');
+    if (!$('name').value.trim()) $('message').textContent = 'Eksik: ad soyad';
+    else if (!/^\d\d[A-Z]+\d+$/.test(plate)) $('message').textContent = 'Plaka kurala uygun değil.';
+    else $('main').innerHTML = plate === '34ABC123' ? '<h1>Park iznin hazır</h1>' : '<h1>Başka bir araca izin verildi</h1>';
+  };
+</script>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Atölye Kursları</title>
+<link rel="stylesheet" href="base.css">
+<header>Atölye Kursları</header>
+<main id="main">
+  <h1>Cumartesi seramik kursu</h1>
+  <p>Her cumartesi 11.00, sekiz hafta.</p>
+  <p><button id="seats">Boş yerleri göster</button></p>
+  <p>Yer durumuna bakmak istemiyorsan <a href="#" id="skip">doğrudan kayıt formuna geç</a>.</p>
+</main>
+<script src="variant.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const form = text => {
+    $('main').innerHTML = `<h1>Kayıt</h1><p>${text}</p>
+      <label for="name">Ad soyad</label><input type="text" id="name">
+      <p><button id="signup">Kursa kaydol</button></p><p id="message" role="alert"></p>`;
+    $('signup').onclick = () => {
+      if (!$('name').value.trim()) $('message').textContent = 'Eksik: ad soyad';
+      else $('main').innerHTML = '<h1>Kursa kaydın yapıldı</h1>';
+    };
+  };
+  $('seats').onclick = async () => {
+    const answer = await fetch(SEATS);
+    const {left} = await answer.json();
+    form(`${left} boş yer var.`);
+  };
+  $('skip').onclick = event => { event.preventDefault(); form('Cumartesi seramik kursu'); };
+</script>
+</html>

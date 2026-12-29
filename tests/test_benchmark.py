@@ -7,7 +7,7 @@ import benchmark.gemini
 import benchmark.run
 from benchmark.gemini import plan
 from benchmark.run import jobs
-from benchmark.sites import ALL, SITES, VERSIONS, SiteServer
+from benchmark.sites import ALL, FIRST_ROUND, SITES, VERSIONS, SiteServer
 from stuckpoint.actions import Action
 from stuckpoint.browser import SIZES, BrowserDriver
 from stuckpoint.measure import SuccessSign
@@ -15,7 +15,8 @@ from stuckpoint.model import QuotaReached
 from stuckpoint.personas import MERT, NERMIN
 from stuckpoint.usage import Usage
 
-SHOP, EVENT, APPOINTMENT = ALL
+SITE = {s.name: s for s in ALL}
+SHOP, EVENT, APPOINTMENT = FIRST_ROUND
 DETAILS = [("type", "Ad soyad"), ("type", "Telefon")]
 PATHS = {
     ("shop", "clean"): [("click", "Satın al", 1), ("type", "Ad soyad"), ("type", "Adres"),
@@ -27,7 +28,20 @@ PATHS = {
         ("click", "Diş kontrolü"), ("click", "Devam"), ("click", "Salı 10.00"), ("click", "Devam"),
         *DETAILS, ("click", "Devam"), ("click", "Devam"), ("click", "Randevuyu onayla")],
 }
-PATHS["shop", "faulty"], PATHS["event", "faulty"] = PATHS["shop", "clean"], PATHS["event", "clean"]
+PATHS |= {
+    ("library", "clean"): [("click", "Ayırt", 1), ("type", "Ad soyad"), ("type", "Alış günü", 0, "12.03"),
+                           ("click", "Ayırtmayı tamamla")],
+    ("return", "clean"): [("click", "İade et", 1), ("click", "İadeyi onayla")],
+    ("course", "clean"): [("click", "Boş yerleri göster"), ("type", "Ad soyad"), ("click", "Kursa kaydol")],
+    ("course", "faulty"): [("click", "doğrudan kayıt formuna geç"), ("type", "Ad soyad"), ("click", "Kursa kaydol")],
+    ("museum", "clean"): [("click", "Bilet al"), ("click", "Öğrenci, 60 TL"), ("click", "Bileti oluştur")],
+    ("museum", "faulty"): [("click", "Kurumsal"), ("click", "Öğrenci, 60 TL"), ("click", "Bileti oluştur")],
+    ("restaurant", "clean"): [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt"), ("click", "19.30"),
+                              ("click", "Masayı ayırt")],
+    ("parking", "clean"): [("type", "Ad soyad"), ("type", "Plaka", 0, "34ABC123"), ("click", "İzni al")],
+}
+for _name in ("shop", "event", "library", "return", "restaurant", "parking"):
+    PATHS[_name, "faulty"] = PATHS[_name, "clean"]
 
 
 @pytest.fixture(autouse=True)
@@ -49,13 +63,16 @@ def visit(chromium):
             d.close()
 
 
-def do(driver, kind, label, nth=0):
+def do(driver, kind, label="", nth=0, text="4718"):
+    if not label:
+        return driver.perform(Action(kind, ""))
     control = driver.page.get_by_role("button", name=label, exact=True).or_(
+        driver.page.get_by_role("link", name=label, exact=True)).or_(
         driver.page.get_by_label(label, exact=True)).nth(nth)
     box = control.bounding_box()
     assert box and box["y"] + box["height"] <= 800, f"{label} is not visible without scrolling"
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    return driver.perform(Action(kind, "", round(x / 1.28), round(y / 0.8), "4718"))
+    return driver.perform(Action(kind, "", round(x / 1.28), round(y / 0.8), text))
 
 
 def finished(site, driver):
@@ -105,6 +122,37 @@ def test_wrong_code_is_explained_in_both_versions(visit, version):
     assert "Kod, etkinlik bilgilerinde yazıyor" in driver.visible_text()
 
 
+def test_the_message_about_the_day_helps_only_in_the_clean_library(visit):
+    for version, text in (("clean", "Günü 12.03 gibi"), ("faulty", "Geçersiz değer.")):
+        driver = visit(SITE["library"], version)
+        for step in [("click", "Ayırt", 1), ("type", "Ad soyad"), ("type", "Alış günü", 0, "12 Mart"),
+                     ("click", "Ayırtmayı tamamla")]:
+            do(driver, *step)
+        assert text in driver.visible_text() and not finished(SITE["library"], driver)
+
+
+def test_the_faulty_course_button_does_nothing_that_can_be_seen(visit):
+    for version, answers in (("clean", True), ("faulty", False)):
+        assert do(visit(SITE["course"], version), "click", "Boş yerleri göster").changed is answers
+
+
+def test_the_faulty_restaurant_answers_out_of_sight(visit):
+    for version, in_sight in (("clean", True), ("faulty", False)):
+        driver = visit(SITE["restaurant"], version)
+        for step in [("scroll_down",), ("click", "19.00"), ("click", "Masayı ayırt")]:
+            do(driver, *step)
+        box = driver.page.get_by_text("Saat 19.00 az önce doldu").bounding_box()
+        assert (0 <= box["y"] <= 780) is in_sight
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_plate_with_spaces_is_refused_in_both_versions(visit, version):
+    driver = visit(SITE["parking"], version)
+    for step in [("type", "Ad soyad"), ("type", "Plaka", 0, "34 ABC 123"), ("click", "İzni al")]:
+        do(driver, *step)
+    assert "Plaka kurala uygun değil" in driver.visible_text()
+
+
 def test_wrong_product_or_time_does_not_count_as_done(visit):
     driver = visit(APPOINTMENT, "clean")
     for step in [("click", "Dolgu"), ("click", "Salı 10.00"), *DETAILS, ("click", "Randevuyu onayla")]:
@@ -127,8 +175,12 @@ class GivesUp:
         return '{"thought": "", "action": "give_up"}'
 
 
-def test_there_are_36_jobs():
-    assert len({(s.name, v, p.name, n) for s, v, p, n in jobs()}) == 36
+def test_there_are_108_jobs():
+    assert len({(s.name, v, p.name, n) for s, v, p, n in jobs()}) == 108
+
+
+def test_three_of_the_new_sites_are_held_out():
+    assert [s.name for s in ALL if s.held_out] == ["museum", "restaurant", "parking"]
 
 
 def test_a_stopped_round_carries_on_and_refuses_changed_code(tmp_path, monkeypatch):
@@ -173,8 +225,8 @@ def test_a_round_stopped_by_the_limit_repeats_only_the_unfinished_run(tmp_path):
 
 def test_gemini_plan_counts_requests_and_sends_none(tmp_path, monkeypatch, capsys):
     p = plan(tmp_path, Usage(tmp_path / "usage.json"))
-    assert p["left"] == 12 and p["most_requests"] == 6 * (21 + 11) == 192
-    assert 0 < p["likely_requests"] < p["most_requests"] < p["left_today"] == 500
+    assert p["left"] == 36 and p["most_requests"] == 18 * (21 + 11) == 576
+    assert 0 < p["likely_requests"] < p["left_today"] == 500
     monkeypatch.setattr("sys.argv", ["gemini"])
     monkeypatch.setattr("benchmark.gemini.run_all", lambda *_: pytest.fail("nothing may be sent"))
     benchmark.gemini.main()

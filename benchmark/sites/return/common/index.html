@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Adım Ayakkabı</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="variant.css">
+<style>
+  li { display: flex; align-items: center; gap: 24px; padding: 14px 0; border-bottom: 1px solid #ddd; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li span { width: 260px; }
+  .row { display: flex; gap: 16px; }
+</style>
+<header>Adım Ayakkabı</header>
+<main id="main">
+  <h1>Siparişlerim</h1>
+  <ul>
+    <li><span>Beyaz spor ayakkabı</span><button data-item="Beyaz spor ayakkabı">İade et</button></li>
+    <li><span>Siyah ayakkabı</span><button data-item="Siyah ayakkabı">İade et</button></li>
+  </ul>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const orders = $('main').innerHTML;
+  const list = () => {
+    $('main').innerHTML = orders;
+    for (const b of document.querySelectorAll('[data-item]')) b.onclick = () => confirm(b.dataset.item);
+  };
+  const confirm = item => {
+    $('main').innerHTML = `<h1>İade: ${item}</h1><p>Kargo ücretsiz. Para 5 gün içinde kartına döner.</p>
+      <div class="row"><button id="cancel">Vazgeç</button><button id="confirm">İadeyi onayla</button></div>`;
+    $('cancel').onclick = list;
+    $('confirm').onclick = () => {
+      $('main').innerHTML = item === 'Siyah ayakkabı' ? '<h1>İade talebin alındı</h1>' : '<h1>Başka bir ürün iade edildi</h1>';
+    };
+  };
+  list();
+</script>
+</html>

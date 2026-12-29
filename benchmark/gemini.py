@@ -1,11 +1,9 @@
-"""Prepares 12 sessions with Gemini 3.5 Flash-Lite, to set beside the recorded local results.
+"""Runs one session per cell with Gemini 3.5 Flash-Lite: 36 in all.
 
 uv run python -m benchmark.gemini          shows the plan and sends nothing
 uv run python -m benchmark.gemini --start  runs it; start it again to carry on, also on another day
 
-The sites and the scoring rules (RULES.md) are those of the 36 local sessions, with one session per
-cell instead of three. The comparison is not clean: the local sessions were made with an earlier
-version of the tool, in a 1000x700 window, and both changed since. One session per cell is few.
+The first 12, on three sites, are in results-gemini.json. One session per cell is few.
 """
 import argparse
 import json
@@ -16,7 +14,7 @@ from stuckpoint.model import ModelClient
 from stuckpoint.usage import Usage
 
 MODEL = "gemini-3.5-flash-lite"
-FOLDER = ROOT / "runs-benchmark" / "gemini-3.5-flash-lite-round-1"
+FOLDER = ROOT / "runs-benchmark" / "gemini-3.5-flash-lite-round-2"
 
 
 def plan(folder=FOLDER, usage=None) -> dict:
@@ -26,7 +24,8 @@ def plan(folder=FOLDER, usage=None) -> dict:
     usual = {}
     for r in local:
         usual.setdefault((r["site"], r["version"], r["persona"]), []).append(r["steps"] + 1)
-    likely = sum(sum(v) / len(v) for v in (usual[s.name, ver, p.name.lower()] for s, ver, p, _ in left))
+    every = [n for v in usual.values() for n in v]  # a guess for the sites that were never run
+    likely = sum(sum(v) / len(v) for v in (usual.get((s.name, ver, p.name.lower()), every) for s, ver, p, _ in left))
     preset = GEMINI[MODEL]
     most = sum(p.step_limit + 1 for _, _, p, _ in left)
     return {
@@ -41,7 +40,7 @@ def main():
     parser.add_argument("--start", action="store_true", help="send the requests")
     args = parser.parse_args()
     p = plan()
-    print(f"{p['left']} of 12 sessions left. About {p['likely_requests']} requests, {p['most_requests']} at most. "
+    print(f"{p['left']} of {len(jobs(1))} sessions left. About {p['likely_requests']} requests, {p['most_requests']} at most. "
           f"Roughly {p['left_today']} left today. At least {p['least_minutes']} minutes.")
     if not args.start:
         print("Nothing was sent. Add --start to run it.")

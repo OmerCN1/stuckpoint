@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Liman Lokantası</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .photo { height: 700px; background: #dfe7ee; display: grid; place-items: center; }
+  main { min-height: 1250px; }
+  [role=alert] { color: #a11212; font-weight: bold; min-height: 24px; }
+  #times button { background: #fff; color: #222; border: 2px solid #1f6f43; margin-right: 12px; }
+  #times button.on { background: #d8efe1; }
+</style>
+<header>Liman Lokantası</header>
+<main id="main">
+  <div id="top" role="alert"></div>
+  <h1>Bu akşam için masa ayırt</h1>
+  <p>Mutfağımız 23.00’e kadar açık.</p>
+  <div class="photo">Limandan görünüm</div>
+  <h2>İki kişilik masalar</h2>
+  <p id="times"></p>
+  <p><button id="reserve">Masayı ayırt</button></p>
+  <div id="beside" role="alert"></div>
+</main>
+<script src="variant.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let time = '';
+  for (const t of ['19.00', '19.30', '20.00']) {
+    const b = Object.assign(document.createElement('button'), {textContent: t});
+    b.onclick = () => {
+      time = t;
+      for (const other of $('times').children) other.className = other === b ? 'on' : '';
+    };
+    $('times').append(b);
+  }
+  $('reserve').onclick = () => {
+    if (!time) $(MESSAGE).textContent = 'Bir saat seç.';
+    else if (time === '19.00') $(MESSAGE).textContent = 'Saat 19.00 az önce doldu. Başka bir saat seç.';
+    else $('main').innerHTML = time === '19.30' ? '<h1>Masan ayrıldı</h1>' : '<h1>Daha geç bir masa ayrıldı</h1>';
+  };
+</script>
+</html>

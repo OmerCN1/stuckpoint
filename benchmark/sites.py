@@ -1,4 +1,4 @@
-"""The three small sites, each with a clean and a faulty version."""
+"""The small sites, each with a clean and a faulty version."""
 import threading
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -6,7 +6,8 @@ from pathlib import Path
 
 SITES = Path(__file__).parent / "sites"
 VERSIONS = ("faulty", "clean")
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+         ".json": "application/json"}
 
 
 @dataclass(frozen=True)
@@ -14,13 +15,21 @@ class Site:
     name: str
     task: str
     sign: str
+    held_out: bool = False  # not looked at while the tool's rules were written, see RULES.md
 
 
 ALL = (
     Site("shop", "1 adet yeşil defter satın al", "Siparişiniz alındı"),
     Site("event", "Fotoğraf atölyesine kaydol", "Kaydın tamamlandı"),
     Site("appointment", "Diş kontrolü için salı 10.00’a randevu al", "Randevun oluşturuldu"),
+    Site("library", "Deniz Feneri kitabını 12 Mart için ayırt", "Kitabın ayrıldı"),
+    Site("return", "Siyah ayakkabı siparişini iade et", "İade talebin alındı"),
+    Site("course", "Cumartesi seramik kursuna kaydol", "Kursa kaydın yapıldı"),
+    Site("museum", "1 öğrenci bileti al", "Biletin hazır", held_out=True),
+    Site("restaurant", "Bu akşam için boş olan en erken saate 2 kişilik masa ayırt", "Masan ayrıldı", held_out=True),
+    Site("parking", "34 ABC 123 plakalı araç için park izni al", "Park iznin hazır", held_out=True),
 )
+FIRST_ROUND = ALL[:3]  # the sites of the results from December 2026
 
 
 def find(path: str) -> Path | None:

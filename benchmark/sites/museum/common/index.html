@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Kent Müzesi</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  nav { display: flex; gap: 12px; margin: 20px 0; }
+  .options { display: grid; gap: 12px; justify-items: start; }
+</style>
+<header>Kent Müzesi</header>
+<main id="main">
+  <h1>Kent Müzesi</h1>
+  <p>Salıdan pazara 10.00 ile 18.00 arasında açığız.</p>
+  <nav id="menu"></nav>
+  <section id="part"></section>
+</main>
+<script src="variant.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const parts = {
+    Sergiler: '<h2>Sergiler</h2><p>Bu ay: Eski Haritalar.</p>',
+    Etkinlikler: '<h2>Etkinlikler</h2><p>Pazar 14.00: çocuklar için rehberli tur.</p>',
+    [TICKETS]: `<h2>${TICKETS}</h2><p>Bilet türünü seç.</p><div class="options">
+      <button data-kind="Tam">Tam, 120 TL</button><button data-kind="Öğrenci">Öğrenci, 60 TL</button></div>`,
+    Hakkımızda: '<h2>Hakkımızda</h2><p>Müze 1974 yılında kuruldu.</p>',
+  };
+  for (const name of Object.keys(parts)) {
+    const b = Object.assign(document.createElement('button'), {textContent: name});
+    b.onclick = () => {
+      $('part').innerHTML = parts[name];
+      for (const k of document.querySelectorAll('[data-kind]')) k.onclick = () => {
+        $('part').innerHTML = `<p>1 bilet: ${k.dataset.kind}</p><button id="buy">Bileti oluştur</button>`;
+        $('buy').onclick = () => {
+          $('main').innerHTML = k.dataset.kind === 'Öğrenci' ? '<h1>Biletin hazır</h1>' : '<h1>Tam bilet oluşturuldu</h1>';
+        };
+      };
+    };
+    $('menu').append(b);
+  }
+</script>
+</html>
