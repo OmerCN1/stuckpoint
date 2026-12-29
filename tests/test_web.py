@@ -406,6 +406,16 @@ def test_screen_from_form_to_report(screen, site, model):
     assert runs.count() == 2
 
 
+def test_a_comment_the_measurement_contradicts_is_shown_apart(screen, site, model, monkeypatch):
+    monkeypatch.setitem(COMMENT, "why", "The text is small and pale.")
+    fill(screen, site)
+    aside = screen.get_by_role("heading", name="Not counted as findings").locator("..")
+    aside.wait_for(timeout=40000)
+    assert aside.get_by_role("listitem").count() == 2 and "The tool checked" in aside.inner_text()
+    findings = screen.get_by_role("article")
+    assert findings.count() == 2 and "small and pale" not in " ".join(findings.all_inner_texts())
+
+
 def marker_offset(page):
     """Where the marker's centre is on the picture, from 0 to 1000 as the model counts."""
     return page.evaluate("""() => {

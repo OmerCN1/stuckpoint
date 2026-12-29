@@ -562,7 +562,8 @@ function report(run, turn) {
   const blurred = people.some(p => p.blur);
   const eyes = el('input', {type: 'checkbox', onchange: () => players.forEach(p => p.blur(eyes.checked))});
 
-  const findings = people.flatMap((p, i) => p.findings.map(f => finding(run, p, f, players[i])));
+  const findings = people.flatMap((p, i) => p.findings.filter(f => !f.set_aside).map(f => finding(run, p, f, players[i])));
+  const aside = people.flatMap(p => p.findings.filter(f => f.set_aside).map(f => setAside(p, f)));
   const complete = run.status === 'done';
   show(heading(run, again), errors,
     status ? el('p', {class: 'message note', role: 'status'}, status) : null,
@@ -575,6 +576,9 @@ function report(run, turn) {
           ? '“Measured” means the tool saw it itself. “Unclear” means it is not known whether the site or the persona is to blame. “Persona’s mistake” is not a problem of the site. “Model’s comment” is only what the model says, and it can be wrong.'
           : complete ? 'Nothing was measured in this run that held anyone up. That does not prove the site has no problems.' : 'No findings, because the run did not finish.'),
         findings),
+      aside.length ? el('section', {class: 'aside quiet'}, el('h2', {}, 'Not counted as findings'),
+        el('p', {}, 'Here the persona called the text small or pale, and the tool’s own measurement says otherwise.'),
+        el('ul', {}, aside)) : null,
     ] : []),
     el('p', {class: 'limits quiet'}, LIMITS));
 }
@@ -582,6 +586,10 @@ function report(run, turn) {
 function tagOf(f) {
   if (f.persona_mistake) return el('span', {class: 'tag opinion'}, 'Persona’s mistake');
   return el('span', {class: `tag ${f.label === 'Measured' ? 'measured' : 'opinion'}`}, f.label);
+}
+
+function setAside(person, f) {
+  return el('li', {}, el('p', {}, el('strong', {}, person.persona + ': '), `“${f.message}”`), el('p', {}, f.note));
 }
 
 function finding(run, person, f, itsPlayer) {
