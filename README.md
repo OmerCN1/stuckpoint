@@ -2,9 +2,9 @@
 
 Stuckpoint lets synthetic personas try one task on your website in a real browser, and shows where they got stuck. You run it on your own computer before you publish. With the default local model it is free, and screenshots never leave your machine.
 
-![Stuckpoint replaying a run in which a persona presses a dead button again and again](docs/images/demo.gif)
+![Stuckpoint replaying a run in which two personas press “Book table” again and again, because the answer appears outside the window](docs/images/demo.gif)
 
-*A replay of recorded model answers on one of our own practice sites, at 3× speed.*
+*A replay of recorded answers from one run with `gemini-3.5-flash-lite` on one of our own practice sites, at 3× speed. The run was made for these pictures and is not a measurement.*
 
 A vision model looks at screenshots and decides what to do. It does not decide whether things went well: in early trials it claimed success in nearly every run, including the ones that had failed. So Stuckpoint measures what it can by itself, and keeps the model's opinion separate.
 
@@ -12,9 +12,9 @@ A vision model looks at screenshots and decides what to do. It does not decide w
 
 You enter an address, a task and a **success sign**: text or an address that appears only when the task is done. The personas then try it one after another while you watch. The report replays the runs side by side and lists the findings.
 
-![The report: two runs side by side, and a finding about a button that was pressed 11 times without effect](docs/images/report.png)
+![The report: two runs side by side, and two findings about an answer that appeared outside the window after “Book table” was pressed](docs/images/report.png)
 
-*The same recorded run. The red bars grow while a persona keeps pressing the same dead spot.*
+*The same recorded run. The table had just been taken, but the message was out of sight. The red bars grow while a persona keeps pressing without any change.*
 
 Each finding carries a label:
 
@@ -78,7 +78,7 @@ For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local
 
 ## How accurate is it?
 
-**All numbers below were measured with the Turkish version.** The practice sites, the prompts and the reports were in Turkish then and were translated on 29 December 2026. The English version has not been measured, so the texts in the results files are in Turkish.
+**All numbers below were measured with the Turkish version.** The practice sites, the prompts and the reports were in Turkish then and were translated on 29 December 2026. The English version has not been measured, so the texts in the results files are in Turkish. The recording and the report pictured above come from one demonstration run of the English version, made on 29 December 2026 on the faulty restaurant site. It is not part of any number here.
 
 We built nine small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version once: 36 runs with `gemini-3.5-flash-lite` on 29 December 2026, commit `ddfba94`. The [scoring rules](benchmark/RULES.md) were committed before the runs. Every text and score is in [results-gemini-2.json](benchmark/results-gemini-2.json).
 
@@ -129,7 +129,7 @@ Two rules were written **after seeing the restaurant and museum results above**,
 - An answer that appears only outside the window is a measured finding, if the persona then presses the same control again or stops.
 - Giving up is reported as unclear, unless a stuck finding on that page already explains it. It counts neither as a hit nor as a false alarm.
 
-We replayed the recorded actions of the 36 runs through the new version, without a model. Both restaurant runs now get the out-of-sight finding, and Mert is no longer blamed. Both museum runs, and one library run, now say that the persona gave up. None of the 18 clean runs got a new finding. This only shows that the rules do what they were written for, on the runs they were written from. The table above still belongs to commit `ddfba94`.
+We replayed the recorded actions of the 36 runs through the new version, without a model. Both restaurant runs now get the out-of-sight finding, and Mert is no longer blamed. Both museum runs, and one library run, now say that the persona gave up. None of the 18 clean runs got a new finding. This only shows that the rules do what they were written for, on the runs they were written from. The demonstration run in the pictures shows the first rule with a real model, but on the same restaurant site, so it is no independent test either. The table above still belongs to commit `ddfba94`.
 
 The benchmark now has 11 sites. The two new ones, a bike repair shop and a gym, were made before the rules and are held out. No model has tried them.
 
