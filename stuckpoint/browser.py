@@ -125,7 +125,8 @@ TARGET_JS = """([x, y, selected]) => {
   let nearby = e.getAttribute('aria-label') || e.labels?.[0]?.innerText || '';
   if (!nearby && !e.placeholder && e.parentElement?.innerText?.length < 60)
     nearby = e.parentElement.innerText;
-  const text = interactive || (e.innerText ?? '').length > 80 ? '' : tidy(e.innerText ?? '');
+  // The text of a list is all its options, not its name.
+  const text = e.tagName === 'SELECT' || (e.innerText ?? '').length > 80 ? '' : tidy(e.innerText ?? '');
   const hints = {type: e.type || 'text', autocomplete: e.getAttribute('autocomplete') || '',
     label: nearby, placeholder: e.placeholder || '', name: e.getAttribute('name') || '', id: e.id || ''};
   return {key: path.join('.'), label: tidy(label), interactive, editable, options, beside, hints, controls, text};
