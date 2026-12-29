@@ -1,5 +1,7 @@
 # Stuckpoint
 
+[![Tests](https://github.com/OmerCN1/stuckpoint/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/OmerCN1/stuckpoint/actions/workflows/tests.yml)
+
 Stuckpoint lets synthetic personas try one task on your website in a real browser, and shows where they got stuck. You run it on your own computer before you publish. With the default local model it is free, and screenshots never leave your machine.
 
 ![Stuckpoint replaying a run in which two personas press “Book table” again and again, because the answer appears outside the window](docs/images/demo.gif)
@@ -181,7 +183,7 @@ Synthetic personas do not replace real people. Treat a finding as a reason to lo
 uv run pytest
 ```
 
-The tests use recorded model answers and need no model. Some test pages and recordings are in Turkish on purpose: the recordings are real, and sites in other languages have to work too. To run the benchmark on all 11 sites (132 runs, about four hours with the local model; it resumes if interrupted):
+The tests use recorded model answers and need no model. GitHub runs them for every pull request and every change to `main`. Some test pages and recordings are in Turkish on purpose: the recordings are real, and sites in other languages have to work too. To run the benchmark on all 11 sites (132 runs, about four hours with the local model; it resumes if interrupted):
 
 ```bash
 uv run python -m benchmark.run
