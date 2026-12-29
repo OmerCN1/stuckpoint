@@ -78,51 +78,66 @@ For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local
 
 ## How accurate is it?
 
-> These numbers belong to an **earlier version** (commit `828a4da`). Several things have changed since, and the current version has not been measured again. Six more sites are ready for the next round, three of them [held out](benchmark/RULES.md) while the new rules were written.
+We built nine small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version once: 36 runs with `gemini-3.5-flash-lite` on 29 December 2026, commit `ddfba94`. The [scoring rules](benchmark/RULES.md) (in Turkish) were committed before the runs. Every text and score is in [results-gemini-2.json](benchmark/results-gemini-2.json).
 
-We built three small sites, each in a faulty version with one planted defect and a clean version. Two personas tried each version three times: 36 runs with `qwen3-vl:8b-instruct`, 63 minutes, on 24 December 2026. The [scoring rules](benchmark/RULES.md) (in Turkish) were committed before the first counted run. Every text and score is in [results.json](benchmark/results.json).
+Three of the sites (museum, restaurant, parking) were held out: nobody looked at findings on them while the measuring rules were written.
 
-| | Measured findings | Model's comments |
+| | All 9 sites | The 3 held-out sites |
 | --- | --- | --- |
-| Pointed at the planted defect (18 faulty runs) | 6 | 4, and 2 unclear |
-| False alarms (18 clean runs) | 0 | 6, and 1 unclear |
+| Finished the task, clean sites | 18 of 18 | 6 of 6 |
+| Finished the task, faulty sites | 8 of 18 | 0 of 6 |
+| Stuck findings that hit the defect | 2 of 18 | 1 of 6 |
+| Stuck findings, false alarms | 0 of 18 | 0 of 6 |
+| Page checks that hit the defect | 6 of 18 | 2 of 6 |
+| Page checks, false alarms | 0 of 18 | 0 of 6 |
+| Model's comments that hit the defect | 8 of 18 | 3 of 6 |
+| Model's comments, false alarms | 7 of 18 | 2 of 6 |
+| Clicks and typing that landed on nothing | 1 of 167 | 0 of 45 |
 
-Per defect, out of 3 runs each:
+Hits are counted on faulty runs, false alarms on clean runs. At least one of the three kinds hit the defect in 11 of 18 faulty runs, and in 4 of 6 on the held-out sites. Another 3 stuck findings showed only a consequence of the defect, and 1 was unclear. On clean sites 5 comments were unclear: they named something that is really there but that we had not planted.
 
-| Planted defect | Persona | Finished the task | Measured hits | Comment hits |
-| --- | --- | --- | --- | --- |
-| Shop: the order button silently does nothing | Nermin | 2 | 3 | 2 |
-| | Mert | 3 | 0 | 0 |
-| Event: a needed code is small and pale | Nermin | 0 | 0 | 2 |
-| | Mert | 3 | 0 | 0 |
-| Appointment: a needlessly long path | Nermin | 1 | 0 | 0 |
-| | Mert | 0 | 3 | 0 |
+**Stuck findings and page checks are counted apart** because they answer different questions. A stuck finding needs a persona who gets stuck. A page check is true of the page whether or not anyone struggles, so a tool without personas could find it too.
 
-- **It misses more than it finds.** Measured findings pointed at the defect in a third of the faulty runs. Three of those six hits follow from the setup: Mert's 10 steps cannot cover a 13-step path.
-- **A defect that a persona does not run into stays invisible.** Mert ticked the box before pressing the order button, so the silent button never showed.
-- **Pale text did stop the low-vision persona:** 0 of 3 sign-ups with the pale code, 3 of 3 with the readable one. We could not show that the long path was harder for Mert in particular.
-- **The model's comments are weak evidence.** All six false alarms came from Nermin's runs on clean sites. The model also sees the tool's measurements when it writes a comment, so its hits are not independent.
+What found each planted defect, out of 2 runs each:
 
-Three sites and three runs per cell are few. The same project made the sites, the tool and the scores, and nobody compared the results with real users.
+- **Shop**, the order button silently does nothing: **not found**. Both personas ticked the box first, so they never met it.
+- **Event**, a needed code is small and pale: page check 2, comment 1.
+- **Appointment**, a needlessly long path: stuck finding 1, comment 1.
+- **Library**, a wrong date only gets "invalid value": comment 2. One stuck finding said that the field was filled in 7 times, which we scored as unclear.
+- **Return**, the confirm button is pale on white: page check 2, comment 1. Nobody got stuck on it.
+- **Course**, a button fails because a file is missing: **not found**. Both personas took the direct link to the form and never pressed the button.
+- **Museum** (held out), tickets are hidden under "Corporate" in the menu: comment 1. Both personas gave up after 3 steps, and the tool measured nothing.
+- **Restaurant** (held out), the warning appears out of sight: stuck finding 1, comment 1.
+- **Parking** (held out), the rule for the plate is tiny and pale: page check 2, comment 1.
 
-### A first look at Gemini 3.5 Flash-Lite
+What limits these numbers:
 
-One run per cell on the same sites and rules, 12 in all, on 25 December 2026 with commit `fda4c44`. The texts and scores are in [results-gemini.json](benchmark/results-gemini.json). **This is not a clean comparison:** the local runs used an earlier version of the tool and a smaller window, and one run per cell is very few.
+- **It rarely measures that someone is stuck.** Only 2 of 18, and the appointment hit follows from the setup: Mert's 10 steps cannot cover a 13-step path.
+- **All 6 page-check hits are tiny or pale text,** on three sites. Any static checker could find those.
+- **A defect that a persona does not run into stays invisible,** as in the shop and the course.
+- **It blamed a persona for the site's defect.** In the restaurant Mert did not see the warning and thought the table was booked. The tool said this was possibly the persona's own mistake.
+- **The model's comments are weak evidence.** All 7 false alarms came from Nermin's runs. In 5 of them the report added that no hard-to-read text was measured. The model also sees the tool's stuck findings when it writes a comment, so its hits are not independent.
+- **One run per cell is very few,** and nobody compared the results with real users.
+- **The same project made the sites, the rules and the scores.** Holding out three sites is not real blinding. Their results have now been looked at, so they no longer count as held out for any later rule.
 
-| | Gemini 3.5 Flash-Lite | Local `qwen3-vl:8b-instruct` |
+### Earlier rounds
+
+**These numbers belong to earlier versions of the tool**, on the first three sites only (shop, event, appointment). They cannot be compared directly with the round above, or with each other: the tool changed, the window was smaller in the local round, and the number of runs differs.
+
+| | Local `qwen3-vl:8b-instruct` | Gemini 3.5 Flash-Lite |
 | --- | --- | --- |
-| Finished, clean sites | 6 of 6 | 15 of 18 |
-| Finished, faulty sites | 4 of 6 | 9 of 18 |
-| Measured findings that hit the defect | 1 of 6 | 6 of 18 |
-| Measured false alarms | 0 of 6 | 0 of 18 |
-| Comments that hit the defect | 2 of 6 | 4 of 18 |
-| Comments with a false alarm | 3 of 6 | 6 of 18 |
-| Clicks and typing that landed on nothing | 0 of 78 | 17 of 319 |
-| Median time for the model's answer | 3.8 s | 8.2 s |
+| Date and commit | 24 December 2026, `828a4da` | 25 December 2026, `fda4c44` |
+| Runs | 36, three per cell | 12, one per cell |
+| Finished, clean sites | 15 of 18 | 6 of 6 |
+| Finished, faulty sites | 9 of 18 | 4 of 6 |
+| Measured findings that hit the defect | 6 of 18 | 1 of 6 |
+| Measured false alarms | 0 of 18 | 0 of 6 |
+| Comments that hit the defect | 4 of 18 | 2 of 6 |
+| Comments with a false alarm | 6 of 18 | 3 of 6 |
+| Clicks and typing that landed on nothing | 17 of 319 | 0 of 78 |
+| Texts and scores | [results.json](benchmark/results.json) | [results-gemini.json](benchmark/results-gemini.json) |
 
-- **It uses websites better,** which also means it is stopped by fewer defects. Both personas ticked the box before pressing the silent order button, so that defect went unseen.
-- **Two comments named the defect clearly:** the code that is too small and pale, and the needless pages.
-- **Nermin's comments are still unreliable.** On all three clean sites she complained about small text that was not small. They echo the way the persona is described to the model.
+Three of the six measured hits in the local round, and the only one in the Gemini round, follow from the same 10-step setup.
 
 ## What two real sites taught us
 
@@ -137,7 +152,8 @@ It also led to the comparison between what a persona names and what it hits. Rep
 
 ## Not tested yet
 
-- The current version on the benchmark, the six new sites with any model, and Gemini with more than one run per cell
+- The current version with the local model, and with more than one run per cell
+- The check for page errors in a run with a real model that meets one: in the benchmark nobody pressed the failing button
 - The checks for page errors and hard-to-read text on a real website. Text over pictures and inside frames is not checked
 - Elif, the phone persona, and personas you make yourself
 - Gemini 3.8 Flash and OpenAI: the connections are written, but have never run with a real key
