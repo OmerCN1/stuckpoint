@@ -8,6 +8,7 @@ from playwright.sync_api import Browser, Error, Page, Playwright
 from stuckpoint.actions import Action
 from stuckpoint.fields import personal_kind
 from stuckpoint.intent import compare
+from stuckpoint.legibility import hard_to_read
 from stuckpoint.text import fold
 
 SCROLL_PART = 0.64  # of the window height
@@ -209,6 +210,9 @@ class BrowserDriver:
         self._leave_other_sites()  # a redirect may have finished after the last action
         self._idle = self._snapshot()
         return self.page.screenshot(animations="disabled")
+
+    def hard_to_read(self) -> list[dict] | None:
+        return hard_to_read(self.page)
 
     def visible_text(self) -> str:
         texts = []

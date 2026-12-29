@@ -66,6 +66,7 @@ def run_session(
         shot = driver.screenshot()
         name = f"step-{number:02}.png"
         (run_dir / name).write_bytes(shot)
+        hard = driver.hard_to_read()
         save(None, current={"number": number, "screenshot": name})
         url = driver.page.url
         start = time.monotonic()
@@ -79,7 +80,8 @@ def run_session(
             break
         except (InvalidReply, ModelError) as e:
             seconds = round(time.monotonic() - start, 1)
-            steps.append(StepRecord(number, "invalid", "", url, None, name, error=str(e), seconds=seconds))
+            steps.append(StepRecord(number, "invalid", "", url, None, name, error=str(e), seconds=seconds,
+                                    hard_to_read=hard))
             failures = failures + 1 if isinstance(e, ModelError) else 0
             if failures == MODEL_FAILURES:
                 outcome = "model_error"
@@ -91,7 +93,7 @@ def run_session(
         point = (action.x, action.y) if action.kind in POINT_ACTIONS else (None, None)
         steps.append(StepRecord(
             number, action.kind, action.thought, url, result, name, action.text, *point,
-            seconds=seconds,
+            seconds=seconds, hard_to_read=hard,
         ))
         left_for = result.blocked_url if result else None
         if sign_present() or (left_for and sign.is_url and sign.present(left_for, "")):
@@ -138,7 +140,7 @@ def run_persona(
         reply = _unless_stopped(lambda: client.ask(*prompt, picture, COMMENT_SCHEMA), should_stop)
     except (ModelError, Stopped):
         return session
-    findings = add_comment(reply, session.findings, session.steps[-1])
+    findings = add_comment(reply, session.findings, session.steps)
     log = json.loads((run_dir / LOG).read_text(encoding="utf-8"))
     _write_log(run_dir, {**log, "findings": [asdict(f) for f in findings]})
     return SessionResult(session.outcome, session.steps, findings)

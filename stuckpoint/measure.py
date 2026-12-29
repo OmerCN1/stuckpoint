@@ -9,7 +9,7 @@ from stuckpoint.text import fold
 MEASURED = "Ölçüldü"
 UNSURE = "Belirsiz"
 REPEAT_LIMIT = 3
-PAGE_CHECKS = {"page_error"}  # true of the page, whether or not anyone got stuck
+PAGE_CHECKS = {"page_error", "hard_to_read"}  # true of the page, whether or not anyone got stuck
 TEXTS_SHOWN = 3
 DID = {
     "click": "Tıkladı", "type": "Yazdı", "choose": "Listeden seçti", "scroll_down": "Aşağı kaydırdı",
@@ -52,6 +52,7 @@ class StepRecord:
     y: int | None = None
     error: str = ""
     seconds: float = 0  # how long the model took
+    hard_to_read: list[dict] | None = None  # small or pale texts in the screenshot, None if not measured
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,8 @@ class Finding:
     fix: str
     persona_mistake: bool = False  # possibly not a problem of the site
     comment: dict | None = None  # the model's opinion on this finding
+    note: str = ""  # what the tool measured about a comment
+    spot: tuple[int, int] | None = None  # 0-1000, where to look in the screenshot
 
 
 def _finding(kind: str, message: str, fix: str, step: StepRecord, place: str = "") -> Finding:
@@ -86,7 +89,8 @@ def _is_dead_click(step: StepRecord) -> bool:
 
 def find_problems(steps: list[StepRecord], outcome: str) -> list[Finding]:
     """Where the persona got stuck, then what is wrong with the pages it saw."""
-    return _add_page_errors(_find_stuck(steps, outcome), steps)
+    findings = _add_page_errors(_find_stuck(steps, outcome), steps)
+    return findings + _find_hard_to_read(steps)
 
 
 def _find_stuck(steps: list[StepRecord], outcome: str) -> list[Finding]:
@@ -234,6 +238,32 @@ def _add_page_errors(findings: list[Finding], steps: list[StepRecord]) -> list[F
             "Hatayı tarayıcının geliştirici araçlarında aç ve düzelt.", s, label,
         ))
     return findings
+
+
+def _find_hard_to_read(steps: list[StepRecord]) -> list[Finding]:
+    """One finding for all small or pale texts, because a site often repeats the same style."""
+    seen: dict[tuple, tuple[dict, StepRecord]] = {}
+    for s in steps:
+        for t in s.hard_to_read or ():
+            seen.setdefault((s.url, t["text"]), (t, s))
+    if not seen:
+        return []
+    texts = sorted(seen.values(), key=lambda pair: (pair[0]["contrast"] or 21, pair[0]["px"]))
+    worst, step = texts[0]
+    more = f" ve {len(texts) - TEXTS_SHOWN} yazı daha" if len(texts) > TEXTS_SHOWN else ""
+    return [replace(_finding(
+        "hard_to_read",
+        "Okunması zor yazı var: " + ", ".join(_look(t) for t, _ in texts[:TEXTS_SHOWN]) + more
+        + ". Bu, kişinin burada takıldığı anlamına gelmez.",
+        "Yazıları en az 12 px yap. Kontrast en az 4,5 olsun, büyük yazılarda 3 yeter.",
+        step, worst["text"],
+    ), spot=(worst["x"], worst["y"]))]
+
+
+def _look(text: dict) -> str:
+    how = [f"{text['px']:g} px".replace(".", ",")] if text["small"] else []
+    how += [f"kontrast {text['contrast']}".replace(".", ",")] if text["pale"] else []
+    return f"“{text['text']}” ({', '.join(how)})"
 
 
 def _with_ending(finding: Finding, message: str) -> Finding:

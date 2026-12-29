@@ -1,11 +1,16 @@
 """After a session, the persona says why it struggled. This is opinion, not measurement."""
 import json
+import re
 from dataclasses import replace
 
-from stuckpoint.measure import Finding, StepRecord
+from stuckpoint.measure import PAGE_CHECKS, Finding, StepRecord
 from stuckpoint.personas import Persona
+from stuckpoint.text import fold
 
 MODEL_OPINION = "Modelin yorumu"
+TEXT = re.compile(r"\b(yazi|metin|metn|punto|harf|font)")
+HARD = re.compile(r"\b(küçü|ufak|soluk|silik|kontrast|okunaksiz|okuyama|okunmu|okumak)")
+READABLE = "Araç ölçtü: ölçebildiği yazıların hepsi en az 12 px ve kontrastı yeterli."
 
 COMMENT_SCHEMA = {
     "type": "object",
@@ -33,11 +38,12 @@ def build_comment_prompt(
     lines += [f"{s.number}. {s.kind}: {s.thought[:120]}" for s in steps[-10:]]
     done = "completed" if outcome == "completed" else "not completed"
     lines.append(f"Facts measured by the tool: the task was {done}.")
-    lines += [f"- {f.message}" for f in findings]
+    # What the tool found by looking at the page itself is kept back, so the opinion stays the model's own.
+    lines += [f"- {f.message}" for f in findings if f.kind not in PAGE_CHECKS]
     return f"{persona.about}\n{INSTRUCTIONS}", "\n".join(lines)
 
 
-def add_comment(reply: str, findings: list[Finding], step: StepRecord) -> list[Finding]:
+def add_comment(reply: str, findings: list[Finding], steps: list[StepRecord]) -> list[Finding]:
     """Put the comment inside the last problem measured on the site, or alone if there is none.
 
     No complaint, or an answer that cannot be read, changes nothing.
@@ -50,10 +56,15 @@ def add_comment(reply: str, findings: list[Finding], step: StepRecord) -> list[F
     if struggled is not True or not isinstance(why, str) or not isinstance(fix, str) or not why.strip():
         return findings
     why, fix = why.strip(), fix.strip()
+    about_text = bool(TEXT.search(fold(why)) and HARD.search(fold(why)))
+    note = READABLE if about_text and all(s.hard_to_read == [] for s in steps) else ""
+    step = steps[-1]
     for i in reversed(range(len(findings))):
-        if not findings[i].persona_mistake:
-            comment = {"label": MODEL_OPINION, "why": why, "fix": fix}
+        if about_text and findings[i].kind == "hard_to_read" or not (
+            findings[i].persona_mistake or findings[i].kind in PAGE_CHECKS
+        ):
+            comment = {"label": MODEL_OPINION, "why": why, "fix": fix, **({"note": note} if note else {})}
             return findings[:i] + [replace(findings[i], comment=comment)] + findings[i + 1:]
     return findings + [Finding(
-        "comment", MODEL_OPINION, why, "", step.url, step.number, step.screenshot, step.thought, fix
+        "comment", MODEL_OPINION, why, "", step.url, step.number, step.screenshot, step.thought, fix, note=note
     )]

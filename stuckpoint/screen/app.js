@@ -587,9 +587,10 @@ function tagOf(f) {
 function finding(run, person, f, itsPlayer) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
-  spot.hidden = !['repeated_click', 'missed_click', 'external_link', 'refilled'].includes(f.kind);
-  spot.style.left = (step?.x ?? 0) / 10 + '%';
-  spot.style.top = (step?.y ?? 0) / 10 + '%';
+  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled'].includes(f.kind);
+  const [x, y] = f.spot ?? [step?.x ?? 0, step?.y ?? 0];
+  spot.style.left = x / 10 + '%';
+  spot.style.top = y / 10 + '%';
   const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: ${f.step}. adımı oynatıcıda göster`, onclick: () => {
     itsPlayer.go(f.step - 1);
     itsPlayer.node.scrollIntoView({block: 'start'});
@@ -608,10 +609,12 @@ function finding(run, person, f, itsPlayer) {
         el('dt', {}, 'Yer'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, adım ${f.step}`),
         f.thought ? [el('dt', {}, 'Düşüncesi'), el('dd', {}, f.thought)] : null,
         f.fix ? [el('dt', {}, 'Öneri'), el('dd', {}, f.fix)] : null),
+      f.note ? el('p', {class: 'quiet'}, f.note) : null,
       f.comment ? el('div', {class: 'comment'},
         el('p', {}, el('span', {class: 'tag opinion'}, f.comment.label)),
         el('p', {}, f.comment.why),
-        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Önerisi: '), f.comment.fix) : null) : null)), idOf(person));
+        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Önerisi: '), f.comment.fix) : null,
+        f.comment.note ? el('p', {class: 'quiet'}, f.comment.note) : null) : null)), idOf(person));
 }
 
 // ---- Pages

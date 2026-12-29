@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from stuckpoint.browser import PageError, Result, Target
@@ -275,3 +277,15 @@ def test_the_error_behind_a_dead_button_belongs_to_that_button():
 def test_a_page_error_does_not_hide_how_the_run_ended():
     found = find_problems([step(1, changed=True, errors=(GONE,))], "step_limit")
     assert kinds(found) == ["step_limit", "page_error"]
+
+
+def text(name, px=16, contrast=2.0):
+    return {"text": name, "small": px < 12, "pale": contrast < 4.5, "px": px, "contrast": contrast, "x": 100, "y": 200}
+
+
+def test_all_texts_that_are_hard_to_read_are_one_finding_worst_first():
+    seen = [text("a", contrast=3.1), text("b", px=11, contrast=1.9), text("c"), text("d", px=10, contrast=9.0)]
+    steps = [replace(step(i, changed=True), hard_to_read=seen) for i in (1, 2)]
+    (f,) = find_problems(steps, "completed")
+    assert f.kind == "hard_to_read" and f.place == "b" and f.spot == (100, 200) and f.step == 1
+    assert "“b” (11 px, kontrast 1,9), “c” (kontrast 2,0), “a” (kontrast 3,1) ve 1 yazı daha" in f.message

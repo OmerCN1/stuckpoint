@@ -168,6 +168,11 @@ def test_the_broken_course_button_is_measured_with_its_errors(visit):
     assert do(visit(SITE["course"], "clean"), "click", "Boş yerleri göster").errors == ()
 
 
+@pytest.mark.parametrize("version, texts", [("clean", []), ("faulty", ["Kayıt kodu: 4718"])])
+def test_the_pale_code_is_measured(visit, version, texts):
+    assert [t["text"] for t in visit(EVENT, version).hard_to_read()] == texts
+
+
 def test_versions_differ_in_one_file_only():
     for site in ALL:
         names = {v: sorted(f.name for f in (SITES / site.name / v).iterdir()) for v in VERSIONS}
