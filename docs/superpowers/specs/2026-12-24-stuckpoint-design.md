@@ -1,128 +1,130 @@
-# Stuckpoint tasarımı
+# Stuckpoint design
 
-Dec 24, 2026 · Onaylandı (2026-12-24)
+Dec 24, 2026 · Approved (2026-12-24)
 
-## Kısaca
+*Translated from Turkish on 29 December 2026. It is kept as it was approved, so some details have changed since. The README describes the current version.*
 
-Stuckpoint, yapay kişilere siteni gerçek bir tarayıcıda denetir ve nerede takıldıklarını gösterir. Siteyi yayınlamadan hemen önce kendi bilgisayarında çalıştırırsın. Bulguları okur, düzeltir ve yeniden denersin.
+## In short
 
-İlk sürümde iki kişi, tek görev ve tarayıcıda açılan yerel bir ekran var. Kullanması ücretsiz.
+Stuckpoint lets synthetic personas try your site in a real browser and shows where they get stuck. You run it on your own computer just before you publish the site. You read the findings, fix them and try again.
 
-## Senin verdiğin kararlar
+The first version has two personas, a single task and a local screen that opens in the browser. It is free to use.
 
-| Konu | Karar |
+## Decisions you made
+
+| Topic | Decision |
 | --- | --- |
-| Görev bitti mi? | Başarı işaretini sen yazarsın, araç sayfada arar |
-| Kişiler | Nermin ve Mert. Lena sonraya kalıyor |
-| Kullanım | Tarayıcıda açılan yerel ekran |
-| Ölçüm | Bilerek kusur konan 3 küçük site |
+| Is the task done? | You write the success sign, the tool looks for it on the page |
+| Personas | Nermin and Mert. Lena comes later |
+| Use | A local screen that opens in the browser |
+| Measuring | 3 small sites with defects planted on purpose |
 
-Belgenin geri kalanı benim önerim. Onayın bunları da kapsar, istemediğini değiştirebiliriz.
+The rest of the document is my proposal. Your approval covers it too, and we can change whatever you do not want.
 
-## Nasıl kullanılır
+## How it is used
 
-1. Formu doldurursun: site adresi, görev (“1 mavi kupa sipariş et”) ve başarı işareti (“Siparişiniz alındı” yazısı ya da bir adres).
-2. Nermin ve Mert siteyi sırayla dener. Ekranda tarayıcı görüntüsünü ve o anki düşüncelerini izlersin.
-3. İkisi bitince denemeleri yan yana oynatır, bulguları okursun.
-4. Siteyi düzeltir, aynı görevi tek düğmeyle yeniden çalıştırırsın.
+1. You fill in the form: site address, task ("order 1 blue mug") and success sign (the text "Your order is placed", or an address).
+2. Nermin and Mert try the site one after the other. On the screen you watch the browser picture and what they are thinking.
+3. When both are done, you play the runs side by side and read the findings.
+4. You fix the site and run the same task again with one button.
 
-Kişiler sırayla çalışır, çünkü bilgisayarında aynı anda tek model rahat çalışır.
+The personas take turns, because your computer can comfortably run only one model at a time.
 
-## Yapay kişiler
+## Synthetic personas
 
-| Kişi | Kim | Aracın uyguladığı sınır |
+| Persona | Who | Limit enforced by the tool |
 | --- | --- | --- |
-| Nermin | 68 yaşında, az görüyor | Model ekran görüntüsünü bulanıklaştırılmış olarak alır |
-| Mert | Aceleci öğrenci | Adım hakkı Nermin’inkinden azdır |
+| Nermin | 68, low vision | The model gets a blurred screenshot |
+| Mert | A student in a hurry | Has fewer steps than Nermin |
 
-Sınırları modelden rica etmiyoruz, araç uyguluyor. Başlangıç değerleri Mert için 10, Nermin için 20 adım. Bulanıklık derecesini ve adım sayılarını ilk denemelerde ayarlayacağız.
+We do not ask the model to respect the limits, the tool enforces them. The starting values are 10 steps for Mert and 20 for Nermin. We will tune the blur and the step counts in the first runs.
 
-Bu kişiler gerçek insanların yerini tutmaz. Rapor bunu açıkça yazacak.
+These personas do not replace real people. The report will say so clearly.
 
-## Neye araç, neye model karar verir
+## What the tool decides and what the model decides
 
-10 turluk denemede model her turda ödeme sayfasına ulaştı, ama siparişi yalnızca 3 turda tamamladı. Başarısız 7 turun hepsinde “tamamladım” dedi. Bu yüzden ölçülebilen her şeye araç karar verir.
+In a trial of 10 runs the model reached the checkout page every time, but completed the order in only 3. In all 7 failed runs it said "I finished". So the tool decides everything that can be measured.
 
-| Araç ölçer | Model anlatır |
+| The tool measures | The model tells |
 | --- | --- |
-| Başarı işareti sayfada çıktı mı? | Şu an ne görüyor, ne düşünüyor? |
-| Tıklamadan sonra sayfa değişti mi? | Neye tıklamak ya da ne yazmak istiyor? |
-| Aynı yere kaç kez basıldı? | Neden zorlandı? |
-| Adım hakkı bitti mi? | Ne düzeltilebilir? |
+| Did the success sign appear on the page? | What does it see and think right now? |
+| Did the page change after the click? | What does it want to click or type? |
+| How often was the same place pressed? | Why did it struggle? |
+| Did the steps run out? | What could be fixed? |
 
-Başarı işareti görev başlamadan önce de sayfada varsa araç uyarır ve başka bir işaret ister.
+If the success sign is on the page before the task begins, the tool warns you and asks for another sign.
 
-## Bulgular
+## Findings
 
-Her bulguda ekran görüntüsü, kişinin o anki düşüncesi, sorunun yeri ve bir düzeltme önerisi olur. Üstünde iki etiketten biri yazar:
+Every finding has a screenshot, the persona's thought at that moment, the place of the problem and a suggested fix. It carries one of two labels:
 
-- **Ölçüldü:** Aracın kendisinin gördüğü sorun. Örnek: “Siparişi tamamla düğmesine 3 kez basıldı, sayfa hiç değişmedi.”
-- **Modelin yorumu:** Yalnızca modelin söylediği sorun. Yanlış olabilir.
+- **Measured:** a problem the tool saw itself. Example: "The Complete order button was pressed 3 times and the page never changed."
+- **Model's comment:** a problem that only the model reports. It can be wrong.
 
-Kişi bitirdiğini söylüyor ama başarı işareti yoksa bu da ölçülmüş bir bulgudur.
+If the persona says it is done but the success sign is missing, that is a measured finding too.
 
-## Model seçimi
+## Choice of model
 
-Varsayılan model Ollama’daki `qwen3-vl:8b`. Ücretsizdir ve ekran görüntüleri bilgisayarından çıkmaz.
+The default model is `qwen3-vl:8b` on Ollama. It is free, and the screenshots do not leave your computer.
 
-İstersen kendi API anahtarını bağlarsın. [Ollama](https://docs.ollama.com/api/openai-compatibility) ve [Gemini](https://ai.google.dev/gemini-api/docs/openai), OpenAI ile aynı istek biçimini görüntüyle birlikte destekliyor. Bu yüzden tek bağlantı kodu üçüne de yetmeli. Claude’u sonraya bırakıyorum.
+You can connect your own API key if you like. [Ollama](https://docs.ollama.com/api/openai-compatibility) and [Gemini](https://ai.google.dev/gemini-api/docs/openai) support the same request format as OpenAI, including pictures. So one piece of connection code should be enough for all three. I leave Claude for later.
 
-- Anahtar yalnızca bilgisayarındaki, Git’e eklenmeyen bir dosyada durur.
-- Dış bir model seçilince araç, ekran görüntülerinin o şirkete gideceğini söyler.
-- Denemediğimiz modellerin yanında “test edilmedi” yazar.
+- The key stays only in a file on your computer that is not added to Git.
+- When an outside model is chosen, the tool says that screenshots will go to that company.
+- Models we have not tried are marked "not tested".
 
-Denemede bir adım ortanca 15 saniye sürdü. Uzun düşünmeyen [`qwen3-vl:8b-instruct`](https://ollama.com/library/qwen3-vl:8b-instruct) sürümünü ilk iş olarak deneyeceğim. Daha hızlıysa ve en az o kadar iyi geziyorsa varsayılanı değiştirmeyi önereceğim.
+In the trial a step took 15 seconds in the median. The first thing I will try is [`qwen3-vl:8b-instruct`](https://ollama.com/library/qwen3-vl:8b-instruct), which does not think at length. If it is faster and navigates at least as well, I will suggest changing the default.
 
-## İsabet ölçümü
+## Measuring accuracy
 
-Üç küçük site yapacağım. Her birinin bir kusurlu, bir de düzgün hali olacak.
+I will make three small sites, each in a faulty and a clean version.
 
-| Site | Bilerek konan kusur | En çok kimi zorlamalı |
+| Site | Planted defect | Who it should trouble most |
 | --- | --- | --- |
-| Mağaza | Eksik bilgi varken düğme uyarı vermeden çalışmıyor | İkisini de |
-| Etkinlik kaydı | Önemli bilgi soluk ve küçük yazılmış | Nermin’i |
-| Randevu | Gereksiz uzun ve dolambaçlı adımlar | Mert’i |
+| Shop | With details missing, the button does not work and gives no warning | Both |
+| Event registration | Important information is pale and small | Nermin |
+| Appointment | Needlessly long and winding steps | Mert |
 
-- **İsabet:** Rapor, kusurlu sitede konan kusuru doğru yerde gösterdi.
-- **Yanlış alarm:** Rapor, düzgün sitede olmayan bir sorun gösterdi.
+- **Hit:** on the faulty site, the report showed the planted defect in the right place.
+- **False alarm:** on the clean site, the report showed a problem that is not there.
 
-Her kişi her hali 3 kez denerse toplam 36 tur eder. Tur başına 5 dakikayla yaklaşık 3 saat sürer. Sonuçları kötü çıksa da README’ye yazarız.
+If each persona tries each version 3 times, that makes 36 runs. At 5 minutes per run it takes about 3 hours. We write the results in the README even if they are bad.
 
-Üç site genel bir başarı iddiası için azdır. 10 site ve 5 arkadaşınla karşılaştırma sonraki aşamadır.
+Three sites are too few for a general claim of success. 10 sites and a comparison with 5 of your friends belong to the next stage.
 
-## Teknik yapı
+## Technical structure
 
-- **Dil:** Python. Yerel sunucu için FastAPI, tarayıcı için Playwright.
-- **Ekran:** FastAPI’nin sunduğu sade bir HTML ve JavaScript sayfası.
-- **Kayıt:** Her deneme kendi klasöründe durur: ekran görüntüleri ve adımların yazıldığı bir JSON dosyası.
-- **Testler:** Kaydedilmiş model cevaplarıyla çalışır. Böylece GitHub’da ücretsiz ve modelsiz koşar.
+- **Language:** Python. FastAPI for the local server, Playwright for the browser.
+- **Screen:** a plain HTML and JavaScript page served by FastAPI.
+- **Records:** every run has its own folder with the screenshots and a JSON file of the steps.
+- **Tests:** they work with recorded model answers, so they run on GitHub for free and without a model.
 
-Kod dört parçaya ayrılır: tarayıcıyı süren, modele soran, ölçümleri yapan ve ekranı gösteren.
+The code has four parts: one drives the browser, one asks the model, one measures and one shows the screen.
 
-## Güvenlik sınırları
+## Safety limits
 
-- Kişiler yalnızca girdiğin sitenin adresinde kalır, başka siteye geçemez.
-- Formlara yalnızca sahte bilgi yazılır.
-- Araç yalnızca kendi siten ya da denemeye iznin olan siteler içindir.
+- Personas stay on the address of the site you entered and cannot go to another site.
+- Only made-up details are typed into forms.
+- The tool is only for your own site or sites you have permission to test.
 
-## İlk sürümde olmayanlar
+## Not in the first version
 
-- Lena ve başka kişiler
-- Giriş yapılması gereken siteler ve gerçek ödeme
-- Arkadaşlarla karşılaştırma
-- Herkese açık tanıtım sayfası
+- Lena and other personas
+- Sites that need a login, and real payments
+- The comparison with friends
+- A public page to present the project
 
-## Yapım sırası
+## Order of building
 
-1. `qwen3-vl:8b-instruct` sürümünü mevcut deneme sitesinde karşılaştır.
-2. Tarayıcıyı süren ve ölçüm yapan kısmı testleriyle yaz.
-3. Nermin ve Mert’i ekle, sınırlarını ayarla.
-4. Yerel ekranı ve raporu yap.
-5. Üç siteyi kur, 36 turu çalıştır, sonuçları yaz.
-6. Kendi sitelerinden birinde dene.
+1. Compare `qwen3-vl:8b-instruct` on the existing trial site.
+2. Write the part that drives the browser and measures, with its tests.
+3. Add Nermin and Mert and tune their limits.
+4. Make the local screen and the report.
+5. Build the three sites, do the 36 runs, write down the results.
+6. Try it on one of your own sites.
 
-Deneme klasöründeki kod ürüne taşınmaz.
+The code in the trial folder is not carried over into the product.
 
-## Benzer projeler
+## Similar projects
 
-Fikir yeni değil. [UXAgent](https://arxiv.org/abs/2504.09407) ve ux-validate benzer işler yapıyor, README’de ikisini de anacağız. Stuckpoint’in farkı, ölçülen sorunu modelin yorumundan ayırması ve kendi isabetini yayınlaması olacak.
+The idea is not new. [UXAgent](https://arxiv.org/abs/2504.09407) and ux-validate do similar things, and the README will mention both. What sets Stuckpoint apart is that it separates measured problems from the model's comments and publishes its own accuracy.
