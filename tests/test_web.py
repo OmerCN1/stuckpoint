@@ -459,6 +459,78 @@ def test_the_report_shows_what_changed_since_the_earlier_run(screen, site, model
     assert screen.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def test_the_file_holds_only_what_the_report_shows(api, site, tmp_path):
+    run_id = api.post("/api/runs", json=order(site, task="Buy </script><script>window.hacked=1</script>")).json()["id"]
+    finished(api, run_id)
+    r = api.get(f"/api/runs/{run_id}/file")
+    assert r.status_code == 200 and r.headers["content-disposition"] == f'attachment; filename="stuckpoint-{run_id}.html"'
+    assert r.text.count("</script>") == 2 and "window.hacked=1</script>" not in r.text
+    data = json.loads(r.text.split('id="saved-report">')[1].split("</script>")[0])
+    assert data["comparison"] is None and data["run"]["task"].startswith("Buy </script>")
+    for person in data["run"]["personas"]:
+        assert not {"readable", "final_text", "model_message"} & set(person)
+        assert not {"hard_to_read", "doubtful_text", "controls", "error"} & set(person["steps"][0])
+    originals = list((tmp_path / "runs" / run_id).rglob("*.png"))
+    assert len(data["pictures"]) == len(originals)
+    assert len(data["images"]) == len({p.read_bytes() for p in originals}) < len(originals)  # each picture once
+    assert str(tmp_path) not in r.text
+
+
+def test_the_file_needs_a_run_that_has_ended(api, site, model):
+    assert api.get("/api/runs/20260101-000000-abcd/file").status_code == 404
+    model.hold.clear()
+    run_id = api.post("/api/runs", json=order(site)).json()["id"]
+    assert api.get(f"/api/runs/{run_id}/file").status_code == 409
+    api.post(f"/api/runs/{run_id}/stop")
+    finished(api, run_id)
+    model.hold.set()
+    assert api.get(f"/api/runs/{run_id}/file").status_code == 200
+    assert api.get(f"/api/runs/{run_id}/file?before=20260101-000000-abcd").status_code == 404
+
+
+def test_the_downloaded_report_works_on_its_own(screen, site, model, chromium, tmp_path):
+    model.name = "completed"
+    fill(screen, site, task="Sipariş ver <img src=x onerror=window.hacked=1>")
+    screen.get_by_role("heading", name="Findings").wait_for(timeout=40000)
+    site.changes["/checkout.html"] = REPAIR
+    time.sleep(1.1)  # the order of runs is known to the second
+    screen.get_by_role("button", name="Run again").click()
+    screen.get_by_role("region", name="What changed since the earlier run").wait_for(timeout=60000)
+    with screen.expect_download() as waiting:
+        screen.get_by_role("link", name="Download report").click()
+    path = tmp_path / waiting.value.suggested_filename
+    waiting.value.save_as(path)
+    assert path.suffix == ".html"
+
+    context = chromium.new_context(viewport={"width": 1440, "height": 900}, offline=True)
+    page, problems, asked = context.new_page(), [], []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.on("request", lambda r: asked.append(r.url) if not r.url.startswith(("file:", "data:")) else None)
+    page.goto(path.as_uri())
+    changes = page.get_by_role("region", name="What changed since the earlier run")
+    changes.wait_for()
+    said = page.locator("body").inner_text()
+    assert "1 gone" in said and "Compared with" in said and "do not replace real people" in said
+    assert "null" not in said and "undefined" not in said and "<img src=x onerror" in said
+    assert page.evaluate("window.hacked") is None
+    for name in ("Run again", "New run", "Download report", "Open it"):
+        assert page.get_by_text(name, exact=True).count() == 0
+    player = page.get_by_role("region", name="Nermin")
+    player.get_by_role("button", name="Next step").click()
+    assert "Step 2 of" in player.inner_text()
+    assert page.evaluate("""async () => {
+      const all = [...document.images];
+      await Promise.all(all.map(i => i.decode()));
+      return all.length > 4 && all.every(i => i.naturalWidth > 0);
+    }""")
+    page.screenshot(path=tmp_path / "saved.png", full_page=True)
+    page.set_viewport_size({"width": 400, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    context.close()
+    assert problems == [] and asked == []
+
+
 def marker_offset(page):
     """Where the marker's centre is on the picture, from 0 to 1000 as the model counts."""
     return page.evaluate("""() => {

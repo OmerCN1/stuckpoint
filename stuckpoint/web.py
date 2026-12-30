@@ -6,13 +6,14 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from stuckpoint.config import (
     BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
 )
+from stuckpoint.export import report_file
 from stuckpoint.model import ModelClient, ModelError, list_models
 from stuckpoint.personas import Persona
 from stuckpoint.runs import Busy, RunInput, RunManager, StartError, clean_input
@@ -181,6 +182,16 @@ def create_app(
     @app.get("/api/runs/{run_id}/comparison")
     def comparison(run_id: str, before: str | None = None):
         return runs.comparison(run_id, before) or JSONResponse({"error": "This run was not found."}, 404)
+
+    @app.get("/api/runs/{run_id}/file")
+    def one_file(run_id: str, before: str | None = None):
+        run, compared = runs.get(run_id), runs.comparison(run_id, before)
+        if not run or not compared:
+            return JSONResponse({"error": "This run was not found."}, 404)
+        if run["status"] == "running":
+            return JSONResponse({"error": "This run is still in progress. Wait for it to end."}, 409)
+        page = report_file(run, compared if compared["choices"] else None, runs.picture)
+        return HTMLResponse(page, headers={"Content-Disposition": f'attachment; filename="stuckpoint-{run_id}.html"'})
 
     @app.post("/api/runs/{run_id}/repeat")
     def repeat(run_id: str):
