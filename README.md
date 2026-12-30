@@ -27,6 +27,21 @@ Each finding carries a label:
 | Persona's mistake | The persona named one control and pressed somewhere else, or stopped too early |
 | Model's comment | Only the model says so, and it is often wrong. If it only calls the text small or pale, and the tool measured every page and found no such text, it is not counted as a finding: the report shows it apart, under “Not counted as findings” |
 
+### Before and after a fix
+
+Repair your site and press **Run again**. The new report then starts with what changed since the earlier run, and you can choose which run to compare with:
+
+| Group | Meaning |
+| --- | --- |
+| Gone | The tool looked at the same spot again and it was fine. A control was used again after the same steps on that page and responded, or the same words were on screen and are now readable. For problems of one persona, such as running out of steps: that persona reached the success sign this time |
+| Still there | The same problem came up again |
+| New in this run | Either it is new, or nobody came across it before |
+| Not seen again, but not proven | It did not come up, and nothing shows that it is fixed. The persona may have gone another way |
+
+The last group exists because a persona rarely does the same thing twice. In our practice shop, a persona that ticks the box first never meets the broken button, so finishing the task says nothing about it.
+
+Only runs with the same address, task, success sign, model and screen are compared, and only personas with the same limits. The model's comments and the personas' own mistakes are left out.
+
 ## Personas
 
 What makes a persona different is a limit that the tool enforces, not the description:
@@ -182,6 +197,7 @@ It also led to the comparison between what a persona names and what it hits. Rep
 ## Not tested yet
 
 - The accuracy of the current version, which is the first in English, including the two newest rules and the two newest sites, and more than one run per cell with Gemini
+- The comparison of two runs with a real model. In the tests it is tried with recorded answers and made-up steps
 - The check for page errors in a run with a real model that meets one: in the benchmark nobody pressed the failing button
 - The checks for page errors and hard-to-read text on a real website. Text over pictures and inside frames is not checked
 - Elif, the phone persona, Deniz, the persona without a mouse, and personas you make yourself. In the tests the keyboard gets through the clean version of nine practice sites, but there the steps are written by us and not chosen by a model
