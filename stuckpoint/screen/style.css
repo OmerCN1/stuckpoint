@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 400 16px/1.5 var(--body); }
-h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
 h2 { font-size: 22px; line-height: 1.25; font-weight: 700; }
@@ -121,6 +121,21 @@ form { display: grid; gap: 16px; }
 .stuck-line button:hover i { opacity: .7; }
 .stuck-line [aria-current] i, .stuck-line .stuck[aria-current] i { opacity: 1; }
 
+/* Before and after */
+.compared { background: var(--sheet); border-radius: 12px; padding: 24px; margin-bottom: 32px; display: grid; gap: 14px; }
+.compared .title-row { flex-wrap: wrap; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pick select { padding: 6px 10px; background: var(--sheet); border: 1.5px solid #8d98b5; border-radius: 8px; }
+.sum { font-size: 20px; font-weight: 600; }
+.endings { display: grid; gap: 4px; }
+.group { padding-top: 16px; border-top: 1px solid var(--line); }
+.problem { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 24px; padding: 16px 0; overflow-wrap: anywhere; }
+.problem h4 { margin: 8px 0 6px; font-size: 17px; line-height: 1.35; font-weight: 600; max-width: 60ch; }
+.pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.pictures .shot { border: 1px solid var(--line); }
+.pictures figcaption { font-size: 14px; text-align: center; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 .findings { margin-top: 44px; }
 .findings > h2 { font-size: 28px; }
 .findings > p { margin: 6px 0 22px; max-width: 70ch; }
@@ -142,7 +157,7 @@ form { display: grid; gap: 16px; }
 
 @media (max-width: 900px) {
   main, .top { padding-left: 18px; padding-right: 18px; }
-  .start, .live, .players, .finding, .people { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .start, .live, .players, .finding, .problem, .people { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .run-head { flex-direction: column; gap: 16px; }
 }
 @media (prefers-reduced-motion: no-preference) {

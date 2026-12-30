@@ -76,6 +76,7 @@ class Finding:
     note: str = ""  # what the tool measured about a comment
     spot: tuple[int, int] | None = None  # 0-1000, where to look in the screenshot
     set_aside: bool = False  # a comment that the tool's own measurement contradicts: shown, but not a finding
+    errors: tuple[str, ...] = ()  # of the page, when this finding is about them
 
 
 def _finding(kind: str, message: str, fix: str, step: StepRecord, place: str = "") -> Finding:
@@ -340,10 +341,10 @@ def _add_page_errors(findings: list[Finding], steps: list[StepRecord]) -> list[F
         if acted:
             when = f"When “{label}” was used" if label else f"At step {s.number}"
         silent = " The page showed the persona nothing." if acted and not s.result.changed else ""
-        findings.append(_finding(
+        findings.append(replace(_finding(
             "page_error", f"{when}, an error occurred: {said}.{silent}",
             "Open the error in the browser’s developer tools and fix it.", s, label,
-        ))
+        ), errors=tuple(texts)))
     return findings
 
 
@@ -360,14 +361,14 @@ def _find_hard_to_read(steps: list[StepRecord]) -> list[Finding]:
     more = f" and {len(texts) - TEXTS_SHOWN} more" if len(texts) > TEXTS_SHOWN else ""
     return [replace(_finding(
         "hard_to_read",
-        "Some text is hard to read: " + ", ".join(_look(t) for t, _ in texts[:TEXTS_SHOWN]) + more
+        "Some text is hard to read: " + ", ".join(look(t) for t, _ in texts[:TEXTS_SHOWN]) + more
         + ". This does not mean that the persona got stuck here.",
         "Make text at least 12 px. Contrast should be at least 4.5, or 3 for large text.",
         step, worst["text"],
     ), spot=(worst["x"], worst["y"]))]
 
 
-def _look(text: dict) -> str:
+def look(text: dict) -> str:
     how = [f"{text['px']:g} px"] if text["small"] else []
     how += [f"contrast {text['contrast']}"] if text["pale"] else []
     return f"“{text['text']}” ({', '.join(how)})"

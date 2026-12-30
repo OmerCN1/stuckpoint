@@ -61,6 +61,7 @@ def run_session(
         raise SignAlreadyPresent(sign.value)
     run_dir.mkdir(parents=True, exist_ok=True)
     steps: list[StepRecord] = []
+    readable: dict[str, dict] = {}  # per page, the texts that were easy to read and where they were seen
     outcome, failures, more = "step_limit", 0, {}
     while len(steps) < step_limit:
         number = len(steps) + 1
@@ -71,6 +72,8 @@ def run_session(
         text = {"hard_to_read": seen.get("hard"), "doubtful_text": seen.get("doubtful")}
         save(None, current={"number": number, "screenshot": name})
         url = driver.page.url
+        for t in seen.get("fine", ()):
+            readable.setdefault(url, {}).setdefault(t["text"], [number, t["x"], t["y"]])
         start = time.monotonic()
         try:
             action = parse_reply(ask(shot, steps))
@@ -105,8 +108,10 @@ def run_session(
             break
     (run_dir / FINAL).write_bytes(driver.screenshot())
     final_text = driver.check_text()
+    if final_text:
+        final_text = {k: v for k, v in final_text.items() if k != "fine"}
     findings = find_problems(steps, outcome)
-    save(outcome, findings, final_text=final_text, **more)
+    save(outcome, findings, final_text=final_text, readable=readable, **more)
     return SessionResult(outcome, steps, findings, final_text)
 
 
@@ -129,7 +134,7 @@ def run_persona(
     driver = BrowserDriver(browser, url, persona.identity, size, persona.mouse)
     try:
         about = {"persona": persona.name, "persona_id": persona.id, "description": persona.description,
-                 "blur": persona.blur, "url": url, "task": task,
+                 "blur": persona.blur, "mouse": persona.mouse, "url": url, "task": task,
                  "viewport": [size.width, size.height]}
         session = run_session(driver, ask, sign, persona.step_limit, run_dir, about)
     finally:

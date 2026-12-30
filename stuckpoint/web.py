@@ -178,6 +178,10 @@ def create_app(
         run = runs.get(run_id)
         return run or JSONResponse({"error": "This run was not found."}, 404)
 
+    @app.get("/api/runs/{run_id}/comparison")
+    def comparison(run_id: str, before: str | None = None):
+        return runs.comparison(run_id, before) or JSONResponse({"error": "This run was not found."}, 404)
+
     @app.post("/api/runs/{run_id}/repeat")
     def repeat(run_id: str):
         run = runs.get(run_id)

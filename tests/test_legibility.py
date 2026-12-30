@@ -26,6 +26,12 @@ def test_a_page_shown_zoomed_out_has_smaller_text(open_driver, site):
     assert "Normal yazı" in {t["text"] for t in check_text(page)["hard"]}
 
 
+def test_text_that_is_fine_is_named_with_its_place(open_driver, site):
+    fine = check_text(open_driver(site.url + "/text.html").page)["fine"]
+    assert [t["text"] for t in fine] == ["Normal yazı", "Büyük gri başlık", "Koyu üstünde beyaz"]
+    assert all(0 < t["x"] < 1000 and 0 < t["y"] < 1000 for t in fine)
+
+
 def test_text_that_cannot_be_judged_is_named(open_driver, site):
     page = open_driver(site.url + "/text.html").page
     assert check_text(page)["doubtful"] == ["Geçişli zemin", "Kapalı düğme"]
@@ -46,4 +52,6 @@ def test_text_that_cannot_be_judged_is_named(open_driver, site):
 def test_fields_frames_and_drawings_are_doubtful_but_not_reported(open_driver, site, html, doubtful):
     page = open_driver(site.url + "/text.html").page
     page.set_content(html)
-    assert check_text(page) == {"hard": [], "doubtful": doubtful}
+    found = check_text(page)
+    assert (found["hard"], found["doubtful"]) == ([], doubtful)
+    assert not {t["text"] for t in found["fine"]} & set(doubtful)

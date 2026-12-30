@@ -19,6 +19,7 @@ class Site:
     def __init__(self):
         self.hits = []
         self.redirect_to = None
+        self.changes = {}  # path: (old, new), to repair a page between two runs
         site = self
 
         class Handler(SimpleHTTPRequestHandler):
@@ -33,6 +34,15 @@ class Site:
                     self.send_response(302)
                     self.send_header("Location", site.redirect_to)
                     self.end_headers()
+                    return
+                if self.path in site.changes:
+                    page = (HERE / "site" / self.path[1:]).read_text(encoding="utf-8")
+                    old, new = site.changes[self.path]
+                    assert old in page
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(page.replace(old, new).encode())
                     return
                 super().do_GET()
 

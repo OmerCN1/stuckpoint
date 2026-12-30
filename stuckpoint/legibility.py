@@ -5,12 +5,13 @@ SMALL_PX = 12  # the size below which Lighthouse calls text hard to read
 CONTRAST = 4.5  # WCAG 2 AA
 LARGE_CONTRAST = 3  # the same, for text of 24 px, or 18.66 px in bold
 MOST = 20  # texts kept for one picture
+MOST_FINE = 200
 
 # Text over a picture or a gradient, faded text and disabled controls are not reported: their contrast
 # cannot be told from the styles, or is allowed to be low. Text of another frame is not looked at.
 # Such text goes to "doubtful" instead, as does small or pale text inside fields. A complaint about
 # text cannot be called unfounded while any of it is on screen.
-JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST]) => {
+JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST, MOST_FINE]) => {
   const canvas = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
   const rgba = colour => {
     canvas.clearRect(0, 0, 1, 1);
@@ -38,7 +39,7 @@ JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST]) => {
     }
     return layers.reduceRight((below, top) => over(top, below), [255, 255, 255]);
   };
-  const zoom = visualViewport.scale, found = [], doubtful = [];
+  const zoom = visualViewport.scale, found = [], doubtful = [], fine = [];
   const shown = text => /[\\p{L}\\p{N}]/u.test(text);
   const onTop = (e, x, y) => {
     let top = document.elementFromPoint(x, y);  // null outside the window
@@ -71,11 +72,12 @@ JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST]) => {
     const disabled = e.closest(':disabled,[aria-disabled=true]');
     // An SVG paints its text with "fill", which is not looked at.
     if (contrast === null || e instanceof SVGElement || disabled && (small || pale)) doubtful.push(text.slice(0, 80));
+    const spot = {x: Math.round(x / visualViewport.width * 1000), y: Math.round(y / visualViewport.height * 1000)};
+    if (!pale && !small && contrast !== null && !(e instanceof SVGElement)) fine.push({text: text.slice(0, 80), ...spot});
     if (disabled || !pale && !small) return;
     found.push({
       text: text.slice(0, 80), small, pale, px: Math.round(px * 10) / 10,
-      contrast: contrast === null ? null : Math.floor(contrast * 10) / 10,
-      x: Math.round(x / visualViewport.width * 1000), y: Math.round(y / visualViewport.height * 1000),
+      contrast: contrast === null ? null : Math.floor(contrast * 10) / 10, ...spot,
     });
   };
   // What a field or an <input> button shows is no text of the page, and the inside of a frame is not reached.
@@ -106,6 +108,7 @@ JS = """([SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST]) => {
   return {
     hard: found.sort((a, b) => (a.contrast ?? 21) - (b.contrast ?? 21)).slice(0, MOST),
     doubtful: [...new Set(doubtful)].slice(0, MOST),
+    fine: fine.slice(0, MOST_FINE),
   };
 }"""
 
@@ -114,8 +117,9 @@ def check_text(page: Page) -> dict | None:
     """The text now on screen. None if the page could not be read.
 
     hard: the small or pale texts, palest first. doubtful: texts that could not be judged.
+    fine: the texts that are neither small nor pale.
     """
     try:
-        return page.evaluate(JS, [SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST])
+        return page.evaluate(JS, [SMALL_PX, CONTRAST, LARGE_CONTRAST, MOST, MOST_FINE])
     except Error:  # the page was being replaced
         return None

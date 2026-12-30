@@ -416,6 +416,49 @@ def test_a_comment_the_measurement_contradicts_is_shown_apart(screen, site, mode
     assert findings.count() == 2 and "small and pale" not in " ".join(findings.all_inner_texts())
 
 
+REPAIR = ("if (filled && document.getElementById('terms').checked)", "if (filled)")
+
+
+def test_two_runs_of_the_same_input_are_compared(api, site, model):
+    model.name = "completed"
+    first = api.post("/api/runs", json=order(site, personas=["nermin"])).json()["id"]
+    finished(api, first)
+    assert api.get(f"/api/runs/{first}/comparison").json() == {"choices": []}
+    site.changes["/checkout.html"] = REPAIR
+    time.sleep(1.1)  # the order of runs is known to the second
+    second = api.post(f"/api/runs/{first}/repeat").json()["id"]
+    finished(api, second)
+    found = api.get(f"/api/runs/{second}/comparison").json()
+    assert found["before"] == first and [c["id"] for c in found["choices"]] == [first]
+    assert [(p["status"], p["place"]) for p in found["problems"]] == [("gone", "Siparişi tamamla")]
+    assert found == api.get(f"/api/runs/{second}/comparison?before={first}").json()
+    assert api.get(f"/api/runs/{first}/comparison?before={second}").json() == {"error": "This run was not found."}
+    assert api.get("/api/runs/20260101-000000-abcd/comparison").status_code == 404
+    other = finished(api, api.post("/api/runs", json=order(site, task="Başka", personas=["nermin"])).json()["id"])
+    assert api.get(f"/api/runs/{other['id']}/comparison").json() == {"choices": []}
+
+
+def test_the_report_shows_what_changed_since_the_earlier_run(screen, site, model):
+    model.name = "completed"
+    fill(screen, site)
+    screen.get_by_role("heading", name="Findings").wait_for(timeout=40000)
+    assert screen.get_by_text("What changed").count() == 0
+    site.changes["/checkout.html"] = REPAIR
+    screen.get_by_role("button", name="Run again").click()
+    changes = screen.get_by_role("region", name="What changed since the earlier run")
+    changes.wait_for(timeout=60000)
+    said = changes.inner_text()
+    assert "1 gone" in said and "Gone (1)" in said and "pressed" in said
+    assert "null" not in said and "undefined" not in said
+    for name in ("Before: the screen of Nermin", "After: the screen of Nermin"):
+        image = changes.get_by_role("img", name=name)
+        image.scroll_into_view_if_needed()
+        assert image.evaluate("async i => { await i.decode(); return i.naturalWidth; }") == 1280
+    assert changes.get_by_label("Compare with").locator("option").count() == 1
+    screen.set_viewport_size({"width": 400, "height": 800})
+    assert screen.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def marker_offset(page):
     """Where the marker's centre is on the picture, from 0 to 1000 as the model counts."""
     return page.evaluate("""() => {

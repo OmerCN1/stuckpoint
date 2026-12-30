@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Error, sync_playwright
 
 from stuckpoint.browser import SIZES, BrowserDriver, open_browser
+from stuckpoint.compare import comparable, compare_runs, same_input
 from stuckpoint.config import Settings
 from stuckpoint.measure import SuccessSign
 from stuckpoint.personas import USUAL, Persona
@@ -149,6 +150,27 @@ class RunManager:
             | {"outcomes": [{"persona": p["persona"], "outcome": p["outcome"]} for p in run["personas"]]}
             for run in runs if run
         ]
+
+    def comparison(self, run_id: str, before_id: str | None = None) -> dict | None:
+        """This run against an earlier one with the same input, the latest unless another is asked for.
+
+        `choices` is empty if there is none. None means that a run was not found.
+        """
+        run = self.get(run_id)
+        if not run:
+            return None
+        earlier = []
+        if run["status"] == "done":
+            names = sorted((p.name for p in self._folder.iterdir() if p.name < run_id), reverse=True)
+            earlier = [
+                r for r in map(self.get, names)
+                if r and r["status"] == "done" and same_input(r, run) and comparable(r, run)
+            ]
+        choices = [{"id": r["id"], "created": r["created"]} for r in earlier]
+        if before_id is None and not earlier:
+            return {"choices": []}
+        before = next((r for r in earlier if before_id in (None, r["id"])), None)
+        return before and {"choices": choices, "before": before["id"], **compare_runs(before, run)}
 
     def picture(self, run_id: str, persona: str, name: str) -> Path | None:
         if not (RUN_ID.fullmatch(run_id) and PERSONA_ID.fullmatch(persona) and PICTURE.fullmatch(name)):

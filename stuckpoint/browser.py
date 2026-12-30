@@ -152,6 +152,7 @@ class Target:
     editable: bool
     options: tuple[str, ...] = ()  # of a list: the browser draws them outside the screenshot
     beside: str = ""  # the control that was narrowly missed
+    twins: int = 0  # other controls on screen with the same name
 
 
 @dataclass(frozen=True)
@@ -292,7 +293,8 @@ class BrowserDriver:
             selected = action.kind == "type" and action.x == action.y == 0
             found = self.page.evaluate(TARGET_JS, [x, y, selected])
             hints, controls, text = (found.pop(k) if found else None for k in ("hints", "controls", "text"))
-            target = Target(**{**found, "options": tuple(found["options"])}) if found else None
+            target = Target(**{**found, "options": tuple(found["options"]),
+                               "twins": max(0, controls.count(found["label"]) - 1)}) if found else None
             if target:
                 intent, wanted = compare(action.thought, target.label, text, controls)
             if not selected and not self._mouse:
