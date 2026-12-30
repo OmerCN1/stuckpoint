@@ -536,6 +536,65 @@ function describe(step) {
   return [el('strong', {}, actionLine(step, ACTIONS)), el('br'), step.thought, extra ? el('br') : '', extra];
 }
 
+// ---- Before and after
+
+const GROUPS = {
+  gone: ['Gone', 'The tool looked at the same spot again, and this time it was fine.'],
+  still: ['Still there', ''],
+  new: ['New in this run', 'Either it is new, or nobody came across it before.'],
+  unproven: ['Not seen again, but not proven', 'These did not come up this time. That alone does not mean they are fixed.'],
+};
+
+// Fills `place` with what changed since an earlier run of the same task, if there is one.
+async function comparison(run, place, turn, before) {
+  let found;
+  try {
+    found = await call(`api/runs/${run.id}/comparison` + (before ? `?before=${before}` : ''));
+  } catch (e) {
+    if (turn === visit) place.replaceChildren(alertBox(e.message));
+    return;
+  }
+  if (turn !== visit || !found.choices.length) return;
+  const pick = el('select', {id: 'before', onchange: async () => {
+    await comparison(run, place, turn, pick.value);
+    place.querySelector('select')?.focus();
+  }}, found.choices.map(c => el('option', {value: c.id}, when(c.created))));
+  pick.value = found.before;
+  const groups = Object.entries(GROUPS).map(([status, words]) => [words, found.problems.filter(p => p.status === status)]);
+  const [gone, still, fresh, unproven] = groups.map(([, list]) => list.length);
+  const ending = side => `${OUTCOMES[side.outcome] ?? 'Cut off'}, ${side.steps} ${side.steps === 1 ? 'step' : 'steps'}`;
+  place.replaceChildren(el('section', {class: 'compared', 'aria-labelledby': 'compared-title'},
+    el('div', {class: 'title-row'}, el('h2', {id: 'compared-title'}, 'What changed since the earlier run'),
+      el('div', {class: 'pick'}, el('label', {for: 'before'}, 'Compare with'), pick, el('a', {href: '#/run/' + found.before}, 'Open it'))),
+    el('p', {class: 'sum'}, found.problems.length
+      ? `${gone} gone, ${still} still there, ${fresh} new` + (unproven ? `, ${unproven} not proven either way` : '')
+      : 'Neither run has a finding to compare.'),
+    el('ul', {class: 'endings'}, found.people.map(p => colour(el('li', {}, el('strong', {class: 'who'}, p.persona), ' ',
+      el('span', {}, ending(p.before)), el('span', {'aria-hidden': 'true'}, ' → '), el('span', {class: 'unseen'}, ', now: '),
+      el('strong', {}, ending(p.after))), p.persona_id))),
+    found.left_out.length ? el('p', {class: 'quiet'}, `Not compared: ${found.left_out.join(', ')}. Only personas that took part in both runs with the same limits are.`) : null,
+    groups.filter(([, list]) => list.length).map(([[title, note], list]) => el('section', {class: 'group'},
+      el('h3', {}, `${title} (${list.length})`), note ? el('p', {class: 'quiet'}, note) : null,
+      el('ul', {}, list.map(p => problem(run, found.before, p))))),
+    el('p', {class: 'quiet'}, 'Model’s comments and personas’ own mistakes are not compared. Each persona tried once in each run and may take another way next time, so run it again before you rely on this.')));
+}
+
+function problem(run, before, p) {
+  const shot = (id, side, title) => {
+    if (!side) return null;
+    const [w, h] = viewport(side), frame = shotFrame(side,
+      el('img', {alt: `${title}: the screen of ${side.persona}`, src: `runs/${id}/${side.persona_id}/${side.screenshot}`}),
+      side.spot ? marker({x: side.spot[0], y: side.spot[1]}, 'press') : null);
+    if (h > w) frame.style.maxWidth = '130px';
+    return el('figure', {}, frame, el('figcaption', {class: 'quiet'}, title));
+  };
+  return el('li', {class: 'problem'},
+    el('div', {class: 'pictures'}, shot(before, p.before, 'Before'), shot(run.id, p.after, p.before ? 'After' : 'Now')),
+    el('div', {}, el('p', {}, tagOf(p), el('strong', {}, p.who.join(', '))),
+      el('h4', {}, p.message), p.why ? el('p', {}, p.why) : null,
+      el('p', {class: 'quiet break'}, `Page: ${p.page}`)));
+}
+
 function report(run, turn) {
   const errors = el('div');
   const again = el('button', {class: 'button', type: 'button', onclick: async () => {
@@ -572,8 +631,10 @@ function report(run, turn) {
   const findings = people.flatMap((p, i) => p.findings.filter(f => !f.set_aside).map(f => finding(run, p, f, players[i])));
   const aside = people.flatMap(p => p.findings.filter(f => f.set_aside).map(f => setAside(p, f)));
   const complete = run.status === 'done';
+  const changes = el('div');
   show(heading(run, again), errors,
     status ? el('p', {class: 'message note', role: 'status'}, status) : null,
+    changes,
     ...(players.length ? [
       el('div', {class: 'together'}, play,
         blurred ? el('label', {}, eyes, 'Blur the picture as the persona with low vision sees it') : null),
@@ -588,6 +649,7 @@ function report(run, turn) {
         el('ul', {}, aside)) : null,
     ] : []),
     el('p', {class: 'limits quiet'}, LIMITS));
+  if (complete) comparison(run, changes, turn);
 }
 
 function tagOf(f) {
