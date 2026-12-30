@@ -1,6 +1,8 @@
 // Everything from sites and the model goes in as text, never as HTML.
 const view = document.getElementById('view');
 const newLink = document.querySelector('.new-link');
+// In a downloaded report the run and its pictures are inside the page, and there is no server (see export.py).
+const saved = JSON.parse(document.getElementById('saved-report')?.textContent ?? 'null');
 const LIMITS = 'These personas are synthetic and do not replace real people. Check the findings yourself.';
 const COLOURS = {nermin: '#7b3f98', mert: '#0f6f86', elif: '#3f6b1f', deniz: '#8a4b12'};
 const OTHER_COLOURS = ['#9a4a00', '#2f56b0', '#a02c5c', '#5b5b1a', '#4b4f9e'];
@@ -388,7 +390,8 @@ function heading(run, ...actions) {
     el('div', {class: 'actions'}, actions));
 }
 
-const picture = (run, person, name) => `runs/${run.id}/${idOf(person)}/${name}`;
+const source = path => saved ? saved.images[saved.pictures[path]] ?? '' : path;
+const picture = (run, person, name) => source(`runs/${run.id}/${idOf(person)}/${name}`);
 
 // The heading and its stop button stay in place; only the returned part is redrawn.
 function liveFrame(run) {
@@ -546,17 +549,19 @@ const GROUPS = {
 };
 
 // Fills `place` with what changed since an earlier run of the same task, if there is one.
-async function comparison(run, place, turn, before) {
+// `picked` hears which run that is.
+async function comparison(run, place, turn, picked, before) {
   let found;
   try {
-    found = await call(`api/runs/${run.id}/comparison` + (before ? `?before=${before}` : ''));
+    found = saved ? saved.comparison : await call(`api/runs/${run.id}/comparison` + (before ? `?before=${before}` : ''));
   } catch (e) {
     if (turn === visit) place.replaceChildren(alertBox(e.message));
     return;
   }
-  if (turn !== visit || !found.choices.length) return;
+  if (turn !== visit || !found?.choices.length) return;
+  picked(found.before);
   const pick = el('select', {id: 'before', onchange: async () => {
-    await comparison(run, place, turn, pick.value);
+    await comparison(run, place, turn, picked, pick.value);
     place.querySelector('select')?.focus();
   }}, found.choices.map(c => el('option', {value: c.id}, when(c.created))));
   pick.value = found.before;
@@ -565,7 +570,8 @@ async function comparison(run, place, turn, before) {
   const ending = side => `${OUTCOMES[side.outcome] ?? 'Cut off'}, ${side.steps} ${side.steps === 1 ? 'step' : 'steps'}`;
   place.replaceChildren(el('section', {class: 'compared', 'aria-labelledby': 'compared-title'},
     el('div', {class: 'title-row'}, el('h2', {id: 'compared-title'}, 'What changed since the earlier run'),
-      el('div', {class: 'pick'}, el('label', {for: 'before'}, 'Compare with'), pick, el('a', {href: '#/run/' + found.before}, 'Open it'))),
+      saved ? el('p', {class: 'quiet'}, `Compared with ${pick.selectedOptions[0].text}`)
+        : el('div', {class: 'pick'}, el('label', {for: 'before'}, 'Compare with'), pick, el('a', {href: '#/run/' + found.before}, 'Open it'))),
     el('p', {class: 'sum'}, found.problems.length
       ? `${gone} gone, ${still} still there, ${fresh} new` + (unproven ? `, ${unproven} not proven either way` : '')
       : 'Neither run has a finding to compare.'),
@@ -583,7 +589,7 @@ function problem(run, before, p) {
   const shot = (id, side, title) => {
     if (!side) return null;
     const [w, h] = viewport(side), frame = shotFrame(side,
-      el('img', {alt: `${title}: the screen of ${side.persona}`, src: `runs/${id}/${side.persona_id}/${side.screenshot}`}),
+      el('img', {alt: `${title}: the screen of ${side.persona}`, src: source(`runs/${id}/${side.persona_id}/${side.screenshot}`)}),
       side.spot ? marker({x: side.spot[0], y: side.spot[1]}, 'press') : null);
     if (h > w) frame.style.maxWidth = '130px';
     return el('figure', {}, frame, el('figcaption', {class: 'quiet'}, title));
@@ -609,6 +615,8 @@ function report(run, turn) {
     }
   }}, 'Run again');
   const people = run.personas.filter(p => p.steps.length);
+  const file = `api/runs/${run.id}/file`;
+  const download = el('a', {class: 'button plain', href: file, download: ''}, 'Download report');
   const players = people.map(p => player(run, p));
   const status = run.status === 'stopped' ? 'The run was stopped. You can see what happened up to that point.' : run.error;
 
@@ -632,7 +640,9 @@ function report(run, turn) {
   const aside = people.flatMap(p => p.findings.filter(f => f.set_aside).map(f => setAside(p, f)));
   const complete = run.status === 'done';
   const changes = el('div');
-  show(heading(run, again), errors,
+  show(saved ? heading(run) : heading(run, people.length ? download : null, again), errors,
+    saved || !people.length ? null : el('p', {class: 'quiet download-note'},
+      'The report downloads as one file that opens in any browser. It holds every screenshot of this run, so look through it before you send it to anyone.'),
     status ? el('p', {class: 'message note', role: 'status'}, status) : null,
     changes,
     ...(players.length ? [
@@ -648,8 +658,8 @@ function report(run, turn) {
         el('p', {}, 'Here the persona called the text small or pale, and the tool’s own measurement says otherwise.'),
         el('ul', {}, aside)) : null,
     ] : []),
-    el('p', {class: 'limits quiet'}, LIMITS));
-  if (complete) comparison(run, changes, turn);
+    el('p', {class: 'limits quiet'}, LIMITS, saved ? [' Made with ', el('a', {href: 'https://github.com/OmerCN1/stuckpoint'}, 'Stuckpoint'), '.'] : null));
+  if (complete) comparison(run, changes, turn, before => { download.href = `${file}?before=${before}`; });
 }
 
 function tagOf(f) {
@@ -703,5 +713,9 @@ function open() {
   if (location.hash === '#/personas') personasPage(turn);
   else run ? runPage(run[1], turn) : startPage(turn);
 }
-addEventListener('hashchange', open);
-open();
+if (saved) {
+  report(saved.run, visit);
+} else {
+  addEventListener('hashchange', open);
+  open();
+}

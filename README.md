@@ -42,6 +42,12 @@ The last group exists because a persona rarely does the same thing twice. In our
 
 Only runs with the same address, task, success sign, model and screen are compared, and only personas with the same limits. The model's comments and the personas' own mistakes are left out.
 
+### Send the report to someone
+
+Press **Download report** to get the report as one HTML file, comparison included. It opens in any browser, without Stuckpoint and without the internet, and the runs can still be replayed step by step. Nothing is uploaded: you decide who gets the file.
+
+It holds every screenshot of the run, the site's address and what the personas typed. Look through it before you send it.
+
 ## Personas
 
 What makes a persona different is a limit that the tool enforces, not the description:
