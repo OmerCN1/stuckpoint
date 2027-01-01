@@ -111,7 +111,7 @@ def run_session(
     if final_text:
         final_text = {k: v for k, v in final_text.items() if k != "fine"}
     findings = find_problems(steps, outcome)
-    save(outcome, findings, final_text=final_text, readable=readable, **more)
+    save(outcome, findings, final_text=final_text, readable=readable, controls=driver.coverage.saved(), **more)
     return SessionResult(outcome, steps, findings, final_text)
 
 

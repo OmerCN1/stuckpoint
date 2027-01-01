@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Controls</title>
+<style>
+  body { margin: 0; height: 2000px; font: 16px sans-serif; }
+  .at { position: absolute; left: 50px; width: 200px; height: 30px; }
+  .closed { height: 0; overflow: hidden; }
+</style>
+<button class="at" style="top:20px" id="cart" onclick="this.textContent = 'Cart (1)'">Cart (0)</button>
+<button class="at" style="top:70px">Choose</button>
+<button class="at" style="top:120px">Choose</button>
+<label class="at" style="top:170px"><input type="checkbox" style="opacity:0">Terms</label>
+<a class="at" style="top:220px" href="/controls.html?second">Second page</a>
+<a class="at" style="top:270px" href="https://example.com/">Partner</a>
+<button class="at" style="top:320px" disabled>Pay</button>
+<div class="at" style="top:370px; cursor:pointer"><b>Card</b></div>
+<select class="at" style="top:420px" aria-label="Colour"><option>Red</option><option>Blue</option></select>
+<input class="at" style="top:470px" placeholder="Name" value="typed">
+<iframe class="at" style="top:520px" title="Map" srcdoc="<button>Inside</button>"></iframe>
+<button class="at" style="top:570px"></button>
+<div class="at" style="top:600px" id="host"></div>
+<button class="at" style="top:650px">19:00</button>
+<button class="at" style="top:680px">20:00</button>
+<button class="at" style="top:1500px">Far down</button>
+<button class="at" style="top:70px; display:none">Hidden</button>
+<a class="at" style="left:-900px" href="#main">Skip to content</a>
+<div class="closed"><button>In a closed part</button></div>
+<script>
+  document.getElementById('host').attachShadow({mode: 'open'}).innerHTML = '<button>In a component</button>';
+</script>
+</html>
