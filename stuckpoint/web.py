@@ -16,7 +16,9 @@ from stuckpoint.config import (
 from stuckpoint.export import report_file
 from stuckpoint.model import ModelClient, ModelError, list_models
 from stuckpoint.personas import Persona
-from stuckpoint.runs import Busy, RunInput, RunManager, StartError, clean_input
+from stuckpoint.runs import (
+    Busy, RunInput, RunManager, StartError, choose_model, clean_input, config_problem, ollama_url,
+)
 from stuckpoint.store import FIELDS, PERSONAS_FILE, PersonaError, PersonaStore
 from stuckpoint.usage import Usage
 
@@ -64,9 +66,7 @@ def create_app(
 
     @app.exception_handler(ConfigError)
     def config_error(_, e):
-        about_key = "Gemini key" in str(e) or key_file.name in str(e)
-        text = str(e) if about_key else f"The settings file could not be read ({settings_file.name}): {e}"
-        return JSONResponse({"error": text}, 400)
+        return JSONResponse({"error": config_problem(e, settings_file, key_file)}, 400)
 
     @app.exception_handler(ModelError)
     def model_error(_, e):
@@ -80,26 +80,8 @@ def create_app(
     def busy(_, e):
         return JSONResponse({"error": "Another run is in progress. Wait for it to end, or stop it."}, 409)
 
-    def ollama_url(own: Settings) -> str:
-        return own.base_url if own.provider == "ollama" else BASE_URLS["ollama"]
-
     def pick(given: RunInput | ModelChoice) -> Settings:
-        own = load_settings(settings_file, key_file)
-        if (given.provider, given.model) == (own.provider, own.model):
-            chosen = own
-        elif given.provider == "ollama":
-            chosen = Settings("ollama", given.model, ollama_url(own))
-        elif given.provider == "gemini" and given.model in GEMINI:
-            chosen = Settings("gemini", given.model, BASE_URLS["gemini"], read_gemini_key(key_file))
-        else:
-            raise StartError(f"This model is not in the settings file ({settings_file.name}).")
-        if chosen.provider == "ollama":
-            found = find_models(chosen.base_url)
-            if found is None:
-                raise StartError("Ollama is not running. Open the Ollama app and try again.")
-            if chosen.model not in found:
-                raise StartError(f"The model is not on your computer. Run this in the terminal: ollama pull {chosen.model}")
-        return chosen
+        return choose_model(given.provider, given.model, settings_file, key_file, find_models)
 
     def begin(given: RunInput):
         given = clean_input(given)
