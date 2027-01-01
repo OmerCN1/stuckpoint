@@ -28,7 +28,7 @@ RUN_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 PERSONA_ID = re.compile(r"[a-z]+|p-[0-9a-f]{8}")
 MOST_PERSONAS = 6
 PICTURE = re.compile(r"(step-\d{2,3}|final)\.png")
-CUT_OFF = "This run was cut off because Stuckpoint was closed."
+CUT_OFF = "This run was cut off because Stuckpoint was closed, or it is still going in a terminal."
 
 log = logging.getLogger("stuckpoint")
 
@@ -151,6 +151,14 @@ class RunManager:
         run.stop.set()
         return True
 
+    def wait(self, run_id: str, seconds: float) -> bool:
+        """Whether the run is over and its browser closed, after waiting this long at most."""
+        run = self._active
+        if run and run.id == run_id:
+            run.thread.join(seconds)
+            return not run.thread.is_alive()
+        return True
+
     def get(self, run_id: str) -> dict | None:
         """The run with everything its personas have done so far."""
         if not RUN_ID.fullmatch(run_id):
@@ -234,6 +242,9 @@ class _ActiveRun:
         except StartError as e:
             self.start_error = str(e)
         except Exception as e:
+            # Ctrl+C in a terminal also ends the browser, perhaps a moment before the stop is known here.
+            if self.checked.is_set() and self.stop.wait(1):
+                return self._save("stopped")
             log.exception("run %s failed", self.id)
             if self.checked.is_set():
                 self._save("failed", "The run was cut off: the browser or the site did not respond.")

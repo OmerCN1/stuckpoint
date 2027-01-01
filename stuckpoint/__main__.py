@@ -1,22 +1,31 @@
-"""Start the local screen: `uv run stuckpoint`."""
+"""`uv run stuckpoint` starts the local screen, `uv run stuckpoint run` tries a task without it."""
 import argparse
 import logging
+import sys
 import threading
 import webbrowser
 from pathlib import Path
 
 import uvicorn
 
+from stuckpoint import terminal
 from stuckpoint.web import create_app
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="stuckpoint", description="Lets synthetic personas try your site.")
+    parser = argparse.ArgumentParser(
+        prog="stuckpoint", description="Lets synthetic personas try your site. Without a command, it opens the screen.",
+    )
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true", help="do not open the screen by itself")
+    terminal.add_command(parser.add_subparsers(dest="command", metavar="COMMAND"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    if args.command == "run":
+        for stream in (sys.stdout, sys.stderr):  # Windows may pick an encoding without the site's letters
+            stream.reconfigure(encoding="utf-8")
+        raise SystemExit(terminal.run(args))
     address = f"http://127.0.0.1:{args.port}"
     print(f"Stuckpoint: {address}  (press Ctrl+C to stop)")
     if not args.no_browser:
