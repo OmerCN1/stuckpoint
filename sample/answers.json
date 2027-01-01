@@ -1,0 +1,25 @@
+{
+ "site": "restaurant",
+ "model": "gemini-3.5-flash-lite",
+ "personas": {
+  "nermin": [
+   "{\n  \"thought\": \"I need to book a table for 2 tonight, but I can only see a picture of the harbour and no booking options yet. I will scroll down to see the form.\",\n  \"action\": \"scroll_down\",\n  \"text\": \"\",\n  \"point\": [0, 0]\n}",
+   "{\n  \"thought\": \"I can see the available times for two people, and 19:00 is the earliest. I will click on it.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [607, 197]\n}",
+   "{\n  \"thought\": \"I have selected 19:00, now I need to click the Book table button to confirm.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [676, 215]\n}",
+   "{\n  \"thought\": \"I can see the Book table button clearly now after scrolling and selecting 19:00, so I will click it to finish the booking.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [678, 209]\n}",
+   "{\n  \"thought\": \"I have selected 19:00 and now I am clicking the Book table button to complete the reservation.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [679, 211]\n}",
+   "{\n  \"thought\": \"I already tried clicking the book table button multiple times without any changes, so I will give up.\",\n  \"action\": \"give_up\",\n  \"text\": \"\",\n  \"point\": [0, 0]\n}",
+   "{\n  \"struggled\": true,\n  \"why\": \"The notification telling me that 19:00 was just taken appeared outside my view below the screen, so I did not know why my clicks were not working.\",\n  \"fix\": \"Scroll the page automatically to show warning messages when an action fails.\"\n}"
+  ],
+  "mert": [
+   "{\n  \"thought\": \"I need to book a table, but I don't see any booking options yet. Let me scroll down.\",\n  \"action\": \"scroll_down\",\n  \"text\": \"\",\n  \"point\": [0, 0]\n}",
+   "{\n  \"thought\": \"I need the earliest time for two, which is 19:00, and then I will click 'Book table'.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [608, 197]\n}",
+   "{\n  \"thought\": \"I need to click Book table to finish the booking.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [679, 212]\n}",
+   "{\n  \"thought\": \"I selected 19:00 and now I need to click 'Book table' to complete the booking.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [678, 209]\n}",
+   "{\n  \"thought\": \"I need to click Book table to finish the booking.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [678, 206]\n}",
+   "{\n  \"thought\": \"I already selected 19:00 and tried clicking book table, but it's stuck. Let me try clicking book table again.\",\n  \"action\": \"click\",\n  \"text\": \"\",\n  \"point\": [679, 212]\n}",
+   "{\n  \"thought\": \"The booking page is stuck or not responding properly, but maybe I need to click book table again or it failed. Let me give up since it's looping.\",\n  \"action\": \"give_up\",\n  \"text\": \"\",\n  \"point\": [0, 0]\n}",
+   "{\n  \"struggled\": true,\n  \"why\": \"The site did not show me the error message when 19:00 was taken, so I got stuck clicking the button repeatedly.\",\n  \"fix\": \"Scroll the error message into view or pop it up clearly when a time slot becomes unavailable.\"\n}"
+  ]
+ }
+}
