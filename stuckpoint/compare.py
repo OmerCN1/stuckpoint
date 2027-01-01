@@ -4,11 +4,9 @@ A problem that does not come up again is not proof of a fix. The persona may sim
 way. So "gone" needs something the tool saw in the later run, and everything else is "unproven".
 Works on the saved logs. No model is asked.
 """
-from urllib.parse import urlsplit
-
 from stuckpoint.keyboard import NOT_PRESSED, REACHED
 from stuckpoint.measure import CONTROLS_SHOWN, MEASURED, look
-from stuckpoint.text import fold
+from stuckpoint.text import fold, page_of
 
 GONE, STILL, NEW, UNPROVEN = "gone", "still", "new", "unproven"
 SAME_INPUT = ("url", "task", "sign", "provider", "model", "size")
@@ -81,12 +79,6 @@ def _limits(log: dict) -> tuple:
     return *_kit(log), log.get("blur"), log["step_limit"]
 
 
-def _page(url: str) -> str:
-    parts = urlsplit(url)
-    route = "#" + parts.fragment if parts.fragment.startswith(("/", "!")) else ""
-    return parts.path + (f"?{parts.query}" if parts.query else "") + route
-
-
 def _step(log: dict, f: dict) -> dict:
     return log["steps"][f["step"] - 1]
 
@@ -103,10 +95,10 @@ def _name(step: dict) -> str:
 def _key(log: dict, f: dict) -> tuple:
     spot = _name(_step(log, f)) if f["kind"] in SPOTS else ""
     if f["kind"] == "page_error":
-        return "page_error", _kit(log), _page(f["url"]), f["errors"][0], spot if f["place"] else ""
+        return "page_error", _kit(log), page_of(f["url"]), f["errors"][0], spot if f["place"] else ""
     who = _id(log) if f["kind"] in PERSONAL else ""
     # Running out of steps can happen on any page and is still the same problem.
-    page = "" if f["kind"] == "step_limit" else _page(f["url"])
+    page = "" if f["kind"] == "step_limit" else page_of(f["url"])
     return f["kind"], _kit(log), page, spot, who
 
 
@@ -172,7 +164,7 @@ def _opened_again(f: dict, later: list[dict]) -> tuple[bool, str, dict | None]:
         return False, "The same error came up in another place.", None
     for p in later:
         for s in p["steps"]:
-            if s["result"] and _page(s["url"]) == _page(f["url"]):
+            if s["result"] and page_of(s["url"]) == page_of(f["url"]):
                 return True, "The page was opened again without this error.", _picture_of(p, s)
     return False, "Nobody opened this page this time.", None
 
@@ -181,7 +173,7 @@ def _used_again(log: dict, f: dict, later: list[dict]) -> tuple[bool, str, dict 
     """The same control, used after the same steps on that page: anything else may have hidden the problem."""
     name, kind = _name(_step(log, f)), _step(log, f)["kind"]
     first = next(s for s in log["steps"] if s is _step(log, f) or (
-        s["kind"] == kind and _page(s["url"]) == _page(f["url"]) and _name(s) == name))
+        s["kind"] == kind and page_of(s["url"]) == page_of(f["url"]) and _name(s) == name))
     uses = _uses(later, f, name, kind)
     if not uses:
         return False, "Nobody used this control this time.", None
@@ -209,7 +201,7 @@ def _uses(logs: list[dict], f: dict, name: str, kind: str | None) -> list[tuple[
     """The steps that used this control. With no kind given, attempts that never got there count too."""
     return [
         (p, s) for p in logs for s in p["steps"]
-        if s["result"] and name and _name(s) == name and _page(s["url"]) == _page(f["url"])
+        if s["result"] and name and _name(s) == name and page_of(s["url"]) == page_of(f["url"])
         and (kind is None or s["kind"] == kind and s["result"].get("reach") not in NOT_PRESSED)
     ]
 
@@ -219,7 +211,7 @@ def _done_until(log: dict, step: dict, name: str) -> set[tuple]:
     done = set()
     for s in log["steps"][:step["number"] - 1]:
         r = s["result"]
-        if not r or _page(s["url"]) != _page(step["url"]) or _name(s) == name:
+        if not r or page_of(s["url"]) != page_of(step["url"]) or _name(s) == name:
             continue
         if s["kind"] == "type" and r["typed"]:
             done.add(("type", _name(s), fold(r["typed"])))
@@ -287,7 +279,7 @@ def _hard(logs: list[dict]) -> dict[tuple, tuple[dict, dict, dict]]:
     for p in logs:
         for s in p["steps"]:
             for t in s.get("hard_to_read") or ():
-                found.setdefault((_page(s["url"]), t["text"]), (p, t, s))
+                found.setdefault((page_of(s["url"]), t["text"]), (p, t, s))
     return found
 
 
@@ -297,7 +289,7 @@ def _readable(logs: list[dict]) -> dict[tuple, tuple[dict, list[int]]]:
         for url, texts in p.get("readable", {}).items():
             for text, where in texts.items():
                 if where[0] <= len(p["steps"]):  # a run can be cut off while the model thinks
-                    found.setdefault((_page(url), text), (p, where))
+                    found.setdefault((page_of(url), text), (p, where))
     return found
 
 
@@ -322,4 +314,4 @@ def _picture_of(log: dict, step: dict | None, later: int = 0, spot: list[int] | 
 
 def _entry(status: str, f: dict, why: str, before: dict | None, after: dict | None, who: list[str]) -> dict:
     return {"status": status, "label": f["label"], "message": f["message"], "place": f["place"],
-            "page": _page(f["url"]) or "/", "fix": f["fix"], "why": why, "who": who, "before": before, "after": after}
+            "page": page_of(f["url"]) or "/", "fix": f["fix"], "why": why, "who": who, "before": before, "after": after}
