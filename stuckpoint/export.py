@@ -9,12 +9,14 @@ from pathlib import Path
 
 from PIL import Image
 
+from stuckpoint.compare import folder_of
+
 SCREEN = Path(__file__).parent / "screen"
 QUALITY = 85  # small text stays readable, at a fraction of the size of the PNG
 
 # Only what the report shows goes into a file that is made to be passed on.
-RUN = ("id", "url", "task", "sign", "model", "size", "status", "created", "error", "untried")
-PERSONA = ("persona", "persona_id", "description", "blur", "viewport", "step_limit", "outcome", "findings")
+RUN = ("id", "url", "task", "sign", "model", "size", "status", "created", "error", "tries", "repeated", "untried")
+PERSONA = ("persona", "persona_id", "try", "folder", "description", "blur", "viewport", "step_limit", "outcome", "findings")
 STEP = ("number", "kind", "thought", "url", "result", "screenshot", "text", "x", "y")
 
 PAGE = """<!doctype html>
@@ -39,7 +41,7 @@ PAGE = """<!doctype html>
 
 
 def report_file(run: dict, comparison: dict | None, find_picture: Callable[[str, str, str], Path | None]) -> str:
-    """`find_picture` takes a run, a persona and a file name, like the address of a picture on the screen."""
+    """`find_picture` takes a run, the folder of a try and a file name, like the address of a picture on the screen."""
     pictures, images = _pictures(_shown_pictures(run, comparison), find_picture)
     data = {"run": _only_shown(run), "comparison": comparison, "pictures": pictures, "images": images}
     style, script = ((SCREEN / name).read_text(encoding="utf-8") for name in ("style.css", "app.js"))
@@ -68,12 +70,12 @@ def _shown_pictures(run: dict, comparison: dict | None) -> set[tuple[str, str, s
     for p in run["personas"]:
         if p["steps"]:
             names = [x["screenshot"] for x in (*p["steps"], *p["findings"])] + ["final.png"]
-            shown |= {(run["id"], p.get("persona_id") or p["persona"].lower(), name) for name in names}
+            shown |= {(run["id"], folder_of(p), name) for name in names}
     if comparison:
         for problem in comparison["problems"]:
             for run_id, side in ((comparison["before"], problem["before"]), (run["id"], problem["after"])):
                 if side:
-                    shown.add((run_id, side["persona_id"], side["screenshot"]))
+                    shown.add((run_id, side["folder"], side["screenshot"]))
     return shown
 
 

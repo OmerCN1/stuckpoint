@@ -1,5 +1,6 @@
 """The local server and its screen, with a stand-in for the model."""
 import json
+import re
 import threading
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 from stuckpoint.comment import COMMENT_SCHEMA
 from stuckpoint.config import DEFAULT_MODEL
 from stuckpoint.model import ModelClient
+from stuckpoint.session import SignAlreadyPresent, run_persona
 from stuckpoint.usage import Usage
 from stuckpoint.web import create_app
 
@@ -28,6 +30,7 @@ class FakeModel:
         self.name, self.hold, self.models = "false_done", threading.Event(), MODELS
         self.hold.set()
         self.used = []
+        self.turns = None  # the recording for each turn of a persona, if they differ
         self.delay = 0  # seconds of thinking
 
     def list_models(self, base_url):
@@ -42,8 +45,12 @@ class FakeModel:
         time.sleep(self.delay)
         if schema is COMMENT_SCHEMA:
             return json.dumps(COMMENT)
+        if self.turns and "What you did" not in user:
+            self.name = self.turns.pop(0)
         replies = json.loads((RECORDINGS / f"{self.name}.json").read_text())["replies"]
         done = user.count("\n") - 2 if "What you did" in user else 0
+        if self.turns is not None:  # only the last steps are in the message, but they are numbered
+            done = max(map(int, re.findall(r"^(\d+)\. ", user, re.MULTILINE)), default=0)
         return replies[min(done, len(replies) - 1)]
 
     def close(self):
@@ -227,6 +234,63 @@ def test_stop_ends_the_run_and_frees_the_tool(api, site, model):
     assert api.post("/api/runs", json=order(site)).status_code == 201
 
 
+def test_several_tries_are_counted_together(api, site, model, tmp_path):
+    model.turns = ["false_done", "false_done", "completed", "step_limit", "false_done", "false_done"]
+    r = api.post("/api/runs", json=order(site, tries=3))
+    run = finished(api, r.json()["id"])
+    assert run["status"] == "done" and run["tries"] == 3
+    # Everyone has a turn before the second round.
+    assert [p["folder"] for p in run["personas"]] == ["nermin", "mert", "nermin.2", "mert.2", "nermin.3", "mert.3"]
+    assert [p["try"] for p in run["personas"]] == [1, 1, 2, 2, 3, 3]
+    nermin, mert = run["repeated"]["people"]
+    assert (nermin["finished"], nermin["completed"]) == (3, 1) and mert["completed"] == 0
+    assert api.get(f"/runs/{run['id']}/nermin.3/step-01.png").status_code == 200
+    for wrong in ("nermin.1", "nermin.9", "nermin.33", "nermin..", "nermin.3.3"):
+        assert api.get(f"/runs/{run['id']}/{wrong}/step-01.png").status_code == 404
+    assert len(api.get("/api/runs").json()[0]["outcomes"]) == 6
+    page = api.get(f"/api/runs/{run['id']}/file").text
+    data = json.loads(page.split('id="saved-report">')[1].split("</script>")[0])
+    assert len(data["pictures"]) == len(list((tmp_path / "runs" / run["id"]).rglob("*.png")))
+
+
+def test_one_try_is_the_default_and_repeat_keeps_the_number(api, site):
+    once = finished(api, api.post("/api/runs", json=order(site, personas=["mert"])).json()["id"])
+    assert once["tries"] == 1 and once["repeated"] is None
+    for wrong in (0, 6, "many"):
+        assert api.post("/api/runs", json=order(site, tries=wrong)).status_code == 400
+    first = finished(api, api.post("/api/runs", json=order(site, personas=["mert"], tries=2)).json()["id"])
+    assert finished(api, api.post(f"/api/runs/{first['id']}/repeat").json()["id"])["tries"] == 2
+
+
+def test_stopping_keeps_the_tries_that_were_finished(api, site, model):
+    model.delay = 0.3
+    run_id = api.post("/api/runs", json=order(site, personas=["mert"], tries=3)).json()["id"]
+    end = time.monotonic() + 30
+    while time.monotonic() < end and len(api.get(f"/api/runs/{run_id}").json()["personas"]) < 2:
+        time.sleep(0.02)
+    model.hold.clear()
+    api.post(f"/api/runs/{run_id}/stop")
+    run = finished(api, run_id)
+    model.hold.set()
+    assert run["status"] == "stopped" and [p["outcome"] for p in run["personas"]] == ["claimed_done", "stopped"]
+    assert run["repeated"]["people"][0]["finished"] == 1
+
+
+def test_a_site_that_keeps_the_result_of_an_earlier_try_is_explained(api, site, model, monkeypatch):
+    calls = []
+
+    def second_time_is_done(*args):
+        calls.append(1)
+        if len(calls) == 2:
+            raise SignAlreadyPresent("sign")
+        return run_persona(*args)
+
+    monkeypatch.setattr("stuckpoint.runs.run_persona", second_time_is_done)
+    run = finished(api, api.post("/api/runs", json=order(site, personas=["mert"], tries=2)).json()["id"])
+    assert run["status"] == "failed" and "Mert’s try 2" in run["error"] and "already on the page" in run["error"]
+    assert len(run["personas"]) == 1
+
+
 @pytest.mark.parametrize(
     "changes, words",
     [
@@ -406,6 +470,44 @@ def test_screen_from_form_to_report(screen, site, model):
     assert runs.count() == 2
 
 
+def test_the_cost_of_more_tries_is_shown_before_the_start(screen):
+    screen.get_by_label("Model").select_option(label="Gemini 3.5 Flash-Lite")
+    once = screen.locator(".estimate").inner_text()
+    screen.get_by_label("How often should each one try?").select_option("5")
+    assert screen.locator(".estimate").inner_text() != once
+    assert "160 requests at most, for 5 tries each" in screen.locator("main").inner_text()
+    for name in ("Elif", "Deniz"):
+        screen.get_by_role("checkbox", name=name).check()
+    said = screen.locator("main").inner_text()
+    assert "370 requests" in said and "may not finish today" not in said
+    screen.get_by_label("Model").select_option(label="Gemini 3.8 Flash, not tested")
+    assert "may not finish today" in screen.locator("main").inner_text()
+
+
+def test_the_report_counts_how_often_a_problem_came_up(screen, site, model, tmp_path):
+    model.turns = ["false_done", "false_done", "completed", "false_done", "false_done", "step_limit"]
+    screen.get_by_label("How often should each one try?").select_option("3")
+    fill(screen, site)
+    screen.get_by_text("Try 1 of 3. Step").wait_for()
+    screen.get_by_role("heading", name="Findings").wait_for(timeout=90000)
+    body = screen.locator("body").inner_text()
+    assert "null" not in body and "undefined" not in body and "NaN" not in body
+    nermin = screen.get_by_role("region", name="Nermin")
+    assert "Reached the success sign in 1 of 3 tries" in nermin.inner_text()
+    nermin.get_by_role("button", name="Try 2").click()
+    assert nermin.locator(".shot img").get_attribute("src").split("/")[-2] == "nermin.2"
+    often = screen.locator("article .often").all_inner_texts()
+    assert any(t.startswith("Seen in 2 of 3 tries") for t in often) and any(t.startswith("Said after try") for t in often)
+    second = screen.get_by_role("article").filter(has_text="Seen in").filter(has_text="Mert").first
+    second.locator(".shot").click()  # opens the try that the finding came from
+    assert screen.get_by_role("button", name="Run again (3 tries each)").is_visible()
+    screen.screenshot(path=tmp_path / "tries.png", full_page=True)
+    screen.set_viewport_size({"width": 400, "height": 800})
+    assert screen.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    screen.get_by_role("link", name="New run").click()
+    screen.get_by_text("Nermin: Reached the success sign in 1 of 3 tries").wait_for()
+
+
 def test_a_comment_the_measurement_contradicts_is_shown_apart(screen, site, model, monkeypatch):
     monkeypatch.setitem(COMMENT, "why", "The text is small and pale.")
     fill(screen, site)
@@ -555,6 +657,33 @@ def test_the_downloaded_report_works_on_its_own(screen, site, model, chromium, t
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     context.close()
     assert problems == [] and asked == []
+
+
+def test_runs_with_several_tries_are_compared_and_downloaded(api, screen, site, model, tmp_path):
+    model.turns = ["completed"] * 4
+    first = api.post("/api/runs", json=order(site, personas=["nermin"], tries=2)).json()["id"]
+    finished(api, first)
+    site.changes["/checkout.html"] = REPAIR
+    time.sleep(1.1)  # the order of runs is known to the second
+    second = finished(api, api.post(f"/api/runs/{first}/repeat").json()["id"])
+    screen.goto(screen.url + "#/run/" + second["id"])
+    online = screen.get_by_role("region", name="What changed since the earlier run")
+    online.wait_for()
+    saved = tmp_path / "saved.html"
+    saved.write_text(api.get(f"/api/runs/{second['id']}/file").text, encoding="utf-8")
+    offline = screen.context.browser.new_page()
+    offline.goto(saved.as_uri())
+    for page in (screen, offline):
+        changes = page.get_by_role("region", name="What changed since the earlier run")
+        said = changes.inner_text()
+        assert "1 gone" in said and said.count("Reached the success sign in 2 of 2 tries") == 2
+        assert "at least one try" in said and "undefined" not in page.locator("body").inner_text()
+        page.get_by_role("region", name="Nermin").get_by_role("button", name="Try 2").click()
+        assert page.evaluate("""async () => {
+          await Promise.all([...document.images].map(i => i.decode()));
+          return document.images.length > 3 && [...document.images].every(i => i.naturalWidth > 0);
+        }""")
+    offline.close()
 
 
 def marker_offset(page):
