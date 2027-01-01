@@ -32,6 +32,12 @@ Each finding says how sure the tool is:
 | Persona's mistake | The persona named one control and pressed somewhere else, or stopped too early |
 | Model's comment | Only the model says so, and it is often wrong. If it complains only about small or pale text and the measurements contradict it, it is listed apart and not counted |
 
+### What nobody tried
+
+Personas only find what they come across. Below the findings, the report lists the buttons, links and fields that were on the pages and that no persona used, and says which of them never came onto the screen without scrolling. This is no list of problems. It shows where "no findings" means nothing, so that you can look there yourself or write another task.
+
+Controls with the same name on a page are counted together ("1 of 3 with this name used"), and links to one address count once for the whole site. What is inside an embedded page is not listed, and a screen that changes without a new address counts as the same page.
+
 ### Before and after a fix
 
 Repair your site and press **Run again**. The new report starts with what changed:
