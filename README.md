@@ -127,6 +127,28 @@ Screenshots then go to Google, and on the free tier Google may use them to impro
 
 For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local.toml` and edit it. Gemini 3.8 Flash and OpenAI have not been tried with a real key yet.
 
+### From the command line
+
+`stuckpoint run` tries a task without opening the screen, for use in a script:
+
+```bash
+uv run stuckpoint run http://localhost:3000 --task "Book a table for two" --success "Your table is booked" \
+  --json result.json --report report.html
+```
+
+It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, and `--model gemini-3.5-flash-lite` uses Gemini. `uv run stuckpoint run --help` lists every option.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Every persona had its turn and nothing was measured |
+| 1 | The tool measured at least one problem |
+| 2 | The run could not start or did not finish |
+| 130 | You stopped it with Ctrl+C |
+
+Only findings labelled "Measured" lead to 1. The model's comments, unclear findings and a persona's own mistakes are listed, but they are too often wrong to fail a script. So 0 does not mean that the task was done: look at `completed` in the JSON for that. In the JSON, `counts` marks the findings behind the exit code, and `version` goes up if the format changes.
+
+The run is kept in `runs/` like any other. Once it has ended, you find it on the screen too.
+
 ## Development
 
 ```bash
