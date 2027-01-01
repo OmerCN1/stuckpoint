@@ -13,7 +13,7 @@ SCREEN = Path(__file__).parent / "screen"
 QUALITY = 85  # small text stays readable, at a fraction of the size of the PNG
 
 # Only what the report shows goes into a file that is made to be passed on.
-RUN = ("id", "url", "task", "sign", "model", "size", "status", "created", "error")
+RUN = ("id", "url", "task", "sign", "model", "size", "status", "created", "error", "untried")
 PERSONA = ("persona", "persona_id", "description", "blur", "viewport", "step_limit", "outcome", "findings")
 STEP = ("number", "kind", "thought", "url", "result", "screenshot", "text", "x", "y")
 

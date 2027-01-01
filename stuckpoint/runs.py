@@ -23,6 +23,7 @@ from stuckpoint.model import list_models
 from stuckpoint.personas import USUAL, Persona
 from stuckpoint.session import run_persona
 from stuckpoint.store import PersonaStore
+from stuckpoint.untried import untried
 
 RUN_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 PERSONA_ID = re.compile(r"[a-z]+|p-[0-9a-f]{8}")
@@ -181,6 +182,8 @@ class RunManager:
             path = folder / persona_id / "log.json"
             if path.exists():
                 run["personas"].append(json.loads(path.read_text(encoding="utf-8")))
+        # Before the end, most of it would only be what nobody has come to yet.
+        run["untried"] = untried(run["personas"]) if run["status"] == "done" else None
         return run
 
     def list(self) -> list[dict]:

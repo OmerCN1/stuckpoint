@@ -155,6 +155,11 @@ form { display: grid; gap: 16px; }
 .aside h2 { font-size: 18px; font-weight: 600; }
 .aside ul { list-style: none; margin: 0; padding: 0; }
 .aside li { margin-top: 14px; overflow-wrap: anywhere; }
+.untried { margin-top: 44px; max-width: 75ch; overflow-wrap: anywhere; }
+.untried h2 { font-size: 28px; }
+.untried h3 { margin-top: 18px; font-size: 17px; }
+.untried ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.untried summary { margin-top: 8px; cursor: pointer; }
 .limits { margin-top: 32px; padding-top: 18px; border-top: 1px solid #aab4cd; max-width: 75ch; }
 
 @media (max-width: 900px) {

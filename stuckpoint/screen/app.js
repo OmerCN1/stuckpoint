@@ -657,9 +657,44 @@ function report(run, turn) {
       aside.length ? el('section', {class: 'aside quiet'}, el('h2', {}, 'Not counted as findings'),
         el('p', {}, 'Here the persona called the text small or pale, and the tool’s own measurement says otherwise.'),
         el('ul', {}, aside)) : null,
+      run.untried ? untried(run.untried) : null,
     ] : []),
     el('p', {class: 'limits quiet'}, LIMITS, saved ? [' Made with ', el('a', {href: 'https://github.com/OmerCN1/stuckpoint'}, 'Stuckpoint'), '.'] : null));
   if (complete) comparison(run, changes, turn, before => { download.href = `${file}?before=${before}`; });
+}
+
+// ---- What no persona used
+
+const KINDS = {button: 'button', link: 'link', field: 'field', frame: 'embedded page'};
+const SHOWN_PER_PAGE = 8;
+
+function untried(found) {
+  const pages = [...new Set(found.controls.map(c => c.page))];
+  return el('section', {class: 'untried', 'aria-labelledby': 'untried-title'},
+    el('h2', {id: 'untried-title'}, 'What nobody tried'),
+    el('p', {class: 'quiet'}, !found.total ? 'The tool saw no buttons, links or fields on the pages.'
+      : found.controls.length
+        ? `The personas used ${found.used} of the ${found.total} buttons, links and fields they came across. This run cannot say whether the rest work. Being on this list does not mean that something is wrong.`
+        : `The personas used all ${found.total} buttons, links and fields they came across.`),
+    pages.map(page => {
+      const controls = found.controls.filter(c => c.page === page);
+      // Links come last, because most of them only lead to another page.
+      const items = [...controls.filter(c => c.kind !== 'link'), ...controls.filter(c => c.kind === 'link')].map(untriedControl);
+      const rest = items.slice(SHOWN_PER_PAGE);
+      return el('section', {}, el('h3', {class: 'break'}, page),
+        el('ul', {}, items.slice(0, SHOWN_PER_PAGE)),
+        rest.length ? el('details', {}, el('summary', {}, `Show ${rest.length} more`), el('ul', {}, rest)) : null);
+    }));
+}
+
+function untriedControl(c) {
+  const notes = [
+    c.used ? `${c.used} of ${c.count} with this name used` : c.count > 1 ? `${c.count} with this name` : '',
+    c.off ? 'switched off the whole time' : c.in_sight ? '' : 'never on the screen without scrolling to it',
+    c.away ? 'leads away from the site' : '',
+  ].filter(Boolean).join(', ');
+  return el('li', {}, c.name ? el('strong', {}, c.name) : el('em', {}, 'No name'), ` ${KINDS[c.kind]}`,
+    notes ? el('span', {class: 'quiet'}, `, ${notes}`) : null);
 }
 
 function tagOf(f) {

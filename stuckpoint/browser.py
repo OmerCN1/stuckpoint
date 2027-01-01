@@ -11,6 +11,7 @@ from stuckpoint.fields import personal_kind
 from stuckpoint.intent import compare
 from stuckpoint.legibility import check_text
 from stuckpoint.text import fold
+from stuckpoint.untried import PATH_JS, Coverage
 
 SCROLL_PART = 0.64  # of the window height
 RESPONSE_WAIT = 1.5  # seconds a page gets to start reacting
@@ -81,6 +82,7 @@ CONTROLS_JS = r"""selector => {
 }"""
 
 TARGET_JS = """([x, y, selected]) => {
+  THE_PATH
   let e = selected ? document.activeElement : document.elementFromPoint(x, y);
   while (!selected && e?.shadowRoot?.elementFromPoint(x, y) && e.shadowRoot.elementFromPoint(x, y) !== e)
     e = e.shadowRoot.elementFromPoint(x, y);
@@ -90,12 +92,7 @@ TARGET_JS = """([x, y, selected]) => {
   const control = e.closest(CONTROLS);
   const interactive = !!control || getComputedStyle(e).cursor === 'pointer';
   e = control || e;
-  const path = [];
-  for (let n = e; n;) {
-    const parent = n.parentNode;
-    path.push(parent?.children ? [...parent.children].indexOf(n) : 0);
-    n = parent instanceof ShadowRoot ? parent.host : n.parentElement;
-  }
+  const path = pathOf(e);
   if (e.tagName === 'IFRAME') path.push('at', Math.round(x / 20), Math.round(y / 20));
   const notText = ['button', 'submit', 'reset', 'image', 'checkbox', 'radio', 'file', 'range', 'color'];
   const editable = !e.disabled && !e.readOnly && (e.isContentEditable || e.tagName === 'TEXTAREA'
@@ -131,7 +128,7 @@ TARGET_JS = """([x, y, selected]) => {
   const hints = {type: e.type || 'text', autocomplete: e.getAttribute('autocomplete') || '',
     label: nearby, placeholder: e.placeholder || '', name: e.getAttribute('name') || '', id: e.id || ''};
   return {key: path.join('.'), label: tidy(label), interactive, editable, options, beside, hints, controls, text};
-}""".replace("BESIDE_PX", str(BESIDE_PX)).replace("THE_CONTROLS", CONTROLS)
+}""".replace("BESIDE_PX", str(BESIDE_PX)).replace("THE_CONTROLS", CONTROLS).replace("THE_PATH", PATH_JS)
 
 
 LIST_JS = """([x, y]) => {
@@ -225,6 +222,7 @@ class BrowserDriver:
         self._dialogs: list[str] = []
         self._errors: list[str] = []  # not yet part of a step
         self._pages: list[Page] = []
+        self.coverage = Coverage()
         self._context = browser.new_context(
             viewport={"width": size.width, "height": size.height}, accept_downloads=False,
             has_touch=size.touch, is_mobile=size.touch,
@@ -252,6 +250,7 @@ class BrowserDriver:
     def screenshot(self) -> bytes:
         self._leave_other_sites()  # a redirect may have finished after the last action
         self._idle = self._snapshot()
+        self.coverage.look(self.page, CONTROLS)
         return self.page.screenshot(animations="disabled")
 
     def check_text(self) -> dict | None:
@@ -291,6 +290,7 @@ class BrowserDriver:
             x, y = min(action.x / 1000 * width, width - 1), min(action.y / 1000 * height, height - 1)
             # Someone who has just clicked a field types without pointing at it again.
             selected = action.kind == "type" and action.x == action.y == 0
+            places = self.coverage.look(self.page, CONTROLS)
             found = self.page.evaluate(TARGET_JS, [x, y, selected])
             hints, controls, text = (found.pop(k) if found else None for k in ("hints", "controls", "text"))
             target = Target(**{**found, "options": tuple(found["options"]),
@@ -306,6 +306,8 @@ class BrowserDriver:
                 time.sleep(POLL)
                 before = _with_colours(before, self._snapshot())
             there = not walk or walk.status == keyboard.REACHED
+            if there and target:
+                self.coverage.use(places, target.key)
             if not there:
                 pass
             elif target and target.options:

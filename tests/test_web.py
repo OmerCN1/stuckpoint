@@ -419,6 +419,31 @@ def test_a_comment_the_measurement_contradicts_is_shown_apart(screen, site, mode
 REPAIR = ("if (filled && document.getElementById('terms').checked)", "if (filled)")
 
 
+def test_the_report_lists_what_no_persona_tried(screen, site, model):
+    fill(screen, site)  # in this recording nobody ticks the box
+    listed = screen.get_by_role("region", name="What nobody tried")
+    listed.wait_for(timeout=40000)
+    said = listed.inner_text()
+    assert "used 3 of the 4" in said and "Sözleşmeyi onaylıyorum field" in said and "Adres" not in said
+    assert "undefined" not in said and "null" not in said
+
+
+def test_a_stopped_or_older_run_has_no_list_of_untried_controls(api, site, model, tmp_path):
+    run_id = api.post("/api/runs", json=order(site, personas=["mert"])).json()["id"]
+    assert finished(api, run_id)["untried"]["total"] == 4
+    path = tmp_path / "runs" / run_id / "mert" / "log.json"
+    log = json.loads(path.read_text())
+    del log["controls"]
+    path.write_text(json.dumps(log))
+    assert api.get(f"/api/runs/{run_id}").json()["untried"] is None
+    model.hold.clear()
+    run_id = api.post("/api/runs", json=order(site)).json()["id"]
+    assert api.get(f"/api/runs/{run_id}").json()["untried"] is None
+    api.post(f"/api/runs/{run_id}/stop")
+    assert finished(api, run_id)["untried"] is None
+    model.hold.set()
+
+
 def test_two_runs_of_the_same_input_are_compared(api, site, model):
     model.name = "completed"
     first = api.post("/api/runs", json=order(site, personas=["nermin"])).json()["id"]
@@ -468,8 +493,9 @@ def test_the_file_holds_only_what_the_report_shows(api, site, tmp_path):
     data = json.loads(r.text.split('id="saved-report">')[1].split("</script>")[0])
     assert data["comparison"] is None and data["run"]["task"].startswith("Buy </script>")
     for person in data["run"]["personas"]:
-        assert not {"readable", "final_text", "model_message"} & set(person)
+        assert not {"readable", "final_text", "model_message", "controls"} & set(person)
         assert not {"hard_to_read", "doubtful_text", "controls", "error"} & set(person["steps"][0])
+    assert data["run"]["untried"]["controls"]
     originals = list((tmp_path / "runs" / run_id).rglob("*.png"))
     assert len(data["pictures"]) == len(originals)
     assert len(data["images"]) == len({p.read_bytes() for p in originals}) < len(originals)  # each picture once
