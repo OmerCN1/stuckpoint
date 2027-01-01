@@ -15,8 +15,11 @@ from playwright.sync_api import Error, sync_playwright
 
 from stuckpoint.browser import SIZES, BrowserDriver, open_browser
 from stuckpoint.compare import comparable, compare_runs, same_input
-from stuckpoint.config import Settings
+from stuckpoint.config import (
+    BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
+)
 from stuckpoint.measure import SuccessSign
+from stuckpoint.model import list_models
 from stuckpoint.personas import USUAL, Persona
 from stuckpoint.session import run_persona
 from stuckpoint.store import PersonaStore
@@ -69,6 +72,38 @@ def clean_input(given: RunInput) -> RunInput:
     if given.size not in SIZES:
         raise StartError("The screen can be laptop, tablet or phone.")
     return replace(given, url=url, task=given.task.strip(), sign=given.sign.strip())
+
+
+def ollama_url(own: Settings) -> str:
+    return own.base_url if own.provider == "ollama" else BASE_URLS["ollama"]
+
+
+def choose_model(
+    provider: str, model: str, settings_file: Path = SETTINGS_FILE,
+    key_file: Path = GEMINI_KEY_FILE, find_models=list_models,
+) -> Settings:
+    """The settings for this model, once it is known that it can be used."""
+    own = load_settings(settings_file, key_file)
+    if (provider, model) == (own.provider, own.model):
+        chosen = own
+    elif provider == "ollama":
+        chosen = Settings("ollama", model, ollama_url(own))
+    elif provider == "gemini" and model in GEMINI:
+        chosen = Settings("gemini", model, BASE_URLS["gemini"], read_gemini_key(key_file))
+    else:
+        raise StartError(f"This model is not in the settings file ({settings_file.name}).")
+    if chosen.provider == "ollama":
+        found = find_models(chosen.base_url)
+        if found is None:
+            raise StartError("Ollama is not running. Open the Ollama app and try again.")
+        if chosen.model not in found:
+            raise StartError(f"The model is not on your computer. Run this in the terminal: ollama pull {chosen.model}")
+    return chosen
+
+
+def config_problem(e: ConfigError, settings_file: Path, key_file: Path) -> str:
+    about_key = "Gemini key" in str(e) or key_file.name in str(e)
+    return str(e) if about_key else f"The settings file could not be read ({settings_file.name}): {e}"
 
 
 class RunManager:
