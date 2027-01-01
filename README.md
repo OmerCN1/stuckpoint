@@ -8,6 +8,8 @@
 
 *Two personas try to book a table on a practice site. The table has just been taken, but the message appears out of sight, so they keep pressing. (Recorded answers of `gemini-3.5-flash-lite`, 3× speed.)*
 
+**[Open a sample report](https://omercn1.github.io/stuckpoint/sample-report/)** in your browser, without installing anything. It is the run above: step through what each persona saw and what the tool measured.
+
 - **The tool measures, the model only acts.** In early trials the vision model claimed success in nearly every run, including the failed ones. So Stuckpoint checks for itself whether the task was done and which presses changed nothing, and keeps the model's opinion apart.
 - **Personas have real limits.** One sees blurred screenshots, one has few steps, one has a phone screen, one has no mouse.
 - **It checks your fix.** Run the task again, and the report says which problems are gone, and which only did not come up.
@@ -53,7 +55,7 @@ You can choose which earlier run to compare with. It has to have the same addres
 
 ### Send the report to someone
 
-**Download report** saves the whole report as one HTML file, replay and comparison included. It opens in any browser, without Stuckpoint and without the internet. Nothing is uploaded: you decide who gets the file. It holds every screenshot of the run, the site's address and what the personas typed, so look through it before you send it.
+**Download report** saves the whole report as one HTML file, replay and comparison included. It opens in any browser, without Stuckpoint and without the internet. The [sample report](https://omercn1.github.io/stuckpoint/sample-report/) is such a file, with a short note added at the top. Nothing is uploaded: you decide who gets the file. It holds every screenshot of the run, the site's address and what the personas typed, so look through it before you send it.
 
 ## Personas
 
@@ -134,6 +136,12 @@ uv run pytest
 ```
 
 More than 500 tests use recorded model answers and need no model. GitHub runs them for every pull request and every change to `main`. Some test pages and recordings are in Turkish on purpose: the recordings are real, and sites in other languages have to work too.
+
+The sample report is made from recorded answers, without a model. To make it again after a change to the report:
+
+```bash
+uv run python -m sample.make
+```
 
 The benchmark now has 11 sites, two of them not tried by any model yet. To run it (132 runs, about four hours with the local model; it resumes if interrupted):
 

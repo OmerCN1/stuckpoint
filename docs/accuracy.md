@@ -8,7 +8,7 @@ Every number behind the short version in the [README](../README.md#how-accurate-
 - [What two real sites taught us](#what-two-real-sites-taught-us)
 - [Not tested yet](#not-tested-yet)
 
-**All numbers below were measured with the Turkish version.** The practice sites, the prompts and the reports were in Turkish then and were translated on 29 December 2026. The English version has not been measured, so the texts in the results files are in Turkish. The recording and the report pictured in the README come from one demonstration run of the English version, made on 29 December 2026 on the faulty restaurant site. It is not part of any number here.
+**All numbers below were measured with the Turkish version.** The practice sites, the prompts and the reports were in Turkish then and were translated on 29 December 2026. The English version has not been measured, so the texts in the results files are in Turkish. The recording and the report pictured in the README, and the sample report it links to, come from one demonstration run of the English version, made on 29 December 2026 on the faulty restaurant site. It is not part of any number here.
 
 ## The 36 runs of 29 December 2026
 

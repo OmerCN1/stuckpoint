@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-mzC7xUUBOo1vbIA1QBOPVNU/9zEFwwePfKZFjytYQdk='; script-src 'sha256-PlHHE8PcgW7+Zsc3PF91rbjGQ8H2lbNvd814hU+8iRE='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Two AI personas try to book a table on a practice website and get stuck. Step through what they saw and what the tool measured.">
+<meta property="og:title" content="A sample Stuckpoint report">
+<meta property="og:description" content="Two AI personas try to book a table on a practice website and get stuck. Step through what they saw and what the tool measured.">
+<meta property="og:image" content="https://omercn1.github.io/stuckpoint/images/report.png">
+<title>Book a table for 2 tonight at the earliest free time - Stuckpoint report</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCI+PHJlY3Qgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4IiByeD0iNiIgZmlsbD0iIzFjMjU0MSIvPjxwYXRoIGQ9Ik01IDIwaDNNMTAgMjBoMyIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xOCAyMHYwTTE4IDE0LjV2ME0xOCA5djAiIHN0cm9rZT0iI2ZmN2E1OSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMjIuNTAwIDIwaC41IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1vcGFjaXR5PSIuMzUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==">
+<style>:root {
+  --ink: #1c2541;
+  --quiet: #56607d;
+  --page: #e8ecf5;
+  --sheet: #ffffff;
+  --line: #c9d1e3;
+  --stuck: #c8401f;
+  --body: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 16px/1.5 var(--body); }
+h1, h2, h3, h4, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 22px; line-height: 1.25; font-weight: 700; }
+h3 { font-size: 18px; line-height: 1.35; font-weight: 600; }
+a { color: inherit; }
+.quiet { color: var(--quiet); }
+.break { overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid #3d6bff; outline-offset: 2px; }
+#view:focus { outline: none; }
+
+.top { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; text-decoration: none; }
+main { max-width: 1320px; margin: 0 auto; padding: 8px 32px 64px; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+.button { border: 0; border-radius: 8px; padding: 11px 20px; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
+a.button { text-decoration: none; }
+.button:hover { background: #2d3a63; }
+.button:disabled { opacity: .55; cursor: default; }
+.button.plain { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.button.plain:hover { background: #dbe2f1; }
+.button.stop { background: var(--stuck); }
+.button.stop:hover { background: #a63216; }
+
+/* Start: the form and the runs so far */
+.start { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 64px; align-items: start; }
+.start h1 { margin-bottom: 20px; max-width: 14em; }
+form { display: grid; gap: 16px; }
+.errors:empty { display: none; }
+.field { display: grid; gap: 4px; }
+.field label { font-weight: 600; }
+.field small { font-size: 14px; color: var(--quiet); }
+.field input, .field textarea, .field select {
+  width: 100%; padding: 9px 13px; background: var(--sheet); border: 1.5px solid #8d98b5; border-radius: 8px;
+}
+.field textarea { resize: vertical; min-height: 68px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.message { border-left: 4px solid var(--stuck); background: var(--sheet); padding: 12px 16px; overflow-wrap: anywhere; }
+.message.note { border-color: #3d6bff; }
+.past h2 { margin: 6px 0 14px; }
+.past li { border-top: 1px solid var(--line); }
+.past li:last-child { border-bottom: 1px solid var(--line); }
+.past a { display: grid; gap: 2px; padding: 14px 8px; text-decoration: none; }
+.past a:hover { background: #dde3f1; }
+.past strong { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.past span { font-size: 14px; color: var(--quiet); overflow-wrap: anywhere; }
+
+.title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.who-takes-part { margin-bottom: 32px; }
+.who-takes-part ul { display: grid; gap: 10px; margin: 12px 0; }
+.choice { display: flex; gap: 12px; align-items: flex-start; }
+.choice input { width: 20px; height: 20px; margin: 3px 0 0; flex: none; }
+.choice label { font-weight: 600; }
+.choice small { display: block; font-size: 14px; color: var(--quiet); }
+.estimate { font-size: 14px; }
+
+/* Personas */
+.people-title { align-items: center; margin-bottom: 18px; }
+.people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: start; margin-top: 24px; }
+.persona { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; padding: 18px 0; border-top: 1px solid var(--line); }
+.persona .errors { grid-column: 1 / -1; }
+.row-actions { display: flex; gap: 14px; align-items: flex-start; }
+.text-button { border: 0; background: none; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 600; }
+.text-button.danger { color: var(--stuck); }
+.editor form { background: var(--sheet); border-radius: 12px; padding: 24px; }
+.editor .field input[type=range] { padding: 0; border: 0; accent-color: var(--ink); }
+.sample-frame { border: 1.5px solid var(--line); border-radius: 6px; padding: 14px 16px; overflow: hidden; background: #fff; }
+.sample { display: grid; gap: 6px; color: #222; font: 16px/1.4 Arial, sans-serif; }
+.sample strong { font-size: 20px; }
+.sample small { font-size: 12px; color: #aaa; }
+
+/* One run */
+.run-head { display: flex; gap: 32px; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
+.run-head h1 { font-size: 28px; max-width: 26em; overflow-wrap: anywhere; }
+.run-head p { margin-top: 6px; }
+.download-note { margin: -12px 0 28px; max-width: 75ch; font-size: 14px; }
+.actions { display: flex; gap: 12px; flex: none; }
+.who { color: var(--who); }
+.shot { position: relative; display: block; width: 100%; margin: 0 auto; background: #d5dbe9; overflow: hidden; border-radius: 4px; }
+.shot img { display: block; width: 100%; height: 100%; }
+.press { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid var(--stuck); background: rgb(200 64 31 / .22); pointer-events: none; }
+.press.fine { border-color: var(--who); background: transparent; }
+
+.press.now-pressed { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-width: 4px; box-shadow: 0 0 0 3px #fff; }
+.doing { font-size: 18px; font-weight: 600; min-height: 3em; overflow-wrap: anywhere; }
+.doing.waiting { font-weight: 400; }
+
+.live { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 40px; }
+.live .now { display: grid; gap: 18px; align-content: start; }
+.thought { font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; }
+.queue { display: grid; gap: 4px; padding-top: 18px; border-top: 1px solid var(--line); }
+
+.players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.player { background: var(--sheet); border-radius: 12px; padding: 20px; display: grid; gap: 14px; align-content: start; }
+.player header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.player .thought { font-size: 16px; min-height: 4.4em; }
+.controls { display: flex; align-items: center; gap: 12px; }
+.controls span { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+.step { border: 1.5px solid var(--line); background: transparent; border-radius: 8px; width: 44px; height: 38px; cursor: pointer; font-size: 18px; }
+.step:hover:enabled { border-color: var(--ink); }
+.step:disabled { opacity: .35; cursor: default; }
+.together { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 18px; }
+.together label { display: flex; gap: 8px; align-items: center; }
+
+/* The stuck line: a bar per step, piling up while the same dead spot is pressed */
+.stuck-line { display: flex; align-items: flex-end; gap: 3px; height: 74px; border-bottom: 2px solid var(--ink); }
+.stuck-line button { flex: 1 1 0; min-width: 0; max-width: 34px; height: 100%; padding: 0; border: 0; background: none; display: flex; align-items: flex-end; cursor: pointer; }
+.stuck-line i { display: block; width: 100%; height: 12px; background: var(--who); opacity: .38; border-radius: 3px 3px 0 0; }
+.stuck-line .stuck i { background: var(--stuck); opacity: .55; }
+.stuck-line button:hover i { opacity: .7; }
+.stuck-line [aria-current] i, .stuck-line .stuck[aria-current] i { opacity: 1; }
+
+/* Before and after */
+.compared { background: var(--sheet); border-radius: 12px; padding: 24px; margin-bottom: 32px; display: grid; gap: 14px; }
+.compared .title-row { flex-wrap: wrap; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pick select { padding: 6px 10px; background: var(--sheet); border: 1.5px solid #8d98b5; border-radius: 8px; }
+.sum { font-size: 20px; font-weight: 600; }
+.endings { display: grid; gap: 4px; }
+.group { padding-top: 16px; border-top: 1px solid var(--line); }
+.problem { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 24px; padding: 16px 0; overflow-wrap: anywhere; }
+.problem h4 { margin: 8px 0 6px; font-size: 17px; line-height: 1.35; font-weight: 600; max-width: 60ch; }
+.pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.pictures .shot { border: 1px solid var(--line); }
+.pictures figcaption { font-size: 14px; text-align: center; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.findings { margin-top: 44px; }
+.findings > h2 { font-size: 28px; }
+.findings > p { margin: 6px 0 22px; max-width: 70ch; }
+.finding { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; padding: 26px 0; border-top: 1px solid #aab4cd; }
+.finding h3 { margin-top: 8px; max-width: 60ch; overflow-wrap: anywhere; }
+.finding .shot { cursor: pointer; border: 0; padding: 0; }
+.tag { display: inline-block; font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 5px; margin-right: 10px; }
+.tag.measured { background: var(--stuck); color: #fff; }
+.tag.opinion { background: transparent; box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--quiet); }
+.finding dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin-top: 12px; max-width: 72ch; }
+.finding dt { color: var(--quiet); }
+.finding dd { overflow-wrap: anywhere; }
+.comment { margin-top: 16px; padding-left: 16px; border-left: 3px solid var(--line); max-width: 72ch; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.aside { margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--line); max-width: 72ch; font-size: 15px; }
+.aside h2 { font-size: 18px; font-weight: 600; }
+.aside ul { list-style: none; margin: 0; padding: 0; }
+.aside li { margin-top: 14px; overflow-wrap: anywhere; }
+.limits { margin-top: 32px; padding-top: 18px; border-top: 1px solid #aab4cd; max-width: 75ch; }
+
+@media (max-width: 900px) {
+  main, .top { padding-left: 18px; padding-right: 18px; }
+  .start, .live, .players, .finding, .problem, .people { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .run-head { flex-direction: column; gap: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waiting { animation: wait 1.8s ease-in-out infinite; }
+  @keyframes wait { 50% { opacity: .45; } }
+  .now-pressed { animation: press .5s ease-out; }
+  @keyframes press { from { transform: scale(2.6); opacity: 0; } }
+}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCI+PHJlY3Qgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4IiByeD0iNiIgZmlsbD0iIzFjMjU0MSIvPjxwYXRoIGQ9Ik01IDIwaDNNMTAgMjBoMyIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xOCAyMHYwTTE4IDE0LjV2ME0xOCA5djAiIHN0cm9rZT0iI2ZmN2E1OSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMjIuNTAwIDIwaC41IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1vcGFjaXR5PSIuMzUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==" alt="" width="28" height="28">Stuckpoint</span></header>
+<div class="top"><p class="message note"><strong>This is a sample report.</strong>
+<a href="https://github.com/OmerCN1/stuckpoint">Stuckpoint</a> lets AI personas try a task on a website and shows where they get stuck.
+The restaurant is a practice site with a defect built in on purpose.
+The answers of the model were recorded on 29 December 2026 and replayed to make this page.</p></div>
+<main id="view" tabindex="-1"></main>
+<noscript><p class="message">This report needs JavaScript. If you see it in a preview, save the file and open it in a browser.</p></noscript>
+<script type="application/json" id="saved-report">{"run": {"id": "20270101-190856-d80d", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "task": "Book a table for 2 tonight at the earliest free time", "sign": "Your table is booked", "model": "gemini-3.5-flash-lite", "size": "laptop", "status": "done", "created": "2027-01-01T19:08:56", "error": "", "personas": [{"persona": "Nermin", "persona_id": "nermin", "description": "Low vision, patient", "blur": 2.5, "viewport": [1280, 800], "step_limit": 20, "outcome": "gave_up", "findings": [{"kind": "unseen_answer", "label": "Measured", "message": "After “Book table” was pressed, everything that changed was outside the window: “19:00 has just been taken. Choose another time.” The persona pressed it 2 more times. The persona gave up.", "place": "Book table", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "step": 3, "screenshot": "step-03.png", "thought": "I have selected 19:00, now I need to click the Book table button to confirm.", "fix": "Show the answer next to what was pressed, or scroll the page to it.", "persona_mistake": false, "comment": {"label": "Model’s comment", "why": "The notification telling me that 19:00 was just taken appeared outside my view below the screen, so I did not know why my clicks were not working.", "fix": "Scroll the page automatically to show warning messages when an action fails."}, "note": "", "spot": null, "set_aside": false, "errors": []}], "steps": [{"number": 1, "kind": "scroll_down", "thought": "I need to book a table for 2 tonight, but I can only see a picture of the harbour and no booking options yet. I will scroll down to see the form.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": true, "target": null, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "", "wanted": "", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-01.png", "text": "", "x": null, "y": null}, {"number": 2, "kind": "click", "thought": "I can see the available times for two people, and 19:00 is the earliest. I will click on it.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": true, "target": {"key": "0.5.1.1.0", "label": "19:00", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "match", "wanted": "19:00", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-02.png", "text": "", "x": 197, "y": 607}, {"number": 3, "kind": "click", "thought": "I have selected 19:00, now I need to click the Book table button to confirm.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": true, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "match", "wanted": "Book table", "errors": [], "unseen": ["19:00 has just been taken. Choose another time."], "reach": "", "tabs": 0}, "screenshot": "step-03.png", "text": "", "x": 215, "y": 676}, {"number": 4, "kind": "click", "thought": "I can see the Book table button clearly now after scrolling and selecting 19:00, so I will click it to finish the booking.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": false, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "match", "wanted": "Book table", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-04.png", "text": "", "x": 209, "y": 678}, {"number": 5, "kind": "click", "thought": "I have selected 19:00 and now I am clicking the Book table button to complete the reservation.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": false, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": true, "intent": "match", "wanted": "Book table", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-05.png", "text": "", "x": 211, "y": 679}, {"number": 6, "kind": "give_up", "thought": "I already tried clicking the book table button multiple times without any changes, so I will give up.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": null, "screenshot": "step-06.png", "text": "", "x": null, "y": null}]}, {"persona": "Mert", "persona_id": "mert", "description": "Student in a hurry", "blur": 0, "viewport": [1280, 800], "step_limit": 10, "outcome": "gave_up", "findings": [{"kind": "unseen_answer", "label": "Measured", "message": "After “Book table” was pressed, everything that changed was outside the window: “19:00 has just been taken. Choose another time.” The persona pressed it 3 more times. The persona gave up.", "place": "Book table", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "step": 3, "screenshot": "step-03.png", "thought": "I need to click Book table to finish the booking.", "fix": "Show the answer next to what was pressed, or scroll the page to it.", "persona_mistake": false, "comment": {"label": "Model’s comment", "why": "The site did not show me the error message when 19:00 was taken, so I got stuck clicking the button repeatedly.", "fix": "Scroll the error message into view or pop it up clearly when a time slot becomes unavailable."}, "note": "", "spot": null, "set_aside": false, "errors": []}], "steps": [{"number": 1, "kind": "scroll_down", "thought": "I need to book a table, but I don't see any booking options yet. Let me scroll down.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": true, "target": null, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "", "wanted": "", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-01.png", "text": "", "x": null, "y": null}, {"number": 2, "kind": "click", "thought": "I need the earliest time for two, which is 19:00, and then I will click 'Book table'.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": true, "target": {"key": "0.5.1.1.0", "label": "19:00", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "match", "wanted": "19:00", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-02.png", "text": "", "x": 197, "y": 608}, {"number": 3, "kind": "click", "thought": "I need to click Book table to finish the booking.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": true, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "match", "wanted": "Book table", "errors": [], "unseen": ["19:00 has just been taken. Choose another time."], "reach": "", "tabs": 0}, "screenshot": "step-03.png", "text": "", "x": 212, "y": 679}, {"number": 4, "kind": "click", "thought": "I selected 19:00 and now I need to click 'Book table' to complete the booking.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": false, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": false, "intent": "match", "wanted": "Book table", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-04.png", "text": "", "x": 209, "y": 678}, {"number": 5, "kind": "click", "thought": "I need to click Book table to finish the booking.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": false, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": true, "intent": "match", "wanted": "Book table", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-05.png", "text": "", "x": 206, "y": 678}, {"number": 6, "kind": "click", "thought": "I already selected 19:00 and tried clicking book table, but it's stuck. Let me try clicking book table again.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": {"changed": false, "target": {"key": "0.6.1.1.0", "label": "Book table", "interactive": true, "editable": false, "options": [], "beside": "", "twins": 0}, "blocked_url": null, "dialogs": [], "typed": "", "note": "", "repeat": true, "intent": "match", "wanted": "Book table", "errors": [], "unseen": [], "reach": "", "tabs": 0}, "screenshot": "step-06.png", "text": "", "x": 212, "y": 679}, {"number": 7, "kind": "give_up", "thought": "The booking page is stuck or not responding properly, but maybe I need to click book table again or it failed. Let me give up since it's looping.", "url": "http://127.0.0.1:46117/restaurant/faulty/index.html", "result": null, "screenshot": "step-07.png", "text": "", "x": null, "y": null}]}]}, "comparison": null, "pictures": {"runs/20270101-190856-d80d/mert/final.png": 0, "runs/20270101-190856-d80d/mert/step-01.png": 1, "runs/20270101-190856-d80d/mert/step-02.png": 2, "runs/20270101-190856-d80d/mert/step-03.png": 0, "runs/20270101-190856-d80d/mert/step-04.png": 0, "runs/20270101-190856-d80d/mert/step-05.png": 0, "runs/20270101-190856-d80d/mert/step-06.png": 0, "runs/20270101-190856-d80d/mert/step-07.png": 0, "runs/20270101-190856-d80d/nermin/final.png": 0, "runs/20270101-190856-d80d/nermin/step-01.png": 1, "runs/20270101-190856-d80d/nermin/step-02.png": 2, "runs/20270101-190856-d80d/nermin/step-03.png": 0, "runs/20270101-190856-d80d/nermin/step-04.png": 0, "runs/20270101-190856-d80d/nermin/step-05.png": 0, "runs/20270101-190856-d80d/nermin/step-06.png": 0}, "images": ["data:image/webp;base64,UklGRiobAABXRUJQVlA4IB4bAAAQNAGdASoABSADPlEokUcjoqIhIFFIMHAKCWlu+F+9+vAueXrKoDeEdWPFt8hye+hPRN/r/V7/oN4b5gP2q9T7/o/sR7l96w9Av+Gfzr02PZD/c/0uNVz8O/y78eO/r+y/kL/T/TH8R+Vfp344/132dsZ/Qt/e+g38S+q31L+o/tJ/Tv3b+SP8j+M3mzwBfx7+J/3D8e/7L+8XGbZn5gXqP83/xv96/cH/B+hR/Pf0f1F+qf+S/Kr+wfYB/GP5H/e/zV/uX//+iv7z/ovGS+2f8D2Af5J/Sv9X/d/ye+lX+O/4v+N/KT2ufnn99/5H+C/0P7PfYL/Kv6p/rv71/nP/b/nf///9PvS9ev7t+x3+0H//AuGVXy9xmoO3H6m0oe01nTp06dOnTp06dOnTp06dOnTpsQSj0+aazp06dOnTp07KCAe801nTp06dOnTp06dOnTp06dOnTqFAvazp06dOnTp06dQlygHvNNZ06dOjoBNN5EIZ/ue3+CHeX6r8tGdi44kuhffQQGQ8G7ibN2D5uevLbCiI2VeSkL7Mn9+iPo3TlxkoIq4D66ApbJU7g9prOnTp06dQoF7WdOnTp06dOnTqEuUA95prOnTp06fMJvfUOAe801nTp06dQoF7WdOnTp06dOnTqEuUA95prOnTp06dOnTp06dOnTp06dOnZW2a+nTp06dOnTp07KCAe801nTp06dOnTp06dOnTp06dOnTqFAvazp06dOnTp06dQlygHvNNZ06dOnTp06dOnTp06dOnTp07K2zX06dOnTp06dOnZQQD3mms6dOnTp06dOnTp06dOnTp06dQoF7WdOnTp06dOnTqEuUA95prOnTp06dOnTp06dOnTp06dOnZW2a+nTp06dOnTp07KCAe801nTp06dOnTp06dOnTp06dOnTqFAvazp06dOnTp06dQlygHvNNZ06dOnTp06dOnTp06dOnTp07K2zX06dOnTp06dOnZQQD3mms6dOnTp06dOnTp06dOnTp06dQoF7WdOnTp06dOnTqEuUA95prOnTp06dOnTp06dOnTp06dOnZW2a+nTp06dOnTp07KCAe801nTp06dOnTp06dOnTp06dOnTqFAvazp06dOnTp06dQlygHvNNZ06dOnTp06dOnTp06dOnTp07K2zX06dOnTp06dOnZQQD3mms6dOnTp06dOnTp06dOnTp06dQoF7WdOnTp06dOnTqEuUA95prOnTp06dOnTp06dOnTp06dOnZW2a+nTp06dOnTp07KCAe801nTp06dOnTp06dOnTp06dOnTqFAvazp06dOnTp06dQlygHvNNZ06dOnTp06dOnTp06dOnTp07K2zX06dOnTp06dOnZQQD3mms6dOnTp06dOnTp06dOnTp06dQoF7WdOnTp06dOnTqEuUA95prOnTp06dOnTp06dOnTp06dOnZW2a+nTp06dOnTp07KCAe801nTp06dOnTp06dOnTp06dOnTqFAvazp06dOnTp06dQlygHvNNZ06dOnTp06dOnTp06dOnTp07K2zX06dOnTp06dOnZQQD3mms6dOnTp06dOnTp06dOnTp06dQoF7WdOnTp06dOnTo5ttZ7Df4Mk5FVhv8GSciqw3+DJORVYb/BknIqsN/gyTkVWG/wZJyKrDf4Hr0KGl2z3mms6dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTpvvolFOgQSRFuDfXKJRK/W1cbmCLy4NkbYpfbtG3X+hrdKB6tLn+1BdMRx8dTpc1bkm+Q7mMRju8hDZACTI8mbs0FUbIwvNNZ06dOnTp06dOnTp06dOnTp06dOnTp06dOnTfXKYGWHGy/BB4pKpkeI3YfDSKEydHlPFAX+48Fuh2g1yLQEEkjlih7jjPeaazp06dOnTp06dOnTp06dOnTp06dOnTp06dOneeRQl305p7TWdOnTp06dOnTp06dOnTp06dOnTp06dOnTp06b8BveFvQAvV/BOY9WTe6ai1PNSzqPV/BOY9WevrTAQISUz/Bn4JzHq/gTyakvKEA95prOnTp06dOnTp06dOnTp06dOnTp06dOjr44zZk42D1SJFxS14+Q/TAY5Ve1c4Yd/XHtAwPnzXSOEgHOCcJNYJhu2MtsBNcyDJCvKKURGd5RSQkeJojAdsD8OaBA/DZNhIJ4gkwEac+B9azsr4CT4ecy9xp7zTWdOnTp06dOnTp06dOnTp06dOjmfg2Bk+/uNEJ6MlTzNSiq9+dTLE/GeCPRkvXghtLJJm9FkblJvqURAR1VEnoyVKHjgfToV8POZe4095prOnTp06dOnTp06dOnTp06dOnTfQ5YeDJfwTmPV69HnsT3DSoUs+IAp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp0dLJSjlF9qRAhTjvq0Q389Pwiu4iNL+yMfBkKOFChptWwfh5zL3GnvNNZ06dOnTp06dOnTp06dOnTp06dOnTpv0j5cSu0ZIelBKI6bihwpEysLgRbx9PberMx/1ASfDzmXuNPeaazp06dOnTp06dOnTp06dOnTp06dOnTo6EBgV11ej0ZL16cxkqNSRKaMdV8vcae801nTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06OAAP7/8m+6gEf0Jz47LhQr+45+kMx/eAAHGxGtCLEKDWLBJ9xQv80x72iU8GmCQRnVzSAB1gQTLhwJ3ztQn0lR7KHPeGzVEO/bh/y8oFZgURDvxwY4SZvIKcNv6JQvVhp57KNTLDLmXcege0HDnIW0rsmJTyevDc6tV0RDbl70dzoLBkJ0hlnd5ViehIu69py8r0vkLEnsPeYjLtmhFsgIo170lXmE4jG7OSZngkTGCeSPJlqzBmtnTlE0vL8HB/GBfY4qFkh219VvoSPxofZ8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", "data:image/webp;base64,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", "data:image/webp;base64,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z4gCnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnR0slKOUX2pECFOO+rRDnxX9UDIUvQ0v7Ix8GQolUTCqQxBI1nTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTfpHy4ldoyQ9KCUR0yTGOpAIuv9gzjTo/FGseF2czNNZ06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06OhAYFddXo9GS/gnMerJuFrVNFD2ms6dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dHAAD+//Jv5TLqyjg+CAMiZ/tYHqHa/eAAL7t87EKINv/OEmEBR/ml8GvT/gxdF04qMFgAqAIcjaSd6yV9/wx8VB8aCte8Tf+fjdp3LT4yghraw4STLIBBdacEWbuUSVY41obFaHUNhSlYpfYLFst99ZYg+KrbIv1Jw9PGAdyrGrmaU6p+oATTDfUnmkeJwpC5FX7plFingQWdjxhCtLpAO4D2EcPZn4NB4RSJ0RhzNRD6XBqf+L1Wv6YnWVInmRWG1fu5oT2RdfnovgQC0iTyk0yI6Ajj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"]}</script>
+<script type="module">// Everything from sites and the model goes in as text, never as HTML.
+const view = document.getElementById('view');
+const newLink = document.querySelector('.new-link');
+// In a downloaded report the run and its pictures are inside the page, and there is no server (see export.py).
+const saved = JSON.parse(document.getElementById('saved-report')?.textContent ?? 'null');
+const LIMITS = 'These personas are synthetic and do not replace real people. Check the findings yourself.';
+const COLOURS = {nermin: '#7b3f98', mert: '#0f6f86', elif: '#3f6b1f', deniz: '#8a4b12'};
+const OTHER_COLOURS = ['#9a4a00', '#2f56b0', '#a02c5c', '#5b5b1a', '#4b4f9e'];
+const SECONDS_PER_STEP = 10.7; // measured in the benchmark with the default model on one Mac
+const OUTCOMES = {
+  completed: 'Reached the success sign',
+  claimed_done: 'Said “done”, but the sign never appeared',
+  gave_up: 'Gave up',
+  step_limit: 'Ran out of steps',
+  model_error: 'The model did not answer',
+  model_stop: 'The model stopped',
+  stopped: 'Stopped',
+};
+const STATUSES = {running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Cut off'};
+const ACTIONS = {
+  click: 'Clicked', type: 'Typed', choose: 'Chose from a list', scroll_down: 'Scrolled down',
+  scroll_up: 'Scrolled up', back: 'Went back', done: 'Said “done”', give_up: 'Gave up',
+  invalid: 'The model gave no usable answer',
+};
+const DOING = {
+  ...ACTIONS, click: 'Clicking', type: 'Typing', choose: 'Choosing from a list',
+  scroll_down: 'Scrolling down', scroll_up: 'Scrolling up', back: 'Going back',
+  done: 'Saying “done”', give_up: 'Giving up',
+};
+const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Phone (390 × 844)'};
+let draft = {url: '', task: '', sign: '', model: '', size: 'laptop', personas: ['nermin', 'mert']};
+let visit = 0; // grows on every page change, so old timers know to stop
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && typeof value !== 'string') node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
+  let response;
+  try {
+    response = await fetch(path, body === undefined ? {method} : {
+      method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Stuckpoint cannot be reached. Check that it is still running in the terminal.');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Something unexpected went wrong. The terminal shows the details.');
+  return data;
+}
+
+const alertBox = text => el('p', {class: 'message', role: 'alert'}, text);
+const when = iso => new Date(iso).toLocaleString('en-GB', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+
+// Older runs only noted the name.
+const idOf = person => person.persona_id ?? person.persona.toLowerCase();
+const aboutOf = person => person.description ?? {nermin: 'Low vision, patient', mert: 'Student in a hurry'}[idOf(person)] ?? '';
+
+function colour(node, id) {
+  const sum = [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
+  node.style.setProperty('--who', COLOURS[id] ?? OTHER_COLOURS[sum % OTHER_COLOURS.length]);
+  return node;
+}
+
+function show(...nodes) {
+  view.replaceChildren(...nodes.filter(Boolean));
+}
+
+// ---- Start page
+
+async function startPage(turn) {
+  newLink.hidden = true;
+  let setup = {models: [], ollama_running: true}, past = [], people = [], problem = '';
+  try {
+    [setup, past, people] = await Promise.all([call('api/setup'), call('api/runs'), call('api/personas')]);
+    if (!setup.ollama_running && setup.models.some(m => m.provider === 'ollama' && m.selected))
+      problem = 'Ollama is not running. Open the Ollama app and reload this page.';
+  } catch (e) {
+    problem = e.message;
+  }
+  if (turn !== visit) return;
+
+  const input = (name, label, hint, node) => {
+    node.id = name;
+    node.value = draft[name];
+    node.setAttribute('aria-describedby', name + '-hint');
+    node.addEventListener('input', () => { draft[name] = node.value; });
+    return el('div', {class: 'field'}, el('label', {for: name}, label), node, el('small', {id: name + '-hint'}, hint));
+  };
+  const picker = el('select', {id: 'model'}, setup.models.map((m, i) => el('option', {value: String(i)},
+    (m.label ?? m.model) + (m.provider === 'openai' ? ' (OpenAI)' : '') + (m.tested ? '' : ', not tested'))));
+  const remembered = setup.models.findIndex(m => m.model === draft.model);
+  picker.value = String(remembered >= 0 ? remembered : Math.max(0, setup.models.findIndex(m => m.selected)));
+  const where = el('small'), quota = el('small', {role: 'status'}), checked = el('div', {class: 'errors'});
+  const who = whoTakesPart(people, () => explainQuota());
+  const check = el('button', {class: 'text-button', type: 'button', onclick: async () => {
+    const m = setup.models[picker.value];
+    check.disabled = true;
+    checked.replaceChildren(el('p', {class: 'quiet', role: 'status'}, 'Sending one small request'));
+    try {
+      const {ok, message} = await call('api/connection', {provider: m.provider, model: m.model});
+      checked.replaceChildren(el('p', {class: ok ? 'message note' : 'message', role: 'status'}, message));
+      setup.models = (await call('api/setup')).models;
+      explainQuota();
+    } catch (e) {
+      checked.replaceChildren(alertBox(e.message));
+    }
+    check.disabled = false;
+  }}, 'Test the connection');
+  const explainQuota = () => {
+    const m = setup.models[picker.value];
+    const chosen = people.filter(p => draft.personas.includes(p.id));
+    const most = chosen.reduce((n, p) => n + p.step_limit + 1, 0); // one more each for the comment
+    quota.hidden = m?.per_day === undefined;
+    quota.textContent = m?.per_day === undefined ? '' : `Sends ${most} requests at most. About ${m.left} of ${m.per_day} are left today. That is an estimate, and Google can change the limit.`;
+  };
+  const explain = () => {
+    const m = setup.models[picker.value];
+    if (!m) return;
+    draft.model = m.model;
+    where.className = m.leaves_computer ? 'message' : '';
+    where.textContent = m.leaves_computer
+      ? (m.provider === 'gemini'
+        ? 'Screenshots go to Google. On the free tier Google may use them to improve its products. Use only made-up data and sites you may share.'
+          + (m.key ? '' : ' First paste your key into gemini-key.txt.')
+        : 'Careful: with this model, screenshots leave your computer and go to the company that runs it.')
+      : 'Free. Screenshots stay on your computer.';
+    check.hidden = !m.leaves_computer;
+    checked.replaceChildren();
+    explainQuota();
+  };
+  picker.addEventListener('change', explain);
+  explain();
+
+  const size = el('select', {id: 'size', onchange: () => { draft.size = size.value; }},
+    Object.entries(SIZES).map(([value, label]) => el('option', {value}, label)));
+  size.value = draft.size;
+
+  const errors = el('div', {class: 'errors'}, problem ? alertBox(problem) : null);
+  const button = el('button', {class: 'button', type: 'submit'}, 'Start the run');
+  const form = el('form', {novalidate: true, onsubmit: async event => {
+    event.preventDefault();
+    errors.replaceChildren();
+    button.disabled = true;
+    button.textContent = 'Checking the site';
+    const m = setup.models[picker.value] || {provider: 'ollama', model: ''};
+    try {
+      const {id} = await call('api/runs', {
+        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model, size: draft.size, personas: draft.personas,
+      });
+      location.hash = '#/run/' + id;
+    } catch (e) {
+      errors.replaceChildren(alertBox(e.message));
+      button.disabled = false;
+      button.textContent = 'Start the run';
+    }
+  }},
+  input('url', 'Site address', 'Only your own site, or one you have permission to test.',
+    el('input', {type: 'text', inputmode: 'url', placeholder: 'http://localhost:3000', autocomplete: 'off', spellcheck: 'false'})),
+  input('task', 'Task', 'The one thing the persona should do on the site.',
+    el('textarea', {rows: '2', placeholder: 'Buy 1 blue mug'})),
+  input('sign', 'Success sign', 'A text that appears only when the task is done, an address such as /done, or the address of the other site it should lead to. The tool decides by this.',
+    el('input', {type: 'text', placeholder: 'Your order is placed', autocomplete: 'off'})),
+  el('div', {class: 'pair'},
+    el('div', {class: 'field'}, el('label', {for: 'size'}, 'Screen'), size),
+    el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker)),
+  el('div', {class: 'field'}, where, quota, el('div', {}, check), checked),
+  errors, el('div', {}, button));
+
+  show(el('div', {class: 'start'},
+    el('section', {}, el('h1', {}, 'Let synthetic personas try your site before you publish'), form),
+    el('div', {}, who,
+    el('section', {class: 'past'}, el('h2', {}, 'Earlier runs'),
+      past.length ? el('ul', {}, past.map(pastRun))
+        : el('p', {class: 'quiet'}, 'No runs yet. Your first one will appear here.')))));
+}
+
+function whoTakesPart(people, changed) {
+  draft.personas = draft.personas.filter(id => people.some(p => p.id === id));
+  const estimate = el('p', {class: 'estimate', role: 'status'});
+  const update = () => {
+    const chosen = people.filter(p => draft.personas.includes(p.id));
+    const steps = chosen.reduce((n, p) => n + p.step_limit, 0);
+    const minutes = Math.max(1, Math.round((steps + chosen.length) * SECONDS_PER_STEP / 60));
+    estimate.textContent = chosen.length
+      ? `Takes about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} at most. Personas go one after another, and the time depends on the computer and the model.`
+      : 'Choose at least one persona.';
+  };
+  const boxes = people.map(p => {
+    const box = el('input', {type: 'checkbox', id: 'who-' + p.id, checked: draft.personas.includes(p.id), onchange: () => {
+      draft.personas = people.filter(q => q.id === p.id ? box.checked : draft.personas.includes(q.id)).map(q => q.id);
+      update();
+      changed();
+    }, 'aria-describedby': 'about-' + p.id});
+    return colour(el('li', {class: 'choice'}, box, el('div', {},
+      el('label', {for: 'who-' + p.id, class: 'who'}, p.name),
+      el('small', {id: 'about-' + p.id}, describeLimits(p) + (p.tested || !p.builtin ? '' : '. Not tried yet')))), p.id);
+  });
+  update();
+  return el('section', {class: 'who-takes-part'},
+    el('div', {class: 'title-row'}, el('h2', {}, 'Who should try it?'), el('a', {href: '#/personas'}, 'Personas')),
+    el('ul', {}, boxes), estimate);
+}
+
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+const describeLimits = p => p.limits.length ? capital(p.limits.join(', ')) : 'No limit that the tool enforces';
+
+// ---- Personas
+
+const EXPERIENCE = {low: 'Low', medium: 'Medium', high: 'High'};
+const NEW_PERSONA = {name: '', age: 30, description: '', experience: 'medium', blur: 0, step_limit: 20, size: null, mouse: true};
+
+async function personasPage(turn) {
+  newLink.hidden = false;
+  let people;
+  try {
+    people = await call('api/personas');
+  } catch (e) {
+    if (turn === visit) show(alertBox(e.message));
+    return;
+  }
+  if (turn !== visit) return;
+  const editor = el('div', {class: 'editor'});
+  const refresh = () => personasPage(turn);
+  const edit = (persona, id) => {
+    editor.replaceChildren(personaForm(persona, id, refresh, () => editor.replaceChildren()));
+    editor.querySelector('input').focus();
+  };
+  show(el('div', {class: 'title-row people-title'}, el('h1', {}, 'Personas'),
+    el('button', {class: 'button', type: 'button', onclick: () => edit(NEW_PERSONA)}, 'New persona')),
+  el('p', {class: 'message note'}, 'What really sets a persona apart is the limit that the tool enforces: blur, number of steps, screen size and having no mouse. Age and description are only told to the model and may change little by themselves.'),
+  el('div', {class: 'people'}, el('ul', {}, people.map(p => personaRow(p, edit, refresh))), editor));
+}
+
+function personaRow(p, edit, refresh) {
+  const errors = el('div', {class: 'errors'});
+  const actions = el('div', {class: 'row-actions'});
+  const copy = () => {
+    const name = `${p.name} copy`.slice(0, 30);
+    edit({...p, name});
+  };
+  const usual = () => actions.replaceChildren(
+    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: () => edit(p, p.id)}, 'Edit')]),
+    el('button', {class: 'text-button', type: 'button', onclick: copy}, 'Copy'),
+    ...(p.builtin ? [] : [el('button', {class: 'text-button', type: 'button', onclick: ask}, 'Delete')]));
+  const ask = () => {
+    actions.replaceChildren(
+      el('button', {class: 'text-button danger', type: 'button', onclick: async () => {
+        try {
+          await call('api/personas/' + p.id, undefined, 'DELETE');
+          refresh();
+        } catch (e) {
+          errors.replaceChildren(alertBox(e.message));
+        }
+      }}, 'Yes, delete'),
+      el('button', {class: 'text-button', type: 'button', onclick: usual}, 'Cancel'));
+    actions.firstChild.focus();
+  };
+  usual();
+  const notes = [p.builtin ? 'Built in' : 'Yours', p.builtin && !p.tested ? 'not tried yet' : ''].filter(Boolean);
+  return colour(el('li', {class: 'persona'},
+    el('div', {}, el('h2', {class: 'who'}, `${p.name}, ${p.age}`), p.description ? el('p', {class: 'break'}, p.description) : null,
+      el('p', {}, describeLimits(p)), el('p', {class: 'quiet'}, notes.join(', '))),
+    actions, errors), p.id);
+}
+
+function blurWords(blur) {
+  if (!blur) return 'No blur, sees the screen as it is.';
+  if (blur < 2) return 'Small text gets hard, normal text can be read.';
+  if (blur <= 3) return 'Most small and pale text cannot be read, and some normal text may be missed.';
+  return 'Normal text is hard to read too. The persona may get stuck on most sites.';
+}
+
+function personaForm(given, id, saved, cancel) {
+  const p = {...given};
+  const errors = el('div', {class: 'errors'});
+  const warning = el('p', {class: 'message', role: 'status'},
+    'This persona has no limit that the tool enforces, so it may behave much like the others. Add blur, lower the step limit, choose a small screen or take away the mouse.');
+  const sample = el('div', {class: 'sample', 'aria-hidden': 'true'},
+    el('strong', {}, 'Order details'), el('span', {}, 'Enter your delivery address and continue.'),
+    el('small', {}, 'I have read and accept the terms of sale'));
+  const blurSaid = el('small', {id: 'p-blur-hint'}), stepsSaid = el('small', {id: 'p-steps-hint'}), sizeSaid = el('small', {id: 'p-size-hint'});
+  const mouseSaid = el('small', {id: 'p-mouse-hint'});
+  const update = () => {
+    sample.style.filter = p.blur ? `blur(${p.blur}px)` : 'none';
+    blurSaid.textContent = `${p.blur}: ${blurWords(p.blur)}`;
+    stepsSaid.textContent = `The run ends after ${p.step_limit} steps. Give few to someone in a hurry, many to someone patient. 20 or more does not count as a limit.`;
+    sizeSaid.textContent = p.size ? 'This persona always sees the site at this size.' : 'Uses the screen you choose when you start a run.';
+    mouseSaid.textContent = p.mouse ? 'Points and clicks wherever it wants.' : 'Gets only where the Tab and arrow keys lead. Finds what cannot be used without a mouse.';
+    warning.hidden = !p.mouse || p.blur > 0 || p.step_limit < 20 || ['tablet', 'phone'].includes(p.size);
+  };
+  const field = (key, label, node, hint, read = v => v) => {
+    node.id = 'p-' + key;
+    node.value = p[key] ?? '';
+    node.addEventListener('input', () => { p[key] = read(node.value); update(); });
+    if (hint) node.setAttribute('aria-describedby', hint.id);
+    return el('div', {class: 'field'}, el('label', {for: node.id}, label), node, hint);
+  };
+  const choices = (entries) => el('select', {}, entries.map(([value, label]) => el('option', {value}, label)));
+  const number = v => v === '' ? null : Number(v);
+  const form = el('form', {novalidate: true, onsubmit: async event => {
+    event.preventDefault();
+    const {name, age, description, experience, blur, step_limit, size, mouse} = p;
+    try {
+      await call('api/personas' + (id ? '/' + id : ''), {name, age, description, experience, blur, step_limit, size, mouse}, id ? 'PUT' : 'POST');
+      saved();
+    } catch (e) {
+      errors.replaceChildren(alertBox(e.message));
+    }
+  }},
+  el('h2', {}, id ? `Edit ${given.name}` : 'New persona'),
+  el('div', {class: 'pair'},
+    field('name', 'Name', el('input', {type: 'text', maxlength: '30', autocomplete: 'off'})),
+    field('age', 'Age', el('input', {type: 'number', min: '5', max: '110'}), null, number)),
+  field('description', 'Short description', el('input', {type: 'text', maxlength: '200', autocomplete: 'off', placeholder: 'Accountant, impatient'})),
+  field('experience', 'Experience with technology', choices(Object.entries(EXPERIENCE))),
+  el('h3', {}, 'Limits the tool enforces'),
+  field('blur', 'Blur', el('input', {type: 'range', min: '0', max: '6', step: '0.5'}), blurSaid, Number),
+  el('div', {class: 'sample-frame'}, sample),
+  field('step_limit', 'Step limit', el('input', {type: 'range', min: '3', max: '30'}), stepsSaid, Number),
+  field('size', 'Screen', choices([['', 'Chosen for the run'], ...Object.entries(SIZES)]), sizeSaid, v => v || null),
+  field('mouse', 'How it gets around', choices([['true', 'Mouse and keyboard'], ['false', 'Keyboard only']]), mouseSaid, v => v === 'true'),
+  warning,
+  el('p', {class: 'quiet'}, 'The made-up name, address and phone number for forms are created automatically.'),
+  errors,
+  el('div', {class: 'actions'}, el('button', {class: 'button', type: 'submit'}, 'Save'),
+    el('button', {class: 'button plain', type: 'button', onclick: cancel}, 'Cancel')));
+  update();
+  return form;
+}
+
+function pastRun(run) {
+  const people = run.outcomes.filter(o => o.outcome).map(o => `${o.persona}: ${OUTCOMES[o.outcome]}`);
+  return el('li', {}, el('a', {href: '#/run/' + run.id},
+    el('strong', {}, run.task),
+    el('span', {}, run.url),
+    el('span', {}, `${when(run.created)}, ${STATUSES[run.status].toLowerCase()}`),
+    people.length ? el('span', {}, people.join('. ')) : null));
+}
+
+// ---- One run
+
+const ACTION_SHOWN_MS = 2200; // long enough to see the marker; the model needs longer than that to think
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+async function runPage(id, turn) {
+  newLink.hidden = false;
+  let last = '', stage = null;
+  const shown = {}; // how many steps of each persona the viewer has already seen
+  while (turn === visit) {
+    let run;
+    try {
+      run = await call('api/runs/' + id);
+    } catch (e) {
+      if (turn !== visit) return;
+      show(alertBox(e.message));
+      return;
+    }
+    if (turn !== visit) return;
+    if (run.status !== 'running') return report(run, turn);
+    stage ??= liveFrame(run);
+    // Opening the page in the middle of a run starts at the latest action, not at the first.
+    for (const p of run.personas) shown[p.persona] ??= Math.max(0, p.steps.length - 1);
+    const behind = run.personas.find(p => shown[p.persona] < p.steps.length);
+    if (behind) {
+      live(run, stage, behind, behind.steps[shown[behind.persona]++]);
+      last = '';
+      await wait(ACTION_SHOWN_MS);
+      continue;
+    }
+    const now = JSON.stringify(run);
+    if (now !== last) live(run, stage, run.personas.at(-1));
+    last = now;
+    await wait(700);
+  }
+}
+
+function heading(run, ...actions) {
+  return el('div', {class: 'run-head'},
+    el('div', {}, el('h1', {}, run.task),
+      el('p', {class: 'quiet break'}, `${run.url}, ${when(run.created)}. Success sign: “${run.sign}”. Model: ${run.model}. Screen: ${(SIZES[run.size] ?? 'older size').split(' (')[0].toLowerCase()}`)),
+    el('div', {class: 'actions'}, actions));
+}
+
+const source = path => saved ? saved.images[saved.pictures[path]] ?? '' : path;
+const picture = (run, person, name) => source(`runs/${run.id}/${idOf(person)}/${name}`);
+
+// The heading and its stop button stay in place; only the returned part is redrawn.
+function liveFrame(run) {
+  const stop = el('button', {class: 'button stop', type: 'button', onclick: async () => {
+    stop.disabled = true;
+    stop.textContent = 'Stopping';
+    await call(`api/runs/${run.id}/stop`, {}).catch(() => {});
+  }}, 'Stop');
+  const stage = el('div');
+  show(heading(run, stop), stage);
+  return stage;
+}
+
+// With `acting`, show that step: the picture it was decided on, marked where the persona acts.
+function live(run, stage, person, acting = null) {
+  if (!person) {
+    stage.replaceChildren(el('p', {class: 'waiting'}, 'Opening the site'));
+    return;
+  }
+  const step = acting ?? person.steps.at(-1);
+  const steps = acting ? person.steps.slice(0, acting.number) : person.steps;
+  const shot = acting?.screenshot ?? person.current?.screenshot ?? 'final.png';
+  const number = acting?.number ?? person.current?.number ?? person.steps.length;
+  const later = run.names.slice(run.chosen.indexOf(idOf(person)) + 1);
+  const next = later.length ? `Next: ${later.join(', ')}` : 'Last persona.';
+  const status = acting ? actionLine(acting, DOING)
+    : person.outcome !== null ? 'Commenting on the run' : 'Looking at the screen and deciding';
+  // Keep the picture that is already there, so the view does not flash.
+  const image = el('img', {alt: `The screen ${person.persona} is looking at`, src: picture(run, person, shot)});
+  const old = stage.querySelector('.shot img');
+  stage.replaceChildren(colour(el('div', {class: 'live'},
+    shotFrame(person, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
+    el('div', {class: 'now'},
+      el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
+      el('p', {}, `Step ${number} of ${person.step_limit}`),
+      el('p', {class: acting ? 'doing' : 'doing waiting quiet', role: 'status'}, status),
+      stuckLine(steps, acting ? steps.length - 1 : -1),
+      step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Thought' : 'Last thought'),
+        el('p', {class: 'thought'}, step.thought || ACTIONS[step.kind])) : null,
+      el('p', {class: 'queue quiet'}, next))), idOf(person)));
+}
+
+const viewport = person => person.viewport ?? [1000, 700]; // older runs did not note it
+
+// Keeps the shape of the persona's window. Tall phone pictures stay within the screen.
+function shotFrame(person, ...children) {
+  const [w, h] = viewport(person), frame = el('div', {class: 'shot'}, children);
+  frame.style.aspectRatio = `${w} / ${h}`;
+  frame.style.maxWidth = `calc(72vh * ${w / h})`;
+  return frame;
+}
+
+// A ring on the picture. The model counts 0 to 1000 across it, so percentages fit any width.
+function marker(step, look) {
+  const spot = el('span', {class: look});
+  spot.hidden = !step || step.x === null || (step.x === 0 && step.y === 0);
+  if (step) {
+    spot.style.left = step.x / 10 + '%';
+    spot.style.top = step.y / 10 + '%';
+  }
+  return spot;
+}
+
+function actionLine(step, words) {
+  const r = step.result, label = r?.target?.label;
+  const what = step.kind === 'type' ? r?.typed : step.kind === 'choose' ? step.text : '';
+  const word = NOT_PRESSED.includes(r?.reach) ? 'Could not get there with the keyboard' : words[step.kind];
+  return word + (label ? `: ${label}` : '') + (what ? ` (“${what}”)` : '');
+}
+
+// Same as in keyboard.py: the persona without a mouse never got to press these.
+const NOT_PRESSED = ['unreachable', 'perhaps_unreachable', 'several', 'gone', 'too_far'];
+
+// How many times the same spot was pressed with nothing happening, for each step.
+function pileUp(steps) {
+  const seen = {};
+  return steps.map(s => {
+    const r = s.result, t = r?.target;
+    if (s.kind !== 'click' || !t || r.changed || r.blocked_url || t.editable || t.options.length || NOT_PRESSED.includes(r.reach) || r.intent === 'miss' || (t.beside && r.intent !== 'match')) return 0;
+    const key = s.url + ' ' + t.key;
+    return seen[key] = (seen[key] || 0) + 1;
+  });
+}
+
+function stuckLine(steps, index, choose) {
+  const piles = pileUp(steps);
+  return el('div', {class: 'stuck-line', role: 'group', 'aria-label': 'Steps'}, steps.map((s, i) => {
+    const bar = el('i');
+    bar.style.height = 12 + Math.min(piles[i], 12) * 5 + 'px';
+    const label = `Step ${i + 1}: ${ACTIONS[s.kind]}` + (piles[i] ? `, page did not change (${piles[i]} so far)` : '');
+    return el('button', {
+      type: 'button', class: piles[i] ? 'stuck' : '', 'aria-label': label, title: label,
+      disabled: !choose, onclick: () => choose(i), ...(i === index ? {'aria-current': 'step'} : {}),
+    }, bar);
+  }));
+}
+
+function player(run, person) {
+  let index = 0;
+  const frames = person.steps.length + 1; // the last one is the page the persona left behind
+  const image = el('img', {});
+  const frame = shotFrame(person, image);
+  const count = el('span', {role: 'status'});
+  const line = el('div');
+  const thought = el('p', {class: 'thought'});
+  const back = el('button', {class: 'step', type: 'button', 'aria-label': 'Previous step', onclick: () => go(index - 1)}, '‹');
+  const next = el('button', {class: 'step', type: 'button', 'aria-label': 'Next step', onclick: () => go(index + 1)}, '›');
+  const piles = pileUp(person.steps);
+
+  function go(to, focusLine = false) {
+    index = Math.max(0, Math.min(frames - 1, to));
+    const step = person.steps[index];
+    image.src = picture(run, person, step ? step.screenshot : 'final.png');
+    image.alt = step ? `${person.persona}, screen at step ${index + 1}` : `${person.persona}, last screen`;
+    frame.replaceChildren(image, marker(step, piles[index] ? 'press' : 'press fine'));
+    count.textContent = step ? `Step ${index + 1} of ${person.steps.length}` : 'Last screen';
+    thought.replaceChildren(...(step ? describe(step) : [OUTCOMES[person.outcome] + '.']));
+    back.disabled = index === 0;
+    next.disabled = index === frames - 1;
+    line.replaceChildren(stuckLine(person.steps, index, i => go(i, true)));
+    if (focusLine) line.querySelector('[aria-current]')?.focus();
+  }
+
+  const node = colour(el('section', {class: 'player', 'aria-label': person.persona},
+    el('header', {}, el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
+      el('strong', {}, OUTCOMES[person.outcome] ?? 'Cut off')),
+    frame, line,
+    el('div', {class: 'controls'}, back, count, next), thought), idOf(person));
+  go(0);
+  return {
+    node, go, frames, get index() { return index; },
+    blur(on) {
+      // The blur is in pixels of the original picture; scale it to the size shown.
+      image.style.filter = on && person.blur ? `blur(${person.blur * image.clientWidth / viewport(person)[0]}px)` : '';
+    },
+  };
+}
+
+function describe(step) {
+  const r = step.result;
+  const extra = [
+    ...(r?.dialogs ?? []).map(d => `The site showed a message: “${d}”`),
+    r?.blocked_url ? `This link leads to another site (${r.blocked_url}). The tool did not go there.` : '',
+  ].filter(Boolean).join(' ');
+  return [el('strong', {}, actionLine(step, ACTIONS)), el('br'), step.thought, extra ? el('br') : '', extra];
+}
+
+// ---- Before and after
+
+const GROUPS = {
+  gone: ['Gone', 'The tool looked at the same spot again, and this time it was fine.'],
+  still: ['Still there', ''],
+  new: ['New in this run', 'Either it is new, or nobody came across it before.'],
+  unproven: ['Not seen again, but not proven', 'These did not come up this time. That alone does not mean they are fixed.'],
+};
+
+// Fills `place` with what changed since an earlier run of the same task, if there is one.
+// `picked` hears which run that is.
+async function comparison(run, place, turn, picked, before) {
+  let found;
+  try {
+    found = saved ? saved.comparison : await call(`api/runs/${run.id}/comparison` + (before ? `?before=${before}` : ''));
+  } catch (e) {
+    if (turn === visit) place.replaceChildren(alertBox(e.message));
+    return;
+  }
+  if (turn !== visit || !found?.choices.length) return;
+  picked(found.before);
+  const pick = el('select', {id: 'before', onchange: async () => {
+    await comparison(run, place, turn, picked, pick.value);
+    place.querySelector('select')?.focus();
+  }}, found.choices.map(c => el('option', {value: c.id}, when(c.created))));
+  pick.value = found.before;
+  const groups = Object.entries(GROUPS).map(([status, words]) => [words, found.problems.filter(p => p.status === status)]);
+  const [gone, still, fresh, unproven] = groups.map(([, list]) => list.length);
+  const ending = side => `${OUTCOMES[side.outcome] ?? 'Cut off'}, ${side.steps} ${side.steps === 1 ? 'step' : 'steps'}`;
+  place.replaceChildren(el('section', {class: 'compared', 'aria-labelledby': 'compared-title'},
+    el('div', {class: 'title-row'}, el('h2', {id: 'compared-title'}, 'What changed since the earlier run'),
+      saved ? el('p', {class: 'quiet'}, `Compared with ${pick.selectedOptions[0].text}`)
+        : el('div', {class: 'pick'}, el('label', {for: 'before'}, 'Compare with'), pick, el('a', {href: '#/run/' + found.before}, 'Open it'))),
+    el('p', {class: 'sum'}, found.problems.length
+      ? `${gone} gone, ${still} still there, ${fresh} new` + (unproven ? `, ${unproven} not proven either way` : '')
+      : 'Neither run has a finding to compare.'),
+    el('ul', {class: 'endings'}, found.people.map(p => colour(el('li', {}, el('strong', {class: 'who'}, p.persona), ' ',
+      el('span', {}, ending(p.before)), el('span', {'aria-hidden': 'true'}, ' → '), el('span', {class: 'unseen'}, ', now: '),
+      el('strong', {}, ending(p.after))), p.persona_id))),
+    found.left_out.length ? el('p', {class: 'quiet'}, `Not compared: ${found.left_out.join(', ')}. Only personas that took part in both runs with the same limits are.`) : null,
+    groups.filter(([, list]) => list.length).map(([[title, note], list]) => el('section', {class: 'group'},
+      el('h3', {}, `${title} (${list.length})`), note ? el('p', {class: 'quiet'}, note) : null,
+      el('ul', {}, list.map(p => problem(run, found.before, p))))),
+    el('p', {class: 'quiet'}, 'Model’s comments and personas’ own mistakes are not compared. Each persona tried once in each run and may take another way next time, so run it again before you rely on this.')));
+}
+
+function problem(run, before, p) {
+  const shot = (id, side, title) => {
+    if (!side) return null;
+    const [w, h] = viewport(side), frame = shotFrame(side,
+      el('img', {alt: `${title}: the screen of ${side.persona}`, src: source(`runs/${id}/${side.persona_id}/${side.screenshot}`)}),
+      side.spot ? marker({x: side.spot[0], y: side.spot[1]}, 'press') : null);
+    if (h > w) frame.style.maxWidth = '130px';
+    return el('figure', {}, frame, el('figcaption', {class: 'quiet'}, title));
+  };
+  return el('li', {class: 'problem'},
+    el('div', {class: 'pictures'}, shot(before, p.before, 'Before'), shot(run.id, p.after, p.before ? 'After' : 'Now')),
+    el('div', {}, el('p', {}, tagOf(p), el('strong', {}, p.who.join(', '))),
+      el('h4', {}, p.message), p.why ? el('p', {}, p.why) : null,
+      el('p', {class: 'quiet break'}, `Page: ${p.page}`)));
+}
+
+function report(run, turn) {
+  const errors = el('div');
+  const again = el('button', {class: 'button', type: 'button', onclick: async () => {
+    again.disabled = true;
+    errors.replaceChildren();
+    try {
+      const {id} = await call(`api/runs/${run.id}/repeat`, {});
+      location.hash = '#/run/' + id;
+    } catch (e) {
+      errors.replaceChildren(alertBox(e.message));
+      again.disabled = false;
+    }
+  }}, 'Run again');
+  const people = run.personas.filter(p => p.steps.length);
+  const file = `api/runs/${run.id}/file`;
+  const download = el('a', {class: 'button plain', href: file, download: ''}, 'Download report');
+  const players = people.map(p => player(run, p));
+  const status = run.status === 'stopped' ? 'The run was stopped. You can see what happened up to that point.' : run.error;
+
+  let playing = false;
+  const play = el('button', {class: 'button plain', type: 'button', onclick: async () => {
+    playing = !playing;
+    play.textContent = playing ? 'Pause' : 'Play together';
+    if (!playing) return;
+    if (players.every(p => p.index === p.frames - 1)) players.forEach(p => p.go(0));
+    while (playing && turn === visit && players.some(p => p.index < p.frames - 1)) {
+      await new Promise(done => setTimeout(done, 1400));
+      if (playing) players.forEach(p => p.go(p.index + 1));
+    }
+    playing = false;
+    play.textContent = 'Play together';
+  }}, 'Play together');
+  const blurred = people.some(p => p.blur);
+  const eyes = el('input', {type: 'checkbox', onchange: () => players.forEach(p => p.blur(eyes.checked))});
+
+  const findings = people.flatMap((p, i) => p.findings.filter(f => !f.set_aside).map(f => finding(run, p, f, players[i])));
+  const aside = people.flatMap(p => p.findings.filter(f => f.set_aside).map(f => setAside(p, f)));
+  const complete = run.status === 'done';
+  const changes = el('div');
+  show(saved ? heading(run) : heading(run, people.length ? download : null, again), errors,
+    saved || !people.length ? null : el('p', {class: 'quiet download-note'},
+      'The report downloads as one file that opens in any browser. It holds every screenshot of this run, so look through it before you send it to anyone.'),
+    status ? el('p', {class: 'message note', role: 'status'}, status) : null,
+    changes,
+    ...(players.length ? [
+      el('div', {class: 'together'}, play,
+        blurred ? el('label', {}, eyes, 'Blur the picture as the persona with low vision sees it') : null),
+      el('div', {class: 'players'}, players.map(p => p.node)),
+      el('section', {class: 'findings'}, el('h2', {}, 'Findings'),
+        el('p', {class: 'quiet'}, findings.length
+          ? '“Measured” means the tool saw it itself. “Unclear” means it is not known whether the site or the persona is to blame. “Persona’s mistake” is not a problem of the site. “Model’s comment” is only what the model says, and it can be wrong.'
+          : complete ? 'Nothing was measured in this run that held anyone up. That does not prove the site has no problems.' : 'No findings, because the run did not finish.'),
+        findings),
+      aside.length ? el('section', {class: 'aside quiet'}, el('h2', {}, 'Not counted as findings'),
+        el('p', {}, 'Here the persona called the text small or pale, and the tool’s own measurement says otherwise.'),
+        el('ul', {}, aside)) : null,
+    ] : []),
+    el('p', {class: 'limits quiet'}, LIMITS, saved ? [' Made with ', el('a', {href: 'https://github.com/OmerCN1/stuckpoint'}, 'Stuckpoint'), '.'] : null));
+  if (complete) comparison(run, changes, turn, before => { download.href = `${file}?before=${before}`; });
+}
+
+function tagOf(f) {
+  if (f.persona_mistake) return el('span', {class: 'tag opinion'}, 'Persona’s mistake');
+  return el('span', {class: `tag ${f.label === 'Measured' ? 'measured' : 'opinion'}`}, f.label);
+}
+
+function setAside(person, f) {
+  return el('li', {}, el('p', {}, el('strong', {}, person.persona + ': '), `“${f.message}”`), el('p', {}, f.note));
+}
+
+function finding(run, person, f, itsPlayer) {
+  const step = person.steps[f.step - 1];
+  const spot = el('span', {class: 'press'});
+  spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled', 'unseen_answer', 'out_of_reach'].includes(f.kind);
+  const [x, y] = f.spot ?? [step?.x ?? 0, step?.y ?? 0];
+  spot.style.left = x / 10 + '%';
+  spot.style.top = y / 10 + '%';
+  const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: show step ${f.step} in the player`, onclick: () => {
+    itsPlayer.go(f.step - 1);
+    itsPlayer.node.scrollIntoView({block: 'start'});
+  }}, el('img', {alt: '', src: picture(run, person, f.screenshot)}), spot);
+  const [w, h] = viewport(person);
+  picked.style.aspectRatio = `${w} / ${h}`;
+  if (h > w) picked.style.maxWidth = '180px';
+  const path = f.url.replace(/^https?:\/\/[^/]+/, '') || '/';
+  return colour(el('article', {class: 'finding'},
+    picked,
+    el('div', {},
+      el('p', {}, tagOf(f),
+        el('strong', {class: 'who'}, person.persona)),
+      el('h3', {}, f.message),
+      el('dl', {},
+        el('dt', {}, 'Where'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, step ${f.step}`),
+        f.thought ? [el('dt', {}, 'Thought'), el('dd', {}, f.thought)] : null,
+        f.fix ? [el('dt', {}, 'Suggestion'), el('dd', {}, f.fix)] : null),
+      f.note ? el('p', {class: 'quiet'}, f.note) : null,
+      f.comment ? el('div', {class: 'comment'},
+        el('p', {}, el('span', {class: 'tag opinion'}, f.comment.label)),
+        el('p', {}, f.comment.why),
+        f.comment.fix ? el('p', {}, el('span', {class: 'quiet'}, 'Its suggestion: '), f.comment.fix) : null,
+        f.comment.note ? el('p', {class: 'quiet'}, f.comment.note) : null) : null)), idOf(person));
+}
+
+// ---- Pages
+
+function open() {
+  const turn = ++visit;
+  const run = location.hash.match(/^#\/run\/([\w-]+)$/);
+  scrollTo(0, 0);
+  if (location.hash === '#/personas') personasPage(turn);
+  else run ? runPage(run[1], turn) : startPage(turn);
+}
+if (saved) {
+  report(saved.run, visit);
+} else {
+  addEventListener('hashchange', open);
+  open();
+}
+</script>
+</body>
+</html>
