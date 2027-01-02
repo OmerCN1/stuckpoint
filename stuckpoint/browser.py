@@ -1,9 +1,11 @@
 """Drives a real browser: takes screenshots, performs actions, reports what happened."""
+import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from playwright.sync_api import Browser, Error, Page, Playwright
+from playwright.sync_api import Browser, Error, Page, Playwright, sync_playwright
 
 from stuckpoint import keyboard
 from stuckpoint.actions import Action
@@ -185,6 +187,31 @@ def open_browser(playwright: Playwright) -> Browser:
         return playwright.chromium.launch(channel="chromium")
     except Error:
         return playwright.chromium.launch()
+
+
+class DownloadError(Exception):
+    """The text is for the user."""
+
+
+def browser_missing(e: Exception) -> bool:
+    return "Executable doesn't exist" in str(e)
+
+
+def get_browser():
+    """Downloads Chromium if it is missing, as on the first start and after an update of Playwright."""
+    try:
+        with sync_playwright() as playwright:
+            open_browser(playwright).close()
+    except Error as e:
+        if not browser_missing(e):
+            return  # the run says what is wrong
+        print("Downloading the Chromium browser that the personas use. This is needed only once.", file=sys.stderr)
+        # stdout belongs to the result of `stuckpoint run`
+        done = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], stdout=sys.stderr)
+        if done.returncode:
+            raise DownloadError(
+                "The browser could not be downloaded. Check your internet connection and try again."
+            ) from None
 
 
 @dataclass(frozen=True)

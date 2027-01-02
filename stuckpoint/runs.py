@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Error, sync_playwright
 
-from stuckpoint.browser import SIZES, BrowserDriver, open_browser
+from stuckpoint.browser import SIZES, BrowserDriver, browser_missing, open_browser
 from stuckpoint.compare import comparable, compare_runs, same_input
 from stuckpoint.config import (
     BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
@@ -267,8 +267,8 @@ class _ActiveRun:
             log.exception("run %s failed", self.id)
             if self.checked.is_set():
                 self._save("failed", "The run was cut off: the browser or the site did not respond.")
-            elif "Executable doesn't exist" in str(e):
-                self.start_error = "The browser is not installed. Run this in the terminal: uv run playwright install chromium"
+            elif browser_missing(e):
+                self.start_error = "The browser is not installed. Close Stuckpoint and start it again to download it."
             else:
                 self.start_error = "The run could not start. The terminal shows the details."
         finally:

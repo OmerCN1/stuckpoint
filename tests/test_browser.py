@@ -1,8 +1,12 @@
+from contextlib import nullcontext
+from types import SimpleNamespace
+
 import pytest
 from playwright.sync_api import Error
 
 from stuckpoint.actions import Action
-from stuckpoint.browser import SIZES, Size, open_browser
+from stuckpoint import browser
+from stuckpoint.browser import SIZES, DownloadError, Size, get_browser, open_browser
 
 ROWS = {
     "dead": 35, "live": 85, "external": 135, "popup": 185, "external-popup": 235,
@@ -407,3 +411,36 @@ def test_the_controls_on_screen_are_named_once_and_only_if_they_can_be_used(driv
     names = driver.controls()
     assert {"Etkili", "Dış site", "Alan"} <= set(names) and names.count("Etkili") == 1
     assert not {"Etkisiz", "Aşağıda", "Uyarı"} & set(names)
+
+
+@pytest.mark.parametrize("problem, downloads", [
+    (None, 0), ("Executable doesn't exist at /x", 1), ("Host system is missing dependencies", 0),
+])
+def test_the_browser_is_downloaded_only_when_it_is_missing(monkeypatch, problem, downloads):
+    commands = []
+
+    def launch(playwright):
+        if problem:
+            raise Error(problem)
+        return SimpleNamespace(close=lambda: None)
+
+    def run(command, **_):
+        commands.append(command)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(browser, "sync_playwright", nullcontext)  # another test may have one open
+    monkeypatch.setattr(browser, "open_browser", launch)
+    monkeypatch.setattr(browser.subprocess, "run", run)
+    get_browser()
+    assert [c[1:] for c in commands] == [["-m", "playwright", "install", "chromium"]] * downloads
+
+
+def test_a_failed_download_is_explained(monkeypatch):
+    def launch(playwright):
+        raise Error("Executable doesn't exist at /x")
+
+    monkeypatch.setattr(browser, "sync_playwright", nullcontext)  # another test may have one open
+    monkeypatch.setattr(browser, "open_browser", launch)
+    monkeypatch.setattr(browser.subprocess, "run", lambda *_, **__: SimpleNamespace(returncode=1))
+    with pytest.raises(DownloadError, match="internet"):
+        get_browser()
