@@ -1,4 +1,4 @@
-"""Which model to use, and the keys for it. Both come from files that Git ignores."""
+"""Which model to use, and the keys for it. Both come from local files, see folder.py."""
 import os
 import re
 import tomllib
@@ -7,9 +7,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from stuckpoint.coordinates import XY, YX, Convention
+from stuckpoint.folder import DATA, shown
 
-SETTINGS_FILE = Path("stuckpoint.local.toml")
-GEMINI_KEY_FILE = Path("gemini-key.txt")
+SETTINGS_FILE = DATA / "stuckpoint.local.toml"
+GEMINI_KEY_FILE = DATA / "gemini-key.txt"
 BASE_URLS = {
     "ollama": "http://127.0.0.1:11434/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -78,8 +79,8 @@ def read_gemini_key(path: Path = GEMINI_KEY_FILE) -> str:
     except FileNotFoundError:
         text = ""
     except (OSError, UnicodeDecodeError) as e:
-        raise ConfigError(f"{path.name} could not be read.") from e
-    return find_key(text, path.name)
+        raise ConfigError(f"{shown(path)} could not be read.") from e
+    return find_key(text, shown(path))
 
 
 def find_key(text: str, name: str) -> str:
@@ -100,7 +101,7 @@ def load_settings(path: Path = SETTINGS_FILE, key_file: Path = GEMINI_KEY_FILE) 
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except ValueError as e:
-        raise ConfigError(f"{path.name} is not valid TOML") from e
+        raise ConfigError(f"{shown(path)} is not valid TOML") from e
     provider = data.get("provider", "ollama")
     if provider not in BASE_URLS:
         raise ConfigError(f"Unknown provider: {provider!r}")

@@ -141,7 +141,7 @@ async function startPage(turn) {
     where.textContent = m.leaves_computer
       ? (m.provider === 'gemini'
         ? 'Screenshots go to Google. On the free tier Google may use them to improve its products. Use only made-up data and sites you may share.'
-          + (m.key ? '' : ' First paste your key into gemini-key.txt.')
+          + (m.key ? '' : ` First paste your key into ${setup.key_file}.`)
         : 'Careful: with this model, screenshots leave your computer and go to the company that runs it.')
       : 'Free. Screenshots stay on your computer.';
     check.hidden = !m.leaves_computer;

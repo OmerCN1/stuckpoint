@@ -14,6 +14,7 @@ from stuckpoint.config import (
     GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings,
 )
 from stuckpoint.export import report_file
+from stuckpoint.folder import RUNS_FOLDER, shown
 from stuckpoint.measure import DID, MEASURED
 from stuckpoint.model import ModelClient, list_models
 from stuckpoint.personas import USUAL
@@ -54,13 +55,13 @@ def add_command(commands):
     p.add_argument("--size", choices=SIZES, default="laptop", help="the screen (usually laptop)")
     p.add_argument("--tries", type=int, choices=range(1, MOST_TRIES + 1), default=1,
                    help="how often each persona tries the task (usually 1); each try costs as much as the first")
-    p.add_argument("--model", help=f"an Ollama model or one of {', '.join(GEMINI)} (usually the one in {SETTINGS_FILE})")
+    p.add_argument("--model", help=f"an Ollama model or one of {', '.join(GEMINI)} (usually the one in {shown(SETTINGS_FILE)})")
     p.add_argument("--json", metavar="FILE", help=f'save the result as JSON; "{STDOUT}" prints it instead of the summary')
     p.add_argument("--report", metavar="FILE", help="save the whole report as one HTML file")
 
 
 def run(
-    args: argparse.Namespace, runs_folder: Path = Path("runs"), settings_file: Path = SETTINGS_FILE,
+    args: argparse.Namespace, runs_folder: Path = RUNS_FOLDER, settings_file: Path = SETTINGS_FILE,
     make_client=None, find_models=list_models, personas_file: Path = PERSONAS_FILE,
     key_file: Path = GEMINI_KEY_FILE, usage: Usage | None = None,
 ) -> int:
@@ -85,9 +86,9 @@ def run(
             _say(f"Opening {given.url}")
             run_id = runs.start(given, settings)
         except (StartError, PersonaError) as e:
-            return _not_started(args, str(e))
+            return not_started(args, str(e))
         except ConfigError as e:
-            return _not_started(args, config_problem(e, settings_file, key_file))
+            return not_started(args, config_problem(e, settings_file, key_file))
         _follow(runs, run_id)
         code = None
     except KeyboardInterrupt:
@@ -98,7 +99,7 @@ def run(
         code = INTERRUPTED
     found = runs.get(run_id) if run_id else None
     if not found:
-        return _not_started(args, "Stopped before the run began.", INTERRUPTED)
+        return not_started(args, "Stopped before the run began.", INTERRUPTED)
     result = summary(found, runs_folder, code)
     saved = _save(args, runs, found, result)
     if args.json == STDOUT:
@@ -220,7 +221,7 @@ def _save(args, runs: RunManager, found: dict, result: dict) -> bool:
     return True
 
 
-def _not_started(args, error: str, code: int = UNFINISHED) -> int:
+def not_started(args, error: str, code: int = UNFINISHED) -> int:
     """A script that asked for JSON gets JSON, whatever happened."""
     _say(error)
     result = _as_json({"version": JSON_VERSION, "exit_code": code, "status": "not_started", "error": error})

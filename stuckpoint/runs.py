@@ -18,6 +18,7 @@ from stuckpoint.compare import comparable, compare_runs, same_input
 from stuckpoint.config import (
     BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
 )
+from stuckpoint.folder import shown
 from stuckpoint.measure import SuccessSign
 from stuckpoint.model import list_models
 from stuckpoint.personas import USUAL, Persona
@@ -98,7 +99,7 @@ def choose_model(
     elif provider == "gemini" and model in GEMINI:
         chosen = Settings("gemini", model, BASE_URLS["gemini"], read_gemini_key(key_file))
     else:
-        raise StartError(f"This model is not in the settings file ({settings_file.name}).")
+        raise StartError(f"This model is not in the settings file ({shown(settings_file)}).")
     if chosen.provider == "ollama":
         found = find_models(chosen.base_url)
         if found is None:
@@ -110,7 +111,7 @@ def choose_model(
 
 def config_problem(e: ConfigError, settings_file: Path, key_file: Path) -> str:
     about_key = "Gemini key" in str(e) or key_file.name in str(e)
-    return str(e) if about_key else f"The settings file could not be read ({settings_file.name}): {e}"
+    return str(e) if about_key else f"The settings file could not be read ({shown(settings_file)}): {e}"
 
 
 def _folder_name(persona_id: str, number: int) -> str:

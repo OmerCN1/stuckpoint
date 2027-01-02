@@ -8,7 +8,9 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-USAGE_FILE = Path("model-usage.local.json")
+from stuckpoint.folder import DATA
+
+USAGE_FILE = DATA / "model-usage.local.json"
 GOOGLE_DAY = ZoneInfo("America/Los_Angeles")  # daily limits start again at midnight there
 
 
