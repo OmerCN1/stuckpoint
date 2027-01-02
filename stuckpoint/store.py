@@ -1,4 +1,4 @@
-"""The ready personas and the user's own, which live in a local file that Git ignores."""
+"""The ready personas and the user's own, which live in a local file."""
 import json
 import math
 import os
@@ -8,10 +8,11 @@ import threading
 from pathlib import Path
 
 from stuckpoint.browser import SIZES
+from stuckpoint.folder import DATA, shown
 from stuckpoint.personas import EXPERIENCE, PERSONAS, Persona, make_persona
 from stuckpoint.text import fold
 
-PERSONAS_FILE = Path("personas.local.json")
+PERSONAS_FILE = DATA / "personas.local.json"
 FIELDS = ("name", "age", "description", "experience", "blur", "step_limit", "size", "mouse")
 NAME = re.compile(r"[^\W\d_]+(?:[ \-’'][^\W\d_]+)*")
 
@@ -67,9 +68,9 @@ class PersonaStore:
             entries = json.loads(self._path.read_text(encoding="utf-8"))
             return [_checked(e, e["id"]) for e in entries]
         except PersonaError as e:
-            raise PersonaError(f"{self._path.name} holds a persona that is not valid: {e}") from e
+            raise PersonaError(f"{shown(self._path)} holds a persona that is not valid: {e}") from e
         except (OSError, ValueError, KeyError, TypeError) as e:
-            raise PersonaError(f"{self._path.name} could not be read. Repair the file or move it somewhere else.") from e
+            raise PersonaError(f"{shown(self._path)} could not be read. Repair the file or move it somewhere else.") from e
 
     def _write(self, own: list[Persona]):
         entries = [{"id": p.id, **{f: getattr(p, f) for f in FIELDS}} for p in own]

@@ -87,7 +87,7 @@ What makes a persona different is a limit that the tool enforces, not the descri
 
 **Deniz finds what the keyboard cannot reach.** Some people cannot use a mouse, and a button that works with a click may be impossible to get to with keys. Deniz picks a control on the screenshot, and the tool then presses Tab and the arrow keys until the focus is on it. If the focus goes all the way round the page without stopping there, the report says that the keyboard cannot reach that control. A focus that is hard to see, and keys that a site invents for itself, are not checked.
 
-You can add your own persona with a blur level, a step limit, a screen size, and with or without a mouse. It is kept in a local file that Git ignores.
+You can add your own persona with a blur level, a step limit, a screen size, and with or without a mouse. It is kept in a file on your computer.
 
 ![The four built-in personas, and making a new one with a live preview of the blur](docs/images/personas.png)
 
@@ -127,35 +127,34 @@ Synthetic personas do not replace real people. Treat a finding as a reason to lo
 You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
 
 ```bash
-git clone https://github.com/OmerCN1/stuckpoint.git
-cd stuckpoint
-uv run playwright install chromium
 ollama pull qwen3-vl:8b-instruct
-uv run stuckpoint
+uvx stuckpoint
 ```
 
-The screen opens at `http://127.0.0.1:8765`. The model is about 6 GB. On the Mac used for development a step took about 11 seconds, so a run with two personas takes up to about 6 minutes.
+The screen opens at `http://127.0.0.1:8765`. The first start downloads the Chromium browser that the personas use. The model is about 6 GB. On the Mac used for development a step took about 11 seconds, so a run with two personas takes up to about 6 minutes.
+
+Runs, settings and your own personas are kept in `.stuckpoint` in your home folder, wherever you start it. `uvx stuckpoint@latest` gets the newest version.
 
 Use it only on your own sites, or on sites you have permission to test. Sites that need a login are not supported.
 
 ### Gemini instead of a local model
 
-Copy `gemini-key.example.txt` to `gemini-key.txt` and paste your [key](https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`. Git ignores that file. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Test the connection*, which sends one small request.
+Create a text file named `gemini-key.txt` in `~/.stuckpoint` with one line in it: `GEMINI_API_KEY=` and your [key](https://aistudio.google.com/apikey) right after it. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Test the connection*, which sends one small request.
 
 Screenshots then go to Google, and on the free tier Google may use them to improve its products. Use made-up data, and only sites whose pictures you may share. The tool spaces out its requests and counts them, but Google does not guarantee its limits. A run that hits the daily limit ends as unfinished, which is never counted against the site or the persona.
 
-For another model or OpenAI, copy `stuckpoint.example.toml` to `stuckpoint.local.toml` and edit it. Gemini 3.8 Flash and OpenAI have not been tried with a real key yet.
+For another model or OpenAI, save [`stuckpoint.example.toml`](stuckpoint.example.toml) as `~/.stuckpoint/stuckpoint.local.toml` and edit it. Gemini 3.8 Flash and OpenAI have not been tried with a real key yet.
 
 ### From the command line
 
 `stuckpoint run` tries a task without opening the screen, for use in a script:
 
 ```bash
-uv run stuckpoint run http://localhost:3000 --task "Book a table for two" --success "Your table is booked" \
+uvx stuckpoint run http://localhost:3000 --task "Book a table for two" --success "Your table is booked" \
   --json result.json --report report.html
 ```
 
-It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, `--tries 3` lets each of them try three times, and `--model gemini-3.5-flash-lite` uses Gemini. `uv run stuckpoint run --help` lists every option.
+It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, `--tries 3` lets each of them try three times, and `--model gemini-3.5-flash-lite` uses Gemini. `uvx stuckpoint run --help` lists every option.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -168,13 +167,19 @@ Only findings labelled "Measured" lead to 1. The model's comments, unclear findi
 
 With several tries, one try that meets a measured problem is enough for 1. In the JSON, `seen_in` and `of_tries` say how often it came up.
 
-The run is kept in `runs/` like any other. Once it has ended, you find it on the screen too.
+The run is kept in `~/.stuckpoint/runs` like any other. Once it has ended, you find it on the screen too.
 
 ## Development
 
 ```bash
+git clone https://github.com/OmerCN1/stuckpoint.git
+cd stuckpoint
+uv run playwright install chromium
 uv run pytest
+uv run stuckpoint
 ```
+
+Started from a clone, Stuckpoint keeps runs, settings and keys in the current folder instead of `~/.stuckpoint`. Git ignores them there.
 
 More than 500 tests use recorded model answers and need no model. GitHub runs them for every pull request and every change to `main`. Some test pages and recordings are in Turkish on purpose: the recordings are real, and sites in other languages have to work too.
 
@@ -183,6 +188,8 @@ The sample report is made from recorded answers, without a model. To make it aga
 ```bash
 uv run python -m sample.make
 ```
+
+To release a version, raise `version` in `pyproject.toml`, run `uv lock`, and publish a GitHub release whose tag is `v` and that version. A workflow then builds the package, tries it out and uploads it to [PyPI](https://pypi.org/project/stuckpoint/).
 
 The benchmark now has 11 sites, two of them not tried by any model yet. To run it (132 runs, about four hours with the local model; it resumes if interrupted):
 

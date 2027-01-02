@@ -14,6 +14,7 @@ from stuckpoint.config import (
     BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
 )
 from stuckpoint.export import report_file
+from stuckpoint.folder import shown
 from stuckpoint.model import ModelClient, ModelError, list_models
 from stuckpoint.personas import Persona
 from stuckpoint.runs import (
@@ -103,6 +104,7 @@ def create_app(
         except ConfigError:
             has_key = False
         return {
+            "key_file": shown(key_file),
             "ollama_running": found is not None,
             "models": [
                 {

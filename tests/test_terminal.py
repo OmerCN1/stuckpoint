@@ -10,6 +10,7 @@ import pytest
 from test_web import REPAIR, FakeModel
 
 from stuckpoint import __main__, terminal
+from stuckpoint.browser import DownloadError
 from stuckpoint.model import ModelError
 from stuckpoint.runs import RunManager
 from stuckpoint.store import PersonaStore
@@ -197,6 +198,8 @@ def test_without_a_command_the_screen_still_opens(monkeypatch, tmp_path, given):
     monkeypatch.setattr(sys, "argv", ["stuckpoint", *given])
     monkeypatch.setattr(__main__.uvicorn, "run", lambda app, **more: served.append(more["port"]))
     monkeypatch.setattr(__main__.webbrowser, "open", lambda address: None)
+    monkeypatch.setattr(__main__, "get_browser", lambda: None)
+    monkeypatch.chdir(tmp_path)
     __main__.main()
     assert served == [int(given[1]) if given else 8765]
 
@@ -208,3 +211,17 @@ def test_the_exit_code_reaches_the_shell(tmp_path):
         env={**os.environ, "PYTHONPATH": str(Path(__file__).parent.parent)},
     )
     assert done.returncode == 2 and json.loads(done.stdout)["status"] == "not_started"
+
+
+@pytest.mark.parametrize("error, code", [(DownloadError("No internet."), 2), (KeyboardInterrupt(), 130)])
+def test_without_a_browser_a_script_still_gets_json(monkeypatch, tmp_path, capsys, error, code):
+    def fail():
+        raise error
+
+    monkeypatch.setattr(sys, "argv", ["stuckpoint", "run", "http://x.test", "--task", "t", "--success", "s", "--json", "-"])
+    monkeypatch.setattr(__main__, "get_browser", fail)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        __main__.main()
+    result = json.loads(capsys.readouterr().out)
+    assert e.value.code == result["exit_code"] == code and result["status"] == "not_started"
