@@ -116,6 +116,6 @@ It also led to the comparison between what a persona names and what it hits. Rep
 - The checks for page errors and hard-to-read text on a real website that has such a problem. On the one real site tried since they were added, they found nothing. Text over pictures and inside frames is not checked
 - Any comparison with real people
 - Elif, the phone persona, Deniz, the persona without a mouse, and personas you make yourself. In the tests the keyboard gets through the clean version of nine practice sites, but there the steps are written by us and not chosen by a model
-- Gemini 3.8 Flash and OpenAI: the connections are written, but have never run with a real key
+- Gemini 3.8 Flash, OpenAI, Claude, OpenRouter and other addresses: the connections are written, but have never run with a real key
 - Drop-down lists with a real model
 - Sites that need a login, which are not supported
