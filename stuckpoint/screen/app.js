@@ -205,8 +205,8 @@ async function startPage(turn) {
     el('input', {type: 'text', placeholder: 'Your order is placed', autocomplete: 'off'})),
   el('div', {class: 'pair'},
     el('div', {class: 'field'}, el('label', {for: 'size'}, 'Screen'), size),
-    el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker)),
-  el('div', {class: 'field'}, where, quota, el('div', {class: 'model-actions'}, another, check, remove), checked),
+    el('div', {class: 'field'}, el('div', {class: 'title-row'}, el('label', {for: 'model'}, 'Model'), another), picker)),
+  el('div', {class: 'field'}, where, quota, el('div', {class: 'model-actions'}, check, remove), checked),
   errors, el('div', {}, button));
 
   show(el('div', {class: 'start'},
