@@ -187,6 +187,56 @@ def test_reaching_the_daily_limit_ends_the_run_as_unfinished(google, site):
     assert nermin["outcome"] == "model_stop" and nermin["findings"] == [] and len(google.seen) == 1
 
 
+NEW = {"provider": "openai", "model": "gpt-6-luna", "key": "test-only-key-0123456789"}
+
+
+def test_an_added_model_is_used_and_its_key_stays_out_of_sight(google, site, tmp_path):
+    """From the key to the end of a run, with a made-up OpenAI that counts in pixels."""
+    assert google.api.post("/api/models", json=NEW).status_code == 201
+    r = google.api.get("/api/setup")
+    luna = next(m for m in r.json()["models"] if m["model"] == "gpt-6-luna")
+    assert luna["selected"] and luna["saved"] and luna["leaves_computer"] and not luna["tested"]
+    assert next(p for p in r.json()["providers"] if p["id"] == "openai")["has_key"] is True
+    google.answer = httpx.Response(200, json={"choices": [{"message": {"content":
+        '{"thought":"a","action":"click","x":640,"y":400,"text":""}'}}]})
+    given = order(site, provider="openai", model="gpt-6-luna", personas=["mert"])
+    run = finished(google.api, google.api.post("/api/runs", json=given).json()["id"])
+    step = run["personas"][0]["steps"][0]
+    assert (step["x"], step["y"]) == (500, 500)
+    assert "1280 pixels wide and 800 pixels high" in json.loads(google.seen[0].content)["messages"][0]["content"]
+    page = google.api.get(f"/api/runs/{run['id']}/file").text
+    assert not any("test-only-key" in text for text in (r.text, json.dumps(run), page))
+    holders = {p.name for p in tmp_path.rglob("*") if p.is_file() and b"test-only-key" in p.read_bytes()}
+    assert holders == {"models.local.json", "gemini-key.txt"}
+
+
+def test_a_removed_model_cannot_be_used(google, site):
+    google.api.post("/api/models", json=NEW)
+    google.api.post("/api/models/remove", json=NEW)
+    setup = google.api.get("/api/setup").json()
+    assert "gpt-6-luna" not in [m["model"] for m in setup["models"]]
+    r = google.api.post("/api/runs", json=order(site, provider="openai", model="gpt-6-luna"))
+    assert r.status_code == 400 and "not set up" in r.json()["error"]
+
+
+def test_a_model_that_cannot_be_added_is_explained(google):
+    r = google.api.post("/api/models", json={**NEW, "key": "short"})
+    assert r.status_code == 400 and "pasted" in r.json()["error"] and "short" not in r.text
+    r = google.api.post("/api/models", json={**NEW, "key": ["test-only-key-0123456789"]})
+    assert r.status_code == 400 and "test-only-key" not in r.text
+    r = google.api.post("/api/models", json=NEW, headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+
+
+def test_the_settings_file_still_decides_the_first_choice(model, tmp_path):
+    path = tmp_path / "local.toml"
+    path.write_text('model="qwen3-vl:8b"')
+    api = TestClient(create_app(tmp_path / "runs", path, model.make_client, model.list_models,
+                                key_file=tmp_path / "k"), base_url="http://127.0.0.1")
+    api.post("/api/models", json=NEW)
+    assert [m["model"] for m in api.get("/api/setup").json()["models"] if m["selected"]] == ["qwen3-vl:8b"]
+
+
 def test_a_broken_settings_file_is_explained(model, tmp_path):
     path = tmp_path / "local.toml"
     path.write_text("not toml")
@@ -770,6 +820,43 @@ def test_choosing_gemini_warns_and_offers_the_connection_check(screen):
     screen.get_by_text("gemini-key.txt").first.wait_for()  # there is no key yet
     screen.get_by_label("Model").select_option(label="qwen3-vl:8b-instruct")
     assert not warning.is_visible() and not button.is_visible()
+
+
+def test_adding_a_model_on_the_screen(screen, model, tmp_path):
+    model.models = None  # no Ollama on this computer
+    model.check = lambda: (True, "The connection works.")
+    screen.reload()
+    screen.get_by_text("Ollama is not running").wait_for()
+    screen.get_by_label("Task").fill("Typed before")
+    screen.get_by_role("button", name="Use another model").click()
+    dialog = screen.get_by_role("dialog", name="Use another model")
+    dialog.get_by_label("Provider").select_option(label="Claude")
+    assert "Get a key from Claude" in dialog.inner_text() and not dialog.get_by_label("Address").is_visible()
+    dialog.get_by_label("Model name").fill("claude-haiku-5-5")
+    dialog.get_by_role("button", name="Save and test").click()
+    dialog.get_by_text("Enter your Claude key").wait_for()
+    dialog.get_by_label("API key").fill("test-only-key-0123456789")
+    assert dialog.get_by_label("API key").get_attribute("type") == "password"
+    dialog.get_by_role("button", name="Save and test").click()
+    screen.get_by_text("The connection works.").wait_for()
+    said = screen.locator("main").inner_text()
+    assert "go to Anthropic" in said and "may cost you money" in said and "Ollama is not running" not in said
+    assert screen.get_by_label("Task").input_value() == "Typed before"
+    assert "test-only-key" not in screen.content() and model.used == ["claude-haiku-5-5"]
+    screen.reload()
+    picker = screen.get_by_label("Model", exact=True)
+    picker.wait_for()
+    assert picker.evaluate("e => e.selectedOptions[0].text") == "claude-haiku-5-5 (Claude), not tested"
+    screen.get_by_role("button", name="Use another model").click()
+    dialog.get_by_text("A key is saved already").wait_for()
+    dialog.get_by_label("Provider").select_option(label="Another address")
+    dialog.get_by_label("Address").fill("http://localhost:1234/v1")
+    dialog.get_by_label("Model name").fill("local-vision")
+    dialog.get_by_label("Model name").press("Enter")
+    screen.get_by_text("Free. Screenshots stay on your computer.").wait_for()
+    screen.get_by_role("button", name="Remove this model").click()
+    screen.get_by_text("Ollama is not running").wait_for()
+    assert "test-only-key" in (tmp_path / "models.local.json").read_text()  # Claude is still there
 
 
 def test_stop_button(screen, site, model):

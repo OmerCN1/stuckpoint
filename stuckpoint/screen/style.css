@@ -48,6 +48,9 @@ form { display: grid; gap: 16px; }
 }
 .field textarea { resize: vertical; min-height: 68px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.model-actions { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+dialog { width: min(520px, calc(100vw - 32px)); padding: 28px; border: 0; border-radius: 12px; background: var(--page); color: inherit; }
+dialog::backdrop { background: rgb(28 37 65 / .55); }
 .message { border-left: 4px solid var(--stuck); background: var(--sheet); padding: 12px 16px; overflow-wrap: anywhere; }
 .message.note { border-color: #3d6bff; }
 .past h2 { margin: 6px 0 14px; }

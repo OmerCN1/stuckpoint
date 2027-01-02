@@ -33,8 +33,9 @@ const DOING = {
   done: 'Saying “done”', give_up: 'Giving up',
 };
 const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Phone (390 × 844)'};
-let draft = {url: '', task: '', sign: '', model: '', size: 'laptop', personas: ['nermin', 'mert'], tries: 1};
+let draft = {url: '', task: '', sign: '', provider: '', model: '', size: 'laptop', personas: ['nermin', 'mert'], tries: 1};
 const MOST_TRIES = 5; // same as in runs.py
+let testNext = false; // a model was just added, so try it once the start page is there
 let visit = 0; // grows on every page change, so old timers know to stop
 
 function el(tag, props = {}, ...children) {
@@ -87,11 +88,11 @@ function show(...nodes) {
 
 async function startPage(turn) {
   newLink.hidden = true;
-  let setup = {models: [], ollama_running: true}, past = [], people = [], problem = '';
+  let setup = {models: [], providers: [], ollama_running: true}, past = [], people = [], problem = '';
   try {
     [setup, past, people] = await Promise.all([call('api/setup'), call('api/runs'), call('api/personas')]);
     if (!setup.ollama_running && setup.models.some(m => m.provider === 'ollama' && m.selected))
-      problem = 'Ollama is not running. Open the Ollama app and reload this page.';
+      problem = 'Ollama is not running. Open the Ollama app and reload this page, or press “Use another model”.';
   } catch (e) {
     problem = e.message;
   }
@@ -104,9 +105,11 @@ async function startPage(turn) {
     node.addEventListener('input', () => { draft[name] = node.value; });
     return el('div', {class: 'field'}, el('label', {for: name}, label), node, el('small', {id: name + '-hint'}, hint));
   };
+  const nameOf = m => m.provider === 'custom' ? m.address : setup.providers.find(p => p.id === m.provider)?.name ?? m.provider;
+  const providerNote = m => ['ollama', 'gemini'].includes(m.provider) ? '' : ` (${nameOf(m)})`;
   const picker = el('select', {id: 'model'}, setup.models.map((m, i) => el('option', {value: String(i)},
-    (m.label ?? m.model) + (m.provider === 'openai' ? ' (OpenAI)' : '') + (m.tested ? '' : ', not tested'))));
-  const remembered = setup.models.findIndex(m => m.model === draft.model);
+    (m.label ?? m.model) + providerNote(m) + (m.tested ? '' : ', not tested'))));
+  const remembered = setup.models.findIndex(m => m.model === draft.model && m.provider === draft.provider);
   picker.value = String(remembered >= 0 ? remembered : Math.max(0, setup.models.findIndex(m => m.selected)));
   const where = el('small'), quota = el('small', {role: 'status'}), checked = el('div', {class: 'errors'});
   const who = whoTakesPart(people, () => explainQuota());
@@ -124,12 +127,30 @@ async function startPage(turn) {
     }
     check.disabled = false;
   }}, 'Test the connection');
+  const another = el('button', {class: 'text-button', type: 'button', onclick: () => {
+    addModel(setup.providers, setup.models[picker.value], added => {
+      Object.assign(draft, added);
+      testNext = true;
+      if (turn === visit) startPage(turn);
+    });
+  }}, 'Use another model');
+  const remove = el('button', {class: 'text-button', type: 'button', onclick: async () => {
+    const m = setup.models[picker.value];
+    try {
+      await call('api/models/remove', {provider: m.provider, model: m.model});
+      draft.model = '';
+      if (turn === visit) startPage(turn);
+    } catch (e) {
+      checked.replaceChildren(alertBox(e.message));
+    }
+  }}, 'Remove this model');
   const explainQuota = () => {
     const m = setup.models[picker.value];
     const chosen = people.filter(p => draft.personas.includes(p.id));
     const most = draft.tries * chosen.reduce((n, p) => n + p.step_limit + 1, 0); // one more each for the comment
-    quota.hidden = m?.per_day === undefined;
-    quota.textContent = m?.per_day === undefined ? '' : `Sends ${most} requests at most${draft.tries > 1 ? `, for ${draft.tries} tries each` : ''}. About ${m.left} of ${m.per_day} are left today. That is an estimate, and Google can change the limit.`
+    const sends = `Sends ${most} requests at most${draft.tries > 1 ? `, for ${draft.tries} tries each` : ''}.`;
+    quota.hidden = !m?.leaves_computer;
+    quota.textContent = !m?.leaves_computer ? '' : m.per_day === undefined ? `${sends} They may cost you money.` : `${sends} About ${m.left} of ${m.per_day} are left today. That is an estimate, and Google can change the limit.`
       + (most > m.left ? ' This run may not finish today.' : '');
     quota.className = most > m?.left ? 'message' : '';
   };
@@ -137,14 +158,16 @@ async function startPage(turn) {
     const m = setup.models[picker.value];
     if (!m) return;
     draft.model = m.model;
+    draft.provider = m.provider;
     where.className = m.leaves_computer ? 'message' : '';
     where.textContent = m.leaves_computer
       ? (m.provider === 'gemini'
         ? 'Screenshots go to Google. On the free tier Google may use them to improve its products. Use only made-up data and sites you may share.'
-          + (m.key ? '' : ` First paste your key into ${setup.key_file}.`)
-        : 'Careful: with this model, screenshots leave your computer and go to the company that runs it.')
+          + (m.key ? '' : ` First add your key under “Use another model”, or paste it into ${setup.key_file}.`)
+        : `Screenshots leave your computer and go to ${m.provider === 'custom' ? m.address : m.company ?? 'the company that runs this model'}. Use only made-up data and sites you may share.`)
       : 'Free. Screenshots stay on your computer.';
-    check.hidden = !m.leaves_computer;
+    check.hidden = !m.testable;
+    remove.hidden = !m.saved;
     checked.replaceChildren();
     explainQuota();
   };
@@ -183,7 +206,7 @@ async function startPage(turn) {
   el('div', {class: 'pair'},
     el('div', {class: 'field'}, el('label', {for: 'size'}, 'Screen'), size),
     el('div', {class: 'field'}, el('label', {for: 'model'}, 'Model'), picker)),
-  el('div', {class: 'field'}, where, quota, el('div', {}, check), checked),
+  el('div', {class: 'field'}, where, quota, el('div', {class: 'model-actions'}, another, check, remove), checked),
   errors, el('div', {}, button));
 
   show(el('div', {class: 'start'},
@@ -192,6 +215,62 @@ async function startPage(turn) {
     el('section', {class: 'past'}, el('h2', {}, 'Earlier runs'),
       past.length ? el('ul', {}, past.map(pastRun))
         : el('p', {class: 'quiet'}, 'No runs yet. Your first one will appear here.')))));
+  if (testNext) {
+    testNext = false;
+    check.click();
+  }
+}
+
+// Asks for a provider, a model and a key. The key goes to the local server and is not kept in the page.
+function addModel(providers, now, added) {
+  const errors = el('div', {class: 'errors'});
+  const provider = el('select', {id: 'm-provider'}, providers.map(p => el('option', {value: p.id}, p.name)));
+  const address = el('input', {id: 'm-address', type: 'text', inputmode: 'url', placeholder: 'http://localhost:1234/v1', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'm-address-hint'});
+  const model = el('input', {id: 'm-model', type: 'text', list: 'm-models', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'm-model-hint'});
+  const key = el('input', {id: 'm-key', type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'm-key-hint'});
+  const known = el('datalist', {id: 'm-models'});
+  const keySaid = el('small', {id: 'm-key-hint'}), sent = el('p', {class: 'quiet'});
+  const addressField = el('div', {class: 'field'}, el('label', {for: 'm-address'}, 'Address'), address,
+    el('small', {id: 'm-address-hint'}, 'Any server that takes the same requests as OpenAI’s chat completions, such as LM Studio or vLLM on your computer, or another company.'));
+  const chosen = () => providers.find(p => p.id === provider.value);
+  const update = () => {
+    const p = chosen(), own = p.id === 'custom';
+    addressField.hidden = !own;
+    model.placeholder = p.models[0] ?? '';
+    known.replaceChildren(...p.models.map(name => el('option', {value: name})));
+    keySaid.replaceChildren(...(own ? ['Leave it empty if the server needs none.']
+      : p.has_key ? ['A key is saved already. Leave this empty to keep it.']
+        : [el('a', {href: p.key_page, target: '_blank', rel: 'noreferrer'}, `Get a key from ${p.name}`)]));
+    sent.textContent = `The key is kept in a file on this computer and sent only to ${own ? 'this address' : p.name}. It never appears in a report. Saving also sends one small test request${own ? '' : ', which may cost a little'}.`;
+  };
+  provider.addEventListener('change', () => { model.value = key.value = ''; update(); });
+  if (providers.some(p => p.id === now?.provider)) provider.value = now.provider;
+  update();
+  const save = el('button', {class: 'button', type: 'submit'}, 'Save and test');
+  const dialog = el('dialog', {'aria-labelledby': 'm-title', onclose: () => dialog.remove()},
+    el('form', {novalidate: true, onsubmit: async event => {
+      event.preventDefault();
+      errors.replaceChildren();
+      save.disabled = true;
+      try {
+        const saved = await call('api/models', {provider: provider.value, model: model.value, address: address.value, key: key.value});
+        dialog.close();
+        added(saved);
+      } catch (e) {
+        errors.replaceChildren(alertBox(e.message));
+        save.disabled = false;
+      }
+    }},
+    el('h2', {id: 'm-title'}, 'Use another model'),
+    el('div', {class: 'field'}, el('label', {for: 'm-provider'}, 'Provider'), provider),
+    addressField,
+    el('div', {class: 'field'}, el('label', {for: 'm-model'}, 'Model name'), model, known,
+      el('small', {id: 'm-model-hint'}, 'Written as the provider writes it. It has to read pictures and support structured outputs.')),
+    el('div', {class: 'field'}, el('label', {for: 'm-key'}, 'API key'), key, keySaid),
+    sent, errors,
+    el('div', {class: 'actions'}, save, el('button', {class: 'button plain', type: 'button', onclick: () => dialog.close()}, 'Cancel'))));
+  view.append(dialog);
+  dialog.showModal();
 }
 
 function whoTakesPart(people, changed) {
