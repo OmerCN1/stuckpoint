@@ -64,6 +64,9 @@ def test_a_measured_problem_ends_with_1(command, tmp_path, capsys):
     (found,) = [f for f in result["findings"] if f["counts"]]
     assert found["kind"] == "repeated_click" and found["model_comment"].startswith("The button did not respond.")
     assert Path(found["screenshot"]).is_file()
+    untried = result["untried"]
+    assert untried["total"] > untried["used"] > 0
+    assert all(c["used"] < c["count"] and c["name"] != found["place"] for c in untried["controls"])
 
 
 def test_a_model_comment_alone_ends_with_0(command, repaired, capsys):

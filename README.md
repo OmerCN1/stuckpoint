@@ -153,7 +153,7 @@ It prints who reached the success sign and what was found. `--json` saves the sa
 | 2 | The run could not start or did not finish |
 | 130 | You stopped it with Ctrl+C |
 
-Only findings labelled "Measured" lead to 1. The model's comments, unclear findings and a persona's own mistakes are listed, but they are too often wrong to fail a script. So 0 does not mean that the task was done: look at `completed` in the JSON for that. In the JSON, `counts` marks the findings behind the exit code, and `version` goes up if the format changes.
+Only findings labelled "Measured" lead to 1. The model's comments, unclear findings and a persona's own mistakes are listed, but they are too often wrong to fail a script. So 0 does not mean that the task was done: look at `completed` in the JSON for that. In the JSON, `counts` marks the findings behind the exit code, `untried` lists the controls that no persona used, which never changes the exit code, and `version` goes up if the format changes.
 
 The run is kept in `runs/` like any other. Once it has ended, you find it on the screen too.
 

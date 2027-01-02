@@ -129,6 +129,7 @@ def summary(found: dict, runs_folder: Path, code: int | None = None) -> dict:
             for p in found["personas"]
         ],
         "findings": findings, "set_aside": aside,
+        "untried": found.get("untried"),  # null if the run did not get to its end
     }
 
 
