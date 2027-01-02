@@ -4,7 +4,14 @@
 provider = "ollama"
 model = "qwen3-vl:8b-instruct"
 
-# Your own key. Screenshots then go to that company. Not tested yet.
-# provider = "openai"   # or "gemini", whose key can also stay in gemini-key.txt
-# model = "..."         # a model that can read pictures
+# Your own key. Screenshots then go to that company. Only Gemini 3.5 Flash-Lite has been tried with a real key.
+# It is easier to add a model on the start page, under "Use another model".
+# provider = "openai"   # or "anthropic", "openrouter", or "gemini", whose key can also stay in gemini-key.txt
+# model = "..."         # a model that can read pictures and supports structured outputs
 # api_key = "..."
+
+# Any other server that takes the same requests as OpenAI's chat completions:
+# provider = "custom"
+# base_url = "http://localhost:1234/v1"
+# model = "..."
+# api_key = "..."       # only if the server needs one

@@ -1,6 +1,6 @@
 [project]
 name = "stuckpoint"
-version = "0.1.0"
+version = "0.2.0"
 description = "Synthetic personas try a task on your site in a real browser and report where they get stuck."
 requires-python = ">=3.11"
 dynamic = ["readme"]  # the README with full links, see below

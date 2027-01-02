@@ -19,7 +19,9 @@ from stuckpoint.measure import DID, MEASURED
 from stuckpoint.model import ModelClient, list_models
 from stuckpoint.personas import USUAL
 from stuckpoint.repeats import CUT_OFF
-from stuckpoint.runs import MOST_TRIES, RunInput, RunManager, StartError, choose_model, clean_input, config_problem
+from stuckpoint.runs import (
+    MOST_TRIES, RunInput, RunManager, StartError, choose_model, clean_input, config_problem, connections_of,
+)
 from stuckpoint.store import PERSONAS_FILE, PersonaError, PersonaStore
 from stuckpoint.text import fold
 from stuckpoint.usage import Usage
@@ -55,7 +57,8 @@ def add_command(commands):
     p.add_argument("--size", choices=SIZES, default="laptop", help="the screen (usually laptop)")
     p.add_argument("--tries", type=int, choices=range(1, MOST_TRIES + 1), default=1,
                    help="how often each persona tries the task (usually 1); each try costs as much as the first")
-    p.add_argument("--model", help=f"an Ollama model or one of {', '.join(GEMINI)} (usually the one in {shown(SETTINGS_FILE)})")
+    p.add_argument("--model", help=f"an Ollama model, one of {', '.join(GEMINI)}, or a model you added on the screen "
+                                    f"(usually the one in {shown(SETTINGS_FILE)})")
     p.add_argument("--json", metavar="FILE", help=f'save the result as JSON; "{STDOUT}" prints it instead of the summary')
     p.add_argument("--report", metavar="FILE", help="save the whole report as one HTML file")
 
@@ -163,7 +166,8 @@ def _settings(model: str | None, settings_file: Path, key_file: Path, find_model
     if model in (None, own.model):
         provider, model = own.provider, own.model
     else:
-        provider = "gemini" if model in GEMINI else "ollama"
+        added = (s.provider for s in connections_of(settings_file, key_file).models() if s.model == model)
+        provider = "gemini" if model in GEMINI else next(added, "ollama")
     return choose_model(provider, model, settings_file, key_file, find_models)
 
 

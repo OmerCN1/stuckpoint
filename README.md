@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/OmerCN1/stuckpoint/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/OmerCN1/stuckpoint/actions/workflows/tests.yml)
 
-**AI personas try a task on your website in a real browser, and Stuckpoint shows you where they get stuck.** You run it on your own computer before you publish. With the default local model it is free, and screenshots never leave your machine.
+**AI personas try a task on your website in a real browser, and Stuckpoint shows you where they get stuck.** You run it on your own computer before you publish. With a local model it is free, and screenshots never leave your machine. Or use a model you already have a key for.
 
 ![Stuckpoint replaying a run in which two personas press “Book table” again and again, because the answer appears outside the window](docs/images/demo.gif)
 
@@ -15,7 +15,7 @@
 - **It checks your fix.** Run the task again, and the report says which problems are gone, and which only did not come up.
 - **Its accuracy is published, bad numbers included.** In 36 test runs it found 7 of 9 planted defects at least once. [More below](#how-accurate-is-it).
 
-Built with Python, Playwright and FastAPI, and plain HTML and JavaScript for the screen. Works with Ollama or Gemini.
+Built with Python, Playwright and FastAPI, and plain HTML and JavaScript for the screen. Works with local models in Ollama, or with your own key for OpenAI, Claude, Gemini, OpenRouter and compatible servers.
 
 ## What you get
 
@@ -124,26 +124,53 @@ Synthetic personas do not replace real people. Treat a finding as a reason to lo
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
+You need [uv](https://docs.astral.sh/uv/).
 
 ```bash
-ollama pull qwen3-vl:8b-instruct
 uvx stuckpoint
 ```
 
-The screen opens at `http://127.0.0.1:8765`. The first start downloads the Chromium browser that the personas use. The model is about 6 GB. On the Mac used for development a step took about 11 seconds, so a run with two personas takes up to about 6 minutes.
+The screen opens at `http://127.0.0.1:8765`. The first start downloads the Chromium browser that the personas use. Then choose a model: a local one, or one you have a key for.
+
+### A local model, free
+
+Install [Ollama](https://ollama.com) and download a model that reads pictures:
+
+```bash
+ollama pull qwen3-vl:8b-instruct
+```
+
+This one is about 6 GB. Other vision models in Ollama appear on the start page too. On the Mac used for development a step took about 11 seconds, so a run with two personas takes up to about 6 minutes.
 
 Runs, settings and your own personas are kept in `.stuckpoint` in your home folder, wherever you start it. `uvx stuckpoint@latest` gets the newest version.
 
 Use it only on your own sites, or on sites you have permission to test. Sites that need a login are not supported.
 
-### Gemini instead of a local model
+### Your own key, nothing to download
 
-Create a text file named `gemini-key.txt` in `~/.stuckpoint` with one line in it: `GEMINI_API_KEY=` and your [key](https://aistudio.google.com/apikey) right after it. Then choose Gemini 3.5 Flash-Lite or 3.8 Flash on the start page and press *Test the connection*, which sends one small request.
+Press *Use another model* on the start page, choose a provider, type the model's name and paste your key. Stuckpoint then sends one small request to see whether the key works and whether the model points at the right place in a test picture.
 
-Screenshots then go to Google, and on the free tier Google may use them to improve its products. Use made-up data, and only sites whose pictures you may share. The tool spaces out its requests and counts them, but Google does not guarantee its limits. A run that hits the daily limit ends as unfinished, which is never counted against the site or the persona.
+| Provider | Tried with a real key |
+| --- | --- |
+| Gemini, which has a free tier | 3.5 Flash-Lite only |
+| OpenAI | Not yet |
+| Claude | Not yet |
+| OpenRouter, which offers models of many companies | Not yet |
+| Another address: LM Studio, vLLM or any server that takes the same requests as OpenAI's chat completions | Not yet |
 
-For another model or OpenAI, save [`stuckpoint.example.toml`](stuckpoint.example.toml) as `~/.stuckpoint/stuckpoint.local.toml` and edit it. Gemini 3.8 Flash and OpenAI have not been tried with a real key yet.
+"Not yet" means that the connection follows the provider's documentation and is tested with made-up answers only. The model has to read pictures and support structured outputs. How well each one finds problems has not been measured.
+
+- **Your key stays on your computer**, in a file that only your user account can read (on Windows, the usual rules of your home folder apply). It is sent only to the address you entered it for, and never appears in a report or on the screen.
+- **Screenshots go to the provider.** Use made-up data, and only sites whose pictures you may share.
+- **It may cost money.** The start page shows how many requests a run sends at most. If your credit runs out, the run ends as unfinished.
+
+### Gemini's free tier
+
+Gemini 3.5 Flash-Lite and 3.8 Flash are always on the list. Get a [key](https://aistudio.google.com/apikey) and add it as above, or create a text file named `gemini-key.txt` in `~/.stuckpoint` with one line in it: `GEMINI_API_KEY=` and your key right after it.
+
+On the free tier Google may use them to improve its products. The tool spaces out its requests and counts them, but Google does not guarantee its limits. A run that hits the daily limit ends as unfinished, which is never counted against the site or the persona.
+
+Models can also be set in a file: save [`stuckpoint.example.toml`](stuckpoint.example.toml) as `~/.stuckpoint/stuckpoint.local.toml` and edit it.
 
 ### From the command line
 
@@ -154,7 +181,7 @@ uvx stuckpoint run http://localhost:3000 --task "Book a table for two" --success
   --json result.json --report report.html
 ```
 
-It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, `--tries 3` lets each of them try three times, and `--model gemini-3.5-flash-lite` uses Gemini. `uvx stuckpoint run --help` lists every option.
+It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, `--tries 3` lets each of them try three times, and `--model gemini-3.5-flash-lite` uses Gemini. A model you added on the start page works by its name too; without `--model`, the local one or the one in the settings file is used. `uvx stuckpoint run --help` lists every option.
 
 | Exit code | Meaning |
 | --- | --- |

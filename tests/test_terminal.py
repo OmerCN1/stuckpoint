@@ -11,6 +11,7 @@ from test_web import REPAIR, FakeModel
 
 from stuckpoint import __main__, terminal
 from stuckpoint.browser import DownloadError
+from stuckpoint.connections import Connections
 from stuckpoint.model import ModelError
 from stuckpoint.runs import RunManager
 from stuckpoint.store import PersonaStore
@@ -164,6 +165,14 @@ def test_gemini_is_used_when_asked_for_and_the_key_stays_out(command, repaired, 
     out, err = capsys.readouterr()
     assert model.used == ["gemini-3.5-flash-lite"] and json.loads(out)["provider"] == "gemini"
     assert "Screenshots of the site go to gemini" in err and KEY not in out + err
+
+
+def test_a_model_added_on_the_screen_works_by_its_name(command, repaired, model, tmp_path, capsys):
+    Connections(tmp_path / "models.local.json", tmp_path / "gemini-key.txt").add("anthropic", "claude-haiku-5-5", key=KEY)
+    assert command("--persona", "mert", "--model", "claude-haiku-5-5", "--json", "-") == 0
+    out, err = capsys.readouterr()
+    assert model.used == ["claude-haiku-5-5"] and json.loads(out)["provider"] == "anthropic"
+    assert "Screenshots of the site go to anthropic" in err and KEY not in out + err
 
 
 def test_ctrl_c_stops_the_run_and_keeps_what_was_done(command, model, monkeypatch, capsys):
