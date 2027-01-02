@@ -122,7 +122,7 @@ def run_persona(
 ) -> SessionResult:
     """Let one persona try the task, seeing and typing only what the persona may."""
 
-    convention = getattr(client, "convention", XY)
+    convention = getattr(client, "convention", XY).at(size.width, size.height)
 
     def ask(screenshot, steps):
         prompt = build_prompt(persona, task, steps, convention)

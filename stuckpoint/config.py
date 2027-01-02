@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from stuckpoint.coordinates import XY, YX, Convention
+from stuckpoint.coordinates import XY, YX, Convention, convention_of
 from stuckpoint.folder import DATA, shown
 
 SETTINGS_FILE = DATA / "stuckpoint.local.toml"
@@ -15,6 +15,9 @@ BASE_URLS = {
     "ollama": "http://127.0.0.1:11434/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "openai": "https://api.openai.com/v1",
+    "anthropic": "https://api.anthropic.com/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "custom": "",  # any other server that takes the same requests
 }
 DEFAULT_MODEL = "qwen3-vl:8b-instruct"
 TESTED = {("ollama", "qwen3-vl:8b"), ("ollama", "qwen3-vl:8b-instruct"), ("gemini", "gemini-3.5-flash-lite")}
@@ -64,7 +67,9 @@ class Settings:
 
     @property
     def convention(self) -> Convention:
-        return self.preset.convention if self.preset else XY
+        if self.preset:
+            return self.preset.convention
+        return XY if self.provider == "ollama" else convention_of(self.model)
 
     @property
     def tested(self) -> bool:
@@ -113,7 +118,9 @@ def load_settings(path: Path = SETTINGS_FILE, key_file: Path = GEMINI_KEY_FILE) 
     )
     if not settings.model:
         raise ConfigError(f"{provider} needs a model name")
-    if provider != "ollama" and not settings.api_key:
+    if not settings.base_url:
+        raise ConfigError(f"{provider} needs a base_url")
+    if provider not in ("ollama", "custom") and not settings.api_key:
         raise ConfigError(f"{provider} needs an api_key")
     if settings.api_key and not settings.local_server and not settings.base_url.startswith("https://"):
         raise ConfigError("An api_key is only sent over https")

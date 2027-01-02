@@ -1,4 +1,4 @@
-"""Asks the model. Ollama, Gemini and OpenAI all take the same request format."""
+"""Asks the model. Every provider here takes OpenAI's request format."""
 import base64
 import io
 import re
@@ -15,9 +15,13 @@ from stuckpoint.usage import Usage
 TIMEOUT = 120
 LOCAL_TOKENS = 1200  # Ollama gives a request 4096 tokens in all; a picture and prompt need up to 2800
 OUTSIDE_TOKENS = 4000  # these models think first, and that counts too
+MORE_TOKENS = 16000  # for those that may think longer; only what is used is charged
+THINKS_LONGER = ("openai", "anthropic", "openrouter")
 LIMIT_WAITS = (5, 15, 40, 60)  # seconds, when a minute limit comes without a time to wait
 LONG_WAIT = 120  # being told to wait longer than this means the day's limit
 PAUSES = (2, 8)  # after server trouble
+NO_CREDIT = re.compile(r"insufficient_quota|credit balance is too low|insufficient credits", re.IGNORECASE)
+NO_FORMAT = re.compile(r"response_format|json_schema|structured outputs?", re.IGNORECASE)
 
 
 class ModelError(Exception):
@@ -34,6 +38,14 @@ class QuotaReached(ModelStop):
 
 class KeyRefused(ModelStop):
     pass
+
+
+class NoCredit(ModelStop):
+    pass
+
+
+class ModelRefused(ModelStop):
+    """The provider does not know the model, or the model cannot do what is needed."""
 
 
 class ModelClient:
@@ -78,26 +90,28 @@ class ModelClient:
     def check(self) -> tuple[bool, str]:
         """One small request: does the key work, and does the model point where we think it does?"""
         x, y = 800, 200
+        convention = self.convention.at(400, 400)
+        works = "The key works" if self.settings.api_key else "The model answers"
         image = Image.new("RGB", (400, 400), "white")
         ImageDraw.Draw(image).rectangle((290, 60, 350, 100), fill="red")
         out = io.BytesIO()
         image.save(out, "PNG")
-        system = f"Answer only with JSON. {self.convention.rule}"
+        system = f"Answer only with JSON. {convention.rule}"
         user = "Click the middle of the red box. Use action click."
         try:
-            reply = self._send(self._body(system, user, out.getvalue(), self.convention.schema))
-            action = parse_reply(self.convention.to_xy(reply))
+            reply = self._send(self._body(system, user, out.getvalue(), convention.schema))
+            action = parse_reply(convention.to_xy(reply))
         except _Limited as e:
-            raise QuotaReached(f"The key works, but the model’s {'daily' if e.daily else 'per-minute'} limit is used up.") from e
+            raise QuotaReached(f"{works}, but the model’s {'daily' if e.daily else 'per-minute'} limit is used up.") from e
         except _Retryable as e:
             raise ModelError(f"The model did not answer: {e}") from e
         except InvalidReply:
-            return False, "The key works, but the model did not answer in the expected format."
+            return False, f"{works}, but the model did not answer in the expected format."
         if abs(action.x - x) <= 100 and abs(action.y - y) <= 100:
             return True, "The connection works. The model pointed at the right place in a small test picture."
         if abs(action.x - y) <= 100 and abs(action.y - x) <= 100:
-            return False, "The key works, but the model’s positions are swapped. Do not start a run until this is fixed."
-        return False, "The key works, but the model pointed at the wrong place in the test picture."
+            return False, f"{works}, but the model’s positions are swapped. Do not start a run until this is fixed."
+        return False, f"{works}, but the model pointed at the wrong place in the test picture. It would press the wrong things on your site."
 
     def close(self):
         """Also ends a request that is still running, so a stopped run frees the model."""
@@ -110,13 +124,16 @@ class ModelClient:
 
     def _body(self, system: str, user: str, picture: bytes, schema: dict) -> dict:
         image = "data:image/png;base64," + base64.b64encode(picture).decode()
+        provider = self.settings.provider
         body = {
             "model": self.settings.model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": [
                     {"type": "text", "text": user},
-                    {"type": "image_url", "image_url": {"url": image}},
+                    {"type": "image_url", "image_url": {
+                        "url": image, **({"detail": "high"} if provider == "openai" else {}),  # small print matters
+                    }},
                 ]},
             ],
             "response_format": {
@@ -124,9 +141,12 @@ class ModelClient:
                 "json_schema": {"name": "answer", "strict": True, "schema": schema},
             },
         }
+        if provider == "openrouter":  # only companies that keep to the answer format
+            body["provider"] = {"require_parameters": True}
         # OpenAI's newer models refuse max_tokens.
-        body["max_completion_tokens" if self.settings.provider == "openai" else "max_tokens"] = (
-            LOCAL_TOKENS if self.settings.local_server else OUTSIDE_TOKENS
+        body["max_completion_tokens" if provider == "openai" else "max_tokens"] = (
+            LOCAL_TOKENS if provider == "ollama" and self.settings.local_server
+            else MORE_TOKENS if provider in THINKS_LONGER else OUTSIDE_TOKENS
         )
         return body
 
@@ -149,6 +169,8 @@ class ModelClient:
             if self.settings.api_key:
                 text = text.replace(self.settings.api_key, "***")
             message = f"HTTP {response.status_code}: {text[:300]}"
+            if response.status_code == 402 or NO_CREDIT.search(text):
+                raise NoCredit("The provider says that your account has no credit left.")
             if response.status_code == 429:
                 raise _limited(response)
             if response.status_code >= 500:
@@ -157,6 +179,13 @@ class ModelClient:
                 raise KeyRefused(
                     f"The model’s provider refused the key (HTTP {response.status_code}). "
                     "Check that you pasted it correctly and that it is still valid."
+                )
+            if response.status_code == 404:
+                raise ModelRefused(f"The model was not found. Check its name and address. {message}")
+            if response.status_code == 400 and NO_FORMAT.search(text):
+                raise ModelRefused(
+                    "This model cannot be held to a fixed answer format (structured outputs), "
+                    f"which Stuckpoint needs. Choose another model. {message}"
                 )
             raise ModelError(message)
         try:
