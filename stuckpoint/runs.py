@@ -18,6 +18,7 @@ from stuckpoint.compare import comparable, compare_runs, same_input
 from stuckpoint.config import (
     BASE_URLS, GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings, read_gemini_key,
 )
+from stuckpoint.connections import CONNECTIONS_NAME, Connections
 from stuckpoint.folder import shown
 from stuckpoint.measure import SuccessSign
 from stuckpoint.model import list_models
@@ -99,19 +100,29 @@ def choose_model(
     elif provider == "gemini" and model in GEMINI:
         chosen = Settings("gemini", model, BASE_URLS["gemini"], read_gemini_key(key_file))
     else:
-        raise StartError(f"This model is not in the settings file ({shown(settings_file)}).")
+        chosen = connections_of(settings_file, key_file).find(provider, model)
+        if not chosen:
+            raise StartError(
+                "This model is not set up. Add it on the start page under “Use another model”, "
+                f"or in the settings file ({shown(settings_file)})."
+            )
     if chosen.provider == "ollama":
         found = find_models(chosen.base_url)
         if found is None:
-            raise StartError("Ollama is not running. Open the Ollama app and try again.")
+            raise StartError("Ollama is not running. Open the Ollama app and try again, or choose another model.")
         if chosen.model not in found:
             raise StartError(f"The model is not on your computer. Run this in the terminal: ollama pull {chosen.model}")
     return chosen
 
 
+def connections_of(settings_file: Path, key_file: Path) -> Connections:
+    """What was added on the screen is kept next to the settings file."""
+    return Connections(settings_file.with_name(CONNECTIONS_NAME), key_file)
+
+
 def config_problem(e: ConfigError, settings_file: Path, key_file: Path) -> str:
-    about_key = "Gemini key" in str(e) or key_file.name in str(e)
-    return str(e) if about_key else f"The settings file could not be read ({shown(settings_file)}): {e}"
+    names_its_file = any(words in str(e) for words in ("Gemini key", key_file.name, CONNECTIONS_NAME))
+    return str(e) if names_its_file else f"The settings file could not be read ({shown(settings_file)}): {e}"
 
 
 def _folder_name(persona_id: str, number: int) -> str:

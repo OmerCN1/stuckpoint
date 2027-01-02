@@ -20,6 +20,9 @@ ms-playwright/
 !.env.example
 stuckpoint.local.toml
 /gemini-key.txt
+models.local.json
+*.local.json.new
+/gemini-key.txt.new
 model-usage.local.json
 personas.local.json
 
