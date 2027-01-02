@@ -1,4 +1,4 @@
-"""Starts, stops and remembers runs. A run is both personas trying one task."""
+"""Starts, stops and remembers runs. A run is the chosen personas trying one task, once or several times each."""
 import json
 import logging
 import os
@@ -21,13 +21,16 @@ from stuckpoint.config import (
 from stuckpoint.measure import SuccessSign
 from stuckpoint.model import list_models
 from stuckpoint.personas import USUAL, Persona
-from stuckpoint.session import run_persona
+from stuckpoint.repeats import repeated
+from stuckpoint.session import SignAlreadyPresent, run_persona
 from stuckpoint.store import PersonaStore
 from stuckpoint.untried import untried
 
 RUN_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 PERSONA_ID = re.compile(r"[a-z]+|p-[0-9a-f]{8}")
+FOLDER = re.compile(rf"({PERSONA_ID.pattern})(\.[2-9])?")  # of one try; the first has no number
 MOST_PERSONAS = 6
+MOST_TRIES = 5
 PICTURE = re.compile(r"(step-\d{2,3}|final)\.png")
 CUT_OFF = "This run was cut off because Stuckpoint was closed, or it is still going in a terminal."
 
@@ -51,6 +54,7 @@ class RunInput:
     model: str
     size: str = "laptop"
     personas: tuple[str, ...] = USUAL
+    tries: int = 1  # of each persona
 
 
 def clean_input(given: RunInput) -> RunInput:
@@ -72,6 +76,8 @@ def clean_input(given: RunInput) -> RunInput:
         raise StartError("The success sign is empty. Enter a text or an address that appears when the task is done.")
     if given.size not in SIZES:
         raise StartError("The screen can be laptop, tablet or phone.")
+    if not 1 <= given.tries <= MOST_TRIES:
+        raise StartError(f"Each persona can have 1 to {MOST_TRIES} tries.")
     return replace(given, url=url, task=given.task.strip(), sign=given.sign.strip())
 
 
@@ -105,6 +111,10 @@ def choose_model(
 def config_problem(e: ConfigError, settings_file: Path, key_file: Path) -> str:
     about_key = "Gemini key" in str(e) or key_file.name in str(e)
     return str(e) if about_key else f"The settings file could not be read ({settings_file.name}): {e}"
+
+
+def _folder_name(persona_id: str, number: int) -> str:
+    return persona_id if number == 1 else f"{persona_id}.{number}"
 
 
 class RunManager:
@@ -178,10 +188,15 @@ class RunManager:
         run["chosen"] = [i for i in run.get("personas", USUAL) if PERSONA_ID.fullmatch(i)]
         run.setdefault("names", ["Nermin", "Mert"])  # runs from before personas could be chosen
         run["personas"] = []
-        for persona_id in run["chosen"]:
-            path = folder / persona_id / "log.json"
-            if path.exists():
-                run["personas"].append(json.loads(path.read_text(encoding="utf-8")))
+        run.setdefault("tries", 1)
+        for number in range(1, run["tries"] + 1):
+            for name in (_folder_name(i, number) for i in run["chosen"]):
+                path = folder / name / "log.json"
+                if path.exists():
+                    log = json.loads(path.read_text(encoding="utf-8"))
+                    run["personas"].append({**log, "try": number, "folder": name})
+        over = run["status"] != "running" and run["tries"] > 1
+        run["repeated"] = repeated(run["personas"]) if over else None
         # Before the end, most of it would only be what nobody has come to yet.
         run["untried"] = untried(run["personas"]) if run["status"] == "done" else None
         return run
@@ -218,10 +233,10 @@ class RunManager:
         before = next((r for r in earlier if before_id in (None, r["id"])), None)
         return before and {"choices": choices, "before": before["id"], **compare_runs(before, run)}
 
-    def picture(self, run_id: str, persona: str, name: str) -> Path | None:
-        if not (RUN_ID.fullmatch(run_id) and PERSONA_ID.fullmatch(persona) and PICTURE.fullmatch(name)):
+    def picture(self, run_id: str, folder: str, name: str) -> Path | None:
+        if not (RUN_ID.fullmatch(run_id) and FOLDER.fullmatch(folder) and PICTURE.fullmatch(name)):
             return None
-        path = self._folder / run_id / persona / name
+        path = self._folder / run_id / folder / name
         return path if path.is_file() else None
 
 
@@ -279,21 +294,38 @@ class _ActiveRun:
             driver.close()
 
     def _try_personas(self, browser):
-        for persona in self.personas:
+        # Everyone has a turn before the next round, so a run that ends early still says something about each.
+        for number in range(1, self.input.tries + 1):
+            for persona in self.personas:
+                if not self._try(browser, persona, number):
+                    return
+        self._save("done")
+
+    def _try(self, browser, persona: Persona, number: int) -> bool:
+        """One try. False if the run is over with it."""
+        folder = self.folder / _folder_name(persona.id, number)
+        try:
             result = run_persona(
                 browser, self.client, persona, self.input.url, self.input.task,
-                SuccessSign(self.input.sign), self.folder / persona.id, self.stop.is_set,
+                SuccessSign(self.input.sign), folder, self.stop.is_set,
                 SIZES[persona.size or self.input.size],
             )
-            if self.stop.is_set():
-                return self._save("stopped")
-            if result.outcome == "model_stop":
-                said = json.loads((self.folder / persona.id / "log.json").read_text(encoding="utf-8"))["model_message"]
-                full = "Unfinished: the model’s limit is used up. " if "limit" in said else "Unfinished. "
-                return self._save("failed", full + said)
-            if result.outcome == "model_error":
-                return self._save("failed", f"The model failed to answer several times in a row: {result.steps[-1].error}")
-        self._save("done")
+        except SignAlreadyPresent:
+            which = f"{persona.name}’s try {number}" if self.input.tries > 1 else f"{persona.name}’s turn"
+            self._save("failed", f"Unfinished: the success sign was already on the page when {which} began. "
+                       "The site probably keeps what was done in an earlier turn. Reset it before you run this again.")
+            return False
+        if self.stop.is_set():
+            self._save("stopped")
+        elif result.outcome == "model_stop":
+            said = json.loads((folder / "log.json").read_text(encoding="utf-8"))["model_message"]
+            full = "Unfinished: the model’s limit is used up. " if "limit" in said else "Unfinished. "
+            self._save("failed", full + said)
+        elif result.outcome == "model_error":
+            self._save("failed", f"The model failed to answer several times in a row: {result.steps[-1].error}")
+        else:
+            return True
+        return False
 
     def _save(self, status: str, error: str = ""):
         self.folder.mkdir(parents=True, exist_ok=True)

@@ -16,6 +16,11 @@ const OUTCOMES = {
   model_stop: 'The model stopped',
   stopped: 'Stopped',
 };
+const SHORT_OUTCOMES = {
+  completed: 'Reached it', claimed_done: 'Wrong “done”', gave_up: 'Gave up', step_limit: 'Out of steps',
+  model_error: 'No answer', model_stop: 'Model stopped', stopped: 'Stopped',
+};
+const CUT_OFF = ['stopped', 'model_error', 'model_stop']; // not counted as a try, same as in repeats.py
 const STATUSES = {running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Cut off'};
 const ACTIONS = {
   click: 'Clicked', type: 'Typed', choose: 'Chose from a list', scroll_down: 'Scrolled down',
@@ -28,7 +33,8 @@ const DOING = {
   done: 'Saying “done”', give_up: 'Giving up',
 };
 const SIZES = {laptop: 'Laptop (1280 × 800)', tablet: 'Tablet (820 × 1180)', phone: 'Phone (390 × 844)'};
-let draft = {url: '', task: '', sign: '', model: '', size: 'laptop', personas: ['nermin', 'mert']};
+let draft = {url: '', task: '', sign: '', model: '', size: 'laptop', personas: ['nermin', 'mert'], tries: 1};
+const MOST_TRIES = 5; // same as in runs.py
 let visit = 0; // grows on every page change, so old timers know to stop
 
 function el(tag, props = {}, ...children) {
@@ -62,6 +68,9 @@ const when = iso => new Date(iso).toLocaleString('en-GB', {day: 'numeric', month
 
 // Older runs only noted the name.
 const idOf = person => person.persona_id ?? person.persona.toLowerCase();
+const folderOf = person => person.folder ?? idOf(person); // where the pictures of this try are
+const plural = (n, word, more = word + 's') => `${n} ${n === 1 ? word : more}`;
+const reached = (completed, tries) => `Reached the success sign in ${completed} of ${plural(tries, 'try', 'tries')}`;
 const aboutOf = person => person.description ?? {nermin: 'Low vision, patient', mert: 'Student in a hurry'}[idOf(person)] ?? '';
 
 function colour(node, id) {
@@ -118,9 +127,11 @@ async function startPage(turn) {
   const explainQuota = () => {
     const m = setup.models[picker.value];
     const chosen = people.filter(p => draft.personas.includes(p.id));
-    const most = chosen.reduce((n, p) => n + p.step_limit + 1, 0); // one more each for the comment
+    const most = draft.tries * chosen.reduce((n, p) => n + p.step_limit + 1, 0); // one more each for the comment
     quota.hidden = m?.per_day === undefined;
-    quota.textContent = m?.per_day === undefined ? '' : `Sends ${most} requests at most. About ${m.left} of ${m.per_day} are left today. That is an estimate, and Google can change the limit.`;
+    quota.textContent = m?.per_day === undefined ? '' : `Sends ${most} requests at most${draft.tries > 1 ? `, for ${draft.tries} tries each` : ''}. About ${m.left} of ${m.per_day} are left today. That is an estimate, and Google can change the limit.`
+      + (most > m.left ? ' This run may not finish today.' : '');
+    quota.className = most > m?.left ? 'message' : '';
   };
   const explain = () => {
     const m = setup.models[picker.value];
@@ -154,7 +165,7 @@ async function startPage(turn) {
     const m = setup.models[picker.value] || {provider: 'ollama', model: ''};
     try {
       const {id} = await call('api/runs', {
-        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model, size: draft.size, personas: draft.personas,
+        url: draft.url, task: draft.task, sign: draft.sign, provider: m.provider, model: m.model, size: draft.size, personas: draft.personas, tries: draft.tries,
       });
       location.hash = '#/run/' + id;
     } catch (e) {
@@ -189,9 +200,9 @@ function whoTakesPart(people, changed) {
   const update = () => {
     const chosen = people.filter(p => draft.personas.includes(p.id));
     const steps = chosen.reduce((n, p) => n + p.step_limit, 0);
-    const minutes = Math.max(1, Math.round((steps + chosen.length) * SECONDS_PER_STEP / 60));
+    const minutes = Math.max(1, Math.round(draft.tries * (steps + chosen.length) * SECONDS_PER_STEP / 60));
     estimate.textContent = chosen.length
-      ? `Takes about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} at most. Personas go one after another, and the time depends on the computer and the model.`
+      ? `Takes about ${plural(minutes, 'minute')} at most. Personas go one after another, and the time depends on the computer and the model.`
       : 'Choose at least one persona.';
   };
   const boxes = people.map(p => {
@@ -204,10 +215,19 @@ function whoTakesPart(people, changed) {
       el('label', {for: 'who-' + p.id, class: 'who'}, p.name),
       el('small', {id: 'about-' + p.id}, describeLimits(p) + (p.tested || !p.builtin ? '' : '. Not tried yet')))), p.id);
   });
+  const tries = el('select', {id: 'tries', 'aria-describedby': 'tries-hint', onchange: () => {
+    draft.tries = Number(tries.value);
+    update();
+    changed();
+  }}, Array.from({length: MOST_TRIES}, (_, i) => el('option', {value: String(i + 1)}, i ? `${i + 1} times` : 'Once')));
+  tries.value = String(draft.tries);
   update();
   return el('section', {class: 'who-takes-part'},
     el('div', {class: 'title-row'}, el('h2', {}, 'Who should try it?'), el('a', {href: '#/personas'}, 'Personas')),
-    el('ul', {}, boxes), estimate);
+    el('ul', {}, boxes),
+    el('div', {class: 'field tries'}, el('label', {for: 'tries'}, 'How often should each one try?'), tries,
+      el('small', {id: 'tries-hint'}, 'A persona rarely does the same thing twice. Several tries show how often a problem comes up, and cost that much more time and requests.')),
+    estimate);
 }
 
 const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
@@ -338,7 +358,12 @@ function personaForm(given, id, saved, cancel) {
 }
 
 function pastRun(run) {
-  const people = run.outcomes.filter(o => o.outcome).map(o => `${o.persona}: ${OUTCOMES[o.outcome]}`);
+  const ended = run.outcomes.filter(o => o.outcome), names = [...new Set(ended.map(o => o.persona))];
+  const people = names.map(name => {
+    const own = ended.filter(o => o.persona === name).map(o => o.outcome);
+    const counted = own.filter(o => !CUT_OFF.includes(o));
+    return `${name}: ` + (own.length > 1 && counted.length ? reached(counted.filter(o => o === 'completed').length, counted.length) : OUTCOMES[own[0]]);
+  });
   return el('li', {}, el('a', {href: '#/run/' + run.id},
     el('strong', {}, run.task),
     el('span', {}, run.url),
@@ -354,7 +379,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 async function runPage(id, turn) {
   newLink.hidden = false;
   let last = '', stage = null;
-  const shown = {}; // how many steps of each persona the viewer has already seen
+  const shown = {}; // how many steps of each try the viewer has already seen
   while (turn === visit) {
     let run;
     try {
@@ -368,10 +393,10 @@ async function runPage(id, turn) {
     if (run.status !== 'running') return report(run, turn);
     stage ??= liveFrame(run);
     // Opening the page in the middle of a run starts at the latest action, not at the first.
-    for (const p of run.personas) shown[p.persona] ??= Math.max(0, p.steps.length - 1);
-    const behind = run.personas.find(p => shown[p.persona] < p.steps.length);
+    for (const p of run.personas) shown[folderOf(p)] ??= Math.max(0, p.steps.length - 1);
+    const behind = run.personas.find(p => shown[folderOf(p)] < p.steps.length);
     if (behind) {
-      live(run, stage, behind, behind.steps[shown[behind.persona]++]);
+      live(run, stage, behind, behind.steps[shown[folderOf(behind)]++]);
       last = '';
       await wait(ACTION_SHOWN_MS);
       continue;
@@ -386,12 +411,13 @@ async function runPage(id, turn) {
 function heading(run, ...actions) {
   return el('div', {class: 'run-head'},
     el('div', {}, el('h1', {}, run.task),
-      el('p', {class: 'quiet break'}, `${run.url}, ${when(run.created)}. Success sign: “${run.sign}”. Model: ${run.model}. Screen: ${(SIZES[run.size] ?? 'older size').split(' (')[0].toLowerCase()}`)),
+      el('p', {class: 'quiet break'}, `${run.url}, ${when(run.created)}. Success sign: “${run.sign}”. Model: ${run.model}. Screen: ${(SIZES[run.size] ?? 'older size').split(' (')[0].toLowerCase()}`
+        + (run.tries > 1 ? `. ${run.tries} tries each` : ''))),
     el('div', {class: 'actions'}, actions));
 }
 
 const source = path => saved ? saved.images[saved.pictures[path]] ?? '' : path;
-const picture = (run, person, name) => source(`runs/${run.id}/${idOf(person)}/${name}`);
+const picture = (run, person, name) => source(`runs/${run.id}/${folderOf(person)}/${name}`);
 
 // The heading and its stop button stay in place; only the returned part is redrawn.
 function liveFrame(run) {
@@ -416,7 +442,9 @@ function live(run, stage, person, acting = null) {
   const shot = acting?.screenshot ?? person.current?.screenshot ?? 'final.png';
   const number = acting?.number ?? person.current?.number ?? person.steps.length;
   const later = run.names.slice(run.chosen.indexOf(idOf(person)) + 1);
-  const next = later.length ? `Next: ${later.join(', ')}` : 'Last persona.';
+  const left = run.tries - person.try;
+  const next = later.length || !left ? (later.length ? `Next: ${later.join(', ')}` : 'Last persona.') + (left ? ` Then everyone has ${plural(left, 'more try', 'more tries')}.` : '')
+    : `Next: try ${person.try + 1} of ${run.tries}, starting with ${run.names[0]}`;
   const status = acting ? actionLine(acting, DOING)
     : person.outcome !== null ? 'Commenting on the run' : 'Looking at the screen and deciding';
   // Keep the picture that is already there, so the view does not flash.
@@ -426,7 +454,7 @@ function live(run, stage, person, acting = null) {
     shotFrame(person, old?.src === image.src ? old : image, acting ? marker(acting, 'press now-pressed') : null),
     el('div', {class: 'now'},
       el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
-      el('p', {}, `Step ${number} of ${person.step_limit}`),
+      el('p', {}, (run.tries > 1 ? `Try ${person.try} of ${run.tries}. ` : '') + `Step ${number} of ${person.step_limit}`),
       el('p', {class: acting ? 'doing' : 'doing waiting quiet', role: 'status'}, status),
       stuckLine(steps, acting ? steps.length - 1 : -1),
       step ? el('div', {}, el('p', {class: 'quiet'}, acting ? 'Thought' : 'Last thought'),
@@ -489,7 +517,37 @@ function stuckLine(steps, index, choose) {
   }));
 }
 
-function player(run, person) {
+// One player for each persona. With several tries, buttons choose which of them it shows.
+function personPlayer(run, tries) {
+  const id = idOf(tries[0]);
+  if (!run.repeated) return Object.assign(player(run, tries[0]), {id, choose() {}});
+  const about = run.repeated.people.find(p => p.persona_id === id);
+  const players = tries.map(p => player(run, p, true));
+  let now = 0, blurOn = false;
+  const place = el('div');
+  const buttons = tries.map((p, i) => el('button', {type: 'button', onclick: () => pick(i)},
+    el('strong', {}, `Try ${p.try}`), el('span', {}, SHORT_OUTCOMES[p.outcome] ?? 'Cut off')));
+  function pick(i) {
+    now = i;
+    place.replaceChildren(players[i].node);
+    buttons.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
+    players[i].blur(blurOn); // it needs the size on the page, which a hidden player does not have
+  }
+  const node = colour(el('section', {class: 'player', 'aria-label': tries[0].persona},
+    el('header', {}, el('div', {}, el('h2', {class: 'who'}, tries[0].persona), el('p', {class: 'quiet'}, aboutOf(tries[0]))),
+      el('strong', {}, about.finished ? reached(about.completed, about.finished) : 'No try was finished')),
+    el('div', {class: 'tries-picker', role: 'group', 'aria-label': `Tries of ${tries[0].persona}`}, buttons),
+    place), id);
+  pick(0);
+  return {
+    node, id, get frames() { return players[now].frames; }, get index() { return players[now].index; },
+    go: to => players[now].go(to),
+    choose: person => pick(tries.indexOf(person)),
+    blur(on) { blurOn = on; players[now].blur(on); },
+  };
+}
+
+function player(run, person, inside = false) {
   let index = 0;
   const frames = person.steps.length + 1; // the last one is the page the persona left behind
   const image = el('img', {});
@@ -515,8 +573,9 @@ function player(run, person) {
     if (focusLine) line.querySelector('[aria-current]')?.focus();
   }
 
-  const node = colour(el('section', {class: 'player', 'aria-label': person.persona},
-    el('header', {}, el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
+  const node = colour(el(inside ? 'div' : 'section', {class: inside ? 'one-try' : 'player', ...(inside ? {} : {'aria-label': person.persona})},
+    inside ? el('p', {}, OUTCOMES[person.outcome] ?? 'Cut off') : el('header', {},
+      el('div', {}, el('h2', {class: 'who'}, person.persona), el('p', {class: 'quiet'}, aboutOf(person))),
       el('strong', {}, OUTCOMES[person.outcome] ?? 'Cut off')),
     frame, line,
     el('div', {class: 'controls'}, back, count, next), thought), idOf(person));
@@ -567,7 +626,9 @@ async function comparison(run, place, turn, picked, before) {
   pick.value = found.before;
   const groups = Object.entries(GROUPS).map(([status, words]) => [words, found.problems.filter(p => p.status === status)]);
   const [gone, still, fresh, unproven] = groups.map(([, list]) => list.length);
-  const ending = side => `${OUTCOMES[side.outcome] ?? 'Cut off'}, ${side.steps} ${side.steps === 1 ? 'step' : 'steps'}`;
+  const ending = side => side.tries > 1 ? reached(side.completed, side.tries)
+    : `${OUTCOMES[side.outcome] ?? 'Cut off'}, ${plural(side.steps, 'step')}`;
+  const often = found.people.some(p => p.before.tries > 1 || p.after.tries > 1);
   place.replaceChildren(el('section', {class: 'compared', 'aria-labelledby': 'compared-title'},
     el('div', {class: 'title-row'}, el('h2', {id: 'compared-title'}, 'What changed since the earlier run'),
       saved ? el('p', {class: 'quiet'}, `Compared with ${pick.selectedOptions[0].text}`)
@@ -582,14 +643,16 @@ async function comparison(run, place, turn, picked, before) {
     groups.filter(([, list]) => list.length).map(([[title, note], list]) => el('section', {class: 'group'},
       el('h3', {}, `${title} (${list.length})`), note ? el('p', {class: 'quiet'}, note) : null,
       el('ul', {}, list.map(p => problem(run, found.before, p))))),
-    el('p', {class: 'quiet'}, 'Model’s comments and personas’ own mistakes are not compared. Each persona tried once in each run and may take another way next time, so run it again before you rely on this.')));
+    el('p', {class: 'quiet'}, 'Model’s comments and personas’ own mistakes are not compared. '
+      + (often ? '“Still there” means that at least one try met the problem. A few tries can still miss one.'
+        : 'Each persona tried once in each run and may take another way next time, so run it again before you rely on this.'))));
 }
 
 function problem(run, before, p) {
   const shot = (id, side, title) => {
     if (!side) return null;
     const [w, h] = viewport(side), frame = shotFrame(side,
-      el('img', {alt: `${title}: the screen of ${side.persona}`, src: source(`runs/${id}/${side.persona_id}/${side.screenshot}`)}),
+      el('img', {alt: `${title}: the screen of ${side.persona}`, src: source(`runs/${id}/${folderOf(side)}/${side.screenshot}`)}),
       side.spot ? marker({x: side.spot[0], y: side.spot[1]}, 'press') : null);
     if (h > w) frame.style.maxWidth = '130px';
     return el('figure', {}, frame, el('figcaption', {class: 'quiet'}, title));
@@ -613,11 +676,12 @@ function report(run, turn) {
       errors.replaceChildren(alertBox(e.message));
       again.disabled = false;
     }
-  }}, 'Run again');
+  }}, 'Run again' + (run.tries > 1 ? ` (${run.tries} tries each)` : ''));
   const people = run.personas.filter(p => p.steps.length);
   const file = `api/runs/${run.id}/file`;
   const download = el('a', {class: 'button plain', href: file, download: ''}, 'Download report');
-  const players = people.map(p => player(run, p));
+  const players = [...new Set(people.map(idOf))].map(id => personPlayer(run, people.filter(p => idOf(p) === id)));
+  const playerOf = p => players.find(q => q.id === idOf(p));
   const status = run.status === 'stopped' ? 'The run was stopped. You can see what happened up to that point.' : run.error;
 
   let playing = false;
@@ -636,8 +700,13 @@ function report(run, turn) {
   const blurred = people.some(p => p.blur);
   const eyes = el('input', {type: 'checkbox', onchange: () => players.forEach(p => p.blur(eyes.checked))});
 
-  const findings = people.flatMap((p, i) => p.findings.filter(f => !f.set_aside).map(f => finding(run, p, f, players[i])));
-  const aside = people.flatMap(p => p.findings.filter(f => f.set_aside).map(f => setAside(p, f)));
+  const findings = run.repeated
+    ? run.repeated.findings.map(entry => {
+      const p = people.find(q => idOf(q) === entry.persona_id && q.try === entry.try);
+      return finding(run, p, p.findings[entry.finding], playerOf(p), entry);
+    })
+    : people.flatMap(p => p.findings.filter(f => !f.set_aside).map(f => finding(run, p, f, playerOf(p))));
+  const aside = people.flatMap(p => p.findings.filter(f => f.set_aside).map(f => setAside(p, f, run.repeated)));
   const complete = run.status === 'done';
   const changes = el('div');
   show(saved ? heading(run) : heading(run, people.length ? download : null, again), errors,
@@ -653,6 +722,7 @@ function report(run, turn) {
         el('p', {class: 'quiet'}, findings.length
           ? '“Measured” means the tool saw it itself. “Unclear” means it is not known whether the site or the persona is to blame. “Persona’s mistake” is not a problem of the site. “Model’s comment” is only what the model says, and it can be wrong.'
           : complete ? 'Nothing was measured in this run that held anyone up. That does not prove the site has no problems.' : 'No findings, because the run did not finish.'),
+        run.repeated && findings.length ? el('p', {class: 'quiet'}, 'The same problem is listed once for each persona, with the number of tries that met it. The picture and the details come from one of them. Only a few tries were made, so read the numbers as a hint and not as a rate.') : null,
         findings),
       aside.length ? el('section', {class: 'aside quiet'}, el('h2', {}, 'Not counted as findings'),
         el('p', {}, 'Here the persona called the text small or pale, and the tool’s own measurement says otherwise.'),
@@ -702,11 +772,28 @@ function tagOf(f) {
   return el('span', {class: `tag ${f.label === 'Measured' ? 'measured' : 'opinion'}`}, f.label);
 }
 
-function setAside(person, f) {
-  return el('li', {}, el('p', {}, el('strong', {}, person.persona + ': '), `“${f.message}”`), el('p', {}, f.note));
+function setAside(person, f, repeated) {
+  return el('li', {}, el('p', {}, el('strong', {}, person.persona + (repeated ? `, try ${person.try}: ` : ': ')), `“${f.message}”`), el('p', {}, f.note));
 }
 
-function finding(run, person, f, itsPlayer) {
+// How often a problem came up, and whether the other tries came across the same control.
+function howOften(entry) {
+  if (entry.opinion) return `Said after try ${entry.try}`;
+  if (!entry.seen) return `Seen in try ${entry.tries.join(' and ')}, which was cut off`;
+  return `Seen in ${entry.seen} of ${plural(entry.of, 'try', 'tries')}`;
+}
+
+function inTheOthers({seen, others}) {
+  if (!others || !seen) return '';
+  const inTries = n => `In ${plural(n, 'other try', 'other tries')}`;
+  return [
+    others.fine ? `${inTries(others.fine)} the same control was used and this did not come up.` : '',
+    others.vain ? `${inTries(others.vain)} it was pressed without any change too, but too few times to count.` : '',
+    others.unused ? `${inTries(others.unused)} this control was not used, which says nothing about it.` : '',
+  ].filter(Boolean).join(' ');
+}
+
+function finding(run, person, f, itsPlayer, entry) {
   const step = person.steps[f.step - 1];
   const spot = el('span', {class: 'press'});
   spot.hidden = !f.spot && !['repeated_click', 'missed_click', 'external_link', 'refilled', 'unseen_answer', 'out_of_reach'].includes(f.kind);
@@ -714,6 +801,7 @@ function finding(run, person, f, itsPlayer) {
   spot.style.left = x / 10 + '%';
   spot.style.top = y / 10 + '%';
   const picked = el('button', {class: 'shot', type: 'button', 'aria-label': `${person.persona}: show step ${f.step} in the player`, onclick: () => {
+    itsPlayer.choose(person);
     itsPlayer.go(f.step - 1);
     itsPlayer.node.scrollIntoView({block: 'start'});
   }}, el('img', {alt: '', src: picture(run, person, f.screenshot)}), spot);
@@ -725,10 +813,11 @@ function finding(run, person, f, itsPlayer) {
     picked,
     el('div', {},
       el('p', {}, tagOf(f),
-        el('strong', {class: 'who'}, person.persona)),
+        el('strong', {class: 'who'}, person.persona), entry ? el('strong', {class: 'often'}, howOften(entry)) : null),
       el('h3', {}, f.message),
+      entry && inTheOthers(entry) ? el('p', {}, inTheOthers(entry)) : null,
       el('dl', {},
-        el('dt', {}, 'Where'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, step ${f.step}`),
+        el('dt', {}, 'Where'), el('dd', {}, (f.place ? `“${f.place}”, ` : '') + `${path}, ` + (entry ? `try ${person.try}, ` : '') + `step ${f.step}`),
         f.thought ? [el('dt', {}, 'Thought'), el('dd', {}, f.thought)] : null,
         f.fix ? [el('dt', {}, 'Suggestion'), el('dd', {}, f.fix)] : null),
       f.note ? el('p', {class: 'quiet'}, f.note) : null,

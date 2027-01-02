@@ -77,6 +77,20 @@ def test_a_model_comment_alone_ends_with_0(command, repaired, capsys):
     assert result["findings"] and not any(f["counts"] for f in result["findings"])
 
 
+def test_several_tries_are_counted_in_the_text_and_the_json(command, model, tmp_path, capsys):
+    model.turns = ["completed", "false_done", "step_limit"]
+    assert command("--persona", "mert", "--tries", "3", "--json", str(tmp_path / "result.json")) == 1
+    out, err = capsys.readouterr()
+    assert "Sends 33 requests to the model at most." in err and "  Mert (try 2) 1/10  " in err
+    assert "Mert, try 2, said “done” without the success sign (4 steps)." in out
+    assert "Mert reached the success sign in 0 of 3 tries." in out and "  Seen in 2 of 3 tries" in out
+    result = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
+    assert result["tries"] == 3 and [p["try"] for p in result["personas"]] == [1, 2, 3]
+    (found,) = [f for f in result["findings"] if f["counts"]]
+    assert (found["kind"], found["seen_in"], found["of_tries"]) == ("repeated_click", 2, 3)
+    assert all(Path(f["screenshot"]).is_file() for f in result["findings"])
+
+
 def finding(**changes):
     return {"kind": "x", "label": "Measured", "message": "m", "fix": "", "place": "", "url": "u", "step": 1,
             "screenshot": "step-01.png", "persona_mistake": False, "set_aside": False, **changes}

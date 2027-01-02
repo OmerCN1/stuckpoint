@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from stuckpoint.browser import SIZES
-from stuckpoint.compare import OUTCOMES
+from stuckpoint.compare import OUTCOMES, folder_of, id_of
 from stuckpoint.config import (
     GEMINI, GEMINI_KEY_FILE, SETTINGS_FILE, ConfigError, Settings, load_settings,
 )
@@ -17,7 +17,8 @@ from stuckpoint.export import report_file
 from stuckpoint.measure import DID, MEASURED
 from stuckpoint.model import ModelClient, list_models
 from stuckpoint.personas import USUAL
-from stuckpoint.runs import RunInput, RunManager, StartError, choose_model, clean_input, config_problem
+from stuckpoint.repeats import CUT_OFF
+from stuckpoint.runs import MOST_TRIES, RunInput, RunManager, StartError, choose_model, clean_input, config_problem
 from stuckpoint.store import PERSONAS_FILE, PersonaError, PersonaStore
 from stuckpoint.text import fold
 from stuckpoint.usage import Usage
@@ -51,6 +52,8 @@ def add_command(commands):
     p.add_argument("--persona", action="append", metavar="NAME",
                    help="who takes part; repeat it for more than one (usually Nermin and Mert)")
     p.add_argument("--size", choices=SIZES, default="laptop", help="the screen (usually laptop)")
+    p.add_argument("--tries", type=int, choices=range(1, MOST_TRIES + 1), default=1,
+                   help="how often each persona tries the task (usually 1); each try costs as much as the first")
     p.add_argument("--model", help=f"an Ollama model or one of {', '.join(GEMINI)} (usually the one in {SETTINGS_FILE})")
     p.add_argument("--json", metavar="FILE", help=f'save the result as JSON; "{STDOUT}" prints it instead of the summary')
     p.add_argument("--report", metavar="FILE", help="save the whole report as one HTML file")
@@ -71,10 +74,14 @@ def run(
             settings = _settings(args.model, settings_file, key_file, find_models)
             given = clean_input(RunInput(
                 args.url, args.task, args.success, settings.provider, settings.model, args.size,
-                _persona_ids(args.persona, store),
+                _persona_ids(args.persona, store), args.tries,
             ))
             if settings.leaves_computer:
                 _say(f"Screenshots of the site go to {settings.provider} ({settings.model}).")
+            if settings.leaves_computer or given.tries > 1:
+                # One more each for the comment at the end.
+                most = given.tries * sum(p.step_limit + 1 for p in store.all() if p.id in given.personas)
+                _say(f"Sends {most} requests to the model at most.")
             _say(f"Opening {given.url}")
             run_id = runs.start(given, settings)
         except (StartError, PersonaError) as e:
@@ -104,33 +111,46 @@ def run(
 def summary(found: dict, runs_folder: Path, code: int | None = None) -> dict:
     """What the JSON holds. `found` is a run as RunManager gives it."""
     findings, aside = [], []
+    repeated = found.get("repeated")
     for p in found["personas"]:
-        person = p.get("persona_id") or p["persona"].lower()
         for f in p["findings"]:
-            entry = {
-                "persona": p["persona"],
-                "label": "Persona’s mistake" if f["persona_mistake"] else f["label"],
-                "counts": _counts(f),
-                **{k: f[k] for k in FINDING if f.get(k) not in (None, "")},
-                "screenshot": (runs_folder / found["id"] / person / f["screenshot"]).as_posix(),
-            }
-            if comment := f.get("comment"):
-                entry["model_comment"] = comment["why"]
-            (aside if f.get("set_aside") else findings).append(entry)
+            if f.get("set_aside"):
+                aside.append(_finding(found, p, f, runs_folder))
+            elif not repeated:
+                findings.append(_finding(found, p, f, runs_folder))
+    if repeated:  # the same problem is listed once for each persona
+        by_try = {(id_of(p), p["try"]): p for p in found["personas"]}
+        for e in repeated["findings"]:
+            p = by_try[e["persona_id"], e["try"]]
+            counted = {} if e["opinion"] else {"seen_in": e["seen"], "of_tries": e["of"]}
+            findings.append(_finding(found, p, p["findings"][e["finding"]], runs_folder) | counted)
     measured = sum(f["counts"] for f in findings)
     if code is None:
         code = UNFINISHED if found["status"] != "done" else PROBLEMS if measured else CLEAN
     return {
         "version": JSON_VERSION, "exit_code": code, "status": found["status"], "error": found["error"],
-        **{k: found[k] for k in SAVED}, "measured": measured,
+        **{k: found[k] for k in SAVED}, "tries": found.get("tries", 1), "measured": measured,
         "personas": [
-            {"id": p.get("persona_id") or p["persona"].lower(), "name": p["persona"], "outcome": p["outcome"],
+            {"id": id_of(p), "name": p["persona"], "try": p.get("try", 1), "outcome": p["outcome"],
              "completed": p["outcome"] == "completed", "steps": len(p["steps"]), "step_limit": p["step_limit"]}
             for p in found["personas"]
         ],
         "findings": findings, "set_aside": aside,
         "untried": found.get("untried"),  # null if the run did not get to its end
     }
+
+
+def _finding(found: dict, p: dict, f: dict, runs_folder: Path) -> dict:
+    entry = {
+        "persona": p["persona"], "try": p.get("try", 1),
+        "label": "Persona’s mistake" if f["persona_mistake"] else f["label"],
+        "counts": _counts(f),
+        **{k: f[k] for k in FINDING if f.get(k) not in (None, "")},
+        "screenshot": (runs_folder / found["id"] / folder_of(p) / f["screenshot"]).as_posix(),
+    }
+    if comment := f.get("comment"):
+        entry["model_comment"] = comment["why"]
+    return entry
 
 
 def _counts(f: dict) -> bool:
@@ -175,12 +195,12 @@ def _follow(runs: RunManager, run_id: str):
     while not over:
         over = runs.wait(run_id, 0.5)  # before looking, so that the last steps are not missed
         for p in runs.get(run_id)["personas"]:
-            name = p["persona"]
+            name, who = folder_of(p), p["persona"] + (f" (try {p['try']})" if p["try"] > 1 else "")
             for s in p["steps"][told.get(name, 0):]:
                 target = (s["result"] or {}).get("target") or {}
                 what = {"done": "Said it is done", "give_up": "Gave up", "invalid": "No usable answer from the model"}
                 label = f": {target['label']}" if target.get("label") else ""
-                _say(f"  {name} {s['number']}/{p['step_limit']}  {what.get(s['kind']) or DID.get(s['kind'], s['kind'])}{label}")
+                _say(f"  {who} {s['number']}/{p['step_limit']}  {what.get(s['kind']) or DID.get(s['kind'], s['kind'])}{label}")
             told[name] = len(p["steps"])
 
 
@@ -220,11 +240,21 @@ def _as_json(result: dict) -> str:
 
 def _as_text(result: dict) -> str:
     lines = [""]
+    several = result["tries"] > 1
     for p in result["personas"]:
         outcome = OUTCOMES.get(p["outcome"], "did not finish")
-        lines.append(f"{p['name']} {outcome} ({p['steps']} step{'' if p['steps'] == 1 else 's'}).")
+        which = f", try {p['try']}," if several else ""
+        lines.append(f"{p['name']}{which} {outcome} ({p['steps']} step{'' if p['steps'] == 1 else 's'}).")
+    if several:
+        lines.append("")
+        for name in dict.fromkeys(p["name"] for p in result["personas"]):
+            finished = [p for p in result["personas"] if p["name"] == name and p["outcome"] not in CUT_OFF]
+            lines.append(f"{name} reached the success sign in {sum(p['completed'] for p in finished)} of {_tries(len(finished))}.")
     for f in result["findings"]:
-        lines += ["", f"[{f['label']}] {f['persona']}, step {f['step']}: {f['message']}"]
+        which = f", try {f['try']}" if several else ""
+        lines += ["", f"[{f['label']}] {f['persona']}{which}, step {f['step']}: {f['message']}"]
+        if f.get("seen_in"):
+            lines.append(f"  Seen in {f['seen_in']} of {_tries(f['of_tries'])}")
         if f.get("fix"):
             lines.append(f"  Fix: {f['fix']}")
         lines.append(f"  Picture: {f['screenshot']}")
@@ -238,6 +268,10 @@ def _as_text(result: dict) -> str:
     if result["measured"]:
         lines.append(f"{result['measured']} measured finding{'' if result['measured'] == 1 else 's'}.")
     return "\n".join(map(_plain, lines))
+
+
+def _tries(n: int) -> str:
+    return f"{n} {'try' if n == 1 else 'tries'}"
 
 
 def _say(text: str):

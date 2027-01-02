@@ -40,6 +40,17 @@ Personas only find what they come across. Below the findings, the report lists t
 
 Controls with the same name on a page are counted together ("1 of 3 with this name used"), and links to one address count once for the whole site. What is inside an embedded page is not listed, and a screen that changes without a new address counts as the same page.
 
+### Several tries
+
+A persona rarely does the same thing twice, so one try can miss a problem or meet it by chance. On the start page you choose how often each persona tries the task, from once (the usual) to 5 times. The report then says things like "Seen in 3 of 5 tries" and "Reached the success sign in 2 of 5 tries", and you can replay every try.
+
+For a problem with a button, a link or a field, it also says what happened in the other tries: whether the same control worked, was pressed in vain but too few times to count, or was not used at all.
+
+- More tries cost more. Five tries take five times as long and send up to five times as many requests. The start page shows both before you begin.
+- Five tries are still few. Read the numbers as a hint, not as a rate.
+- Each try gets a fresh browser, but your site keeps what it has saved. If a task can only be done once, such as booking the last table, reset the site between runs or try once.
+- A try that was cut off, because you stopped it or the model did not answer, is not counted.
+
 ### Before and after a fix
 
 Repair your site and press **Run again**. The new report starts with what changed:
@@ -57,7 +68,7 @@ Repair your site and press **Run again**. The new report starts with what change
 
 The last group is there because a persona rarely does the same thing twice. If it takes another way and never meets the broken button, finishing the task proves nothing about that button. "Gone" therefore needs evidence: the same control responded after the same steps, or the same words are now readable.
 
-You can choose which earlier run to compare with. It has to have the same address, task, success sign, model and screen.
+You can choose which earlier run to compare with. It has to have the same address, task, success sign, model and screen. The number of tries may differ. With several tries, a problem is still there if any of the new tries met it, and it is not called gone if the same control had also worked in another try of the same persona before the fix.
 
 ### Send the report to someone
 
@@ -144,7 +155,7 @@ uv run stuckpoint run http://localhost:3000 --task "Book a table for two" --succ
   --json result.json --report report.html
 ```
 
-It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, and `--model gemini-3.5-flash-lite` uses Gemini. `uv run stuckpoint run --help` lists every option.
+It prints who reached the success sign and what was found. `--json` saves the same as JSON, `--report` saves the one-file report. The personas are Nermin and Mert unless you name others with `--persona`, `--tries 3` lets each of them try three times, and `--model gemini-3.5-flash-lite` uses Gemini. `uv run stuckpoint run --help` lists every option.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -154,6 +165,8 @@ It prints who reached the success sign and what was found. `--json` saves the sa
 | 130 | You stopped it with Ctrl+C |
 
 Only findings labelled "Measured" lead to 1. The model's comments, unclear findings and a persona's own mistakes are listed, but they are too often wrong to fail a script. So 0 does not mean that the task was done: look at `completed` in the JSON for that. In the JSON, `counts` marks the findings behind the exit code, `untried` lists the controls that no persona used, which never changes the exit code, and `version` goes up if the format changes.
+
+With several tries, one try that meets a measured problem is enough for 1. In the JSON, `seen_in` and `of_tries` say how often it came up.
 
 The run is kept in `runs/` like any other. Once it has ended, you find it on the screen too.
 

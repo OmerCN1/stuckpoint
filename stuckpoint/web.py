@@ -181,7 +181,7 @@ def create_app(
         if not run:
             return JSONResponse({"error": "This run was not found."}, 404)
         return begin(RunInput(
-            **{k: run[k] for k in ("url", "task", "sign", "provider", "model", "size") if k in run},
+            **{k: run[k] for k in ("url", "task", "sign", "provider", "model", "size", "tries") if k in run},
             personas=tuple(run["chosen"]),
         ))
 
@@ -191,9 +191,9 @@ def create_app(
             return {}
         return JSONResponse({"error": "This run has already ended."}, 409)
 
-    @app.get("/runs/{run_id}/{persona}/{name}")
-    def picture(run_id: str, persona: str, name: str):
-        path = runs.picture(run_id, persona, name)
+    @app.get("/runs/{run_id}/{folder}/{name}")
+    def picture(run_id: str, folder: str, name: str):
+        path = runs.picture(run_id, folder, name)
         return FileResponse(path, media_type="image/png") if path else JSONResponse({}, 404)
 
     app.mount("/", StaticFiles(directory=SCREEN, html=True))

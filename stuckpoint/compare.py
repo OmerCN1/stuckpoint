@@ -2,6 +2,7 @@
 
 A problem that does not come up again is not proof of a fix. The persona may simply have gone another
 way. So "gone" needs something the tool saw in the later run, and everything else is "unproven".
+A persona can have several tries in a run. A problem is still there if any of the later tries met it.
 Works on the saved logs. No model is asked.
 """
 from stuckpoint.keyboard import NOT_PRESSED, REACHED
@@ -23,18 +24,26 @@ def same_input(a: dict, b: dict) -> bool:
     return all(a.get(k) == b.get(k) for k in SAME_INPUT)
 
 
-def comparable(before: dict, after: dict) -> list[tuple[dict, dict]]:
-    """The personas that took part in both runs with the same limits."""
-    earlier = {_id(p): p for p in before["personas"] if p["steps"]}
+def comparable(before: dict, after: dict) -> list[tuple[list[dict], list[dict]]]:
+    """All tries of each persona that took part in both runs with the same limits."""
+    earlier, later = _tries(before), _tries(after)
     return [
-        (earlier[_id(p)], p) for p in after["personas"]
-        if p["steps"] and _id(p) in earlier and _limits(p) == _limits(earlier[_id(p)])
+        (earlier[who], logs) for who, logs in later.items()
+        if who in earlier and _limits(logs[0]) == _limits(earlier[who][0])
     ]
+
+
+def _tries(run: dict) -> dict[str, list[dict]]:
+    found = {}
+    for p in run["personas"]:
+        if p["steps"]:
+            found.setdefault(id_of(p), []).append(p)
+    return found
 
 
 def compare_runs(before: dict, after: dict) -> dict:
     pairs = comparable(before, after)
-    old, new = [a for a, _ in pairs], [b for _, b in pairs]
+    old, new = [log for a, _ in pairs for log in a], [log for _, b in pairs for log in b]
     known, found = _problems(old), _problems(new)
     problems = []
     for key, (log, f) in known.items():
@@ -42,20 +51,18 @@ def compare_runs(before: dict, after: dict) -> dict:
             now_log, now = found[key]
             problems.append(_entry(STILL, now, "", _picture(log, f), _picture(now_log, now), _who(key, new, now_log)))
         else:
-            gone, why, picture = _look_again(log, f, [p for p in new if _kit(p) == _kit(log)])
+            gone, why, picture = _look_again(log, f, [p for p in new if _kit(p) == _kit(log)], old)
             problems.append(_entry(GONE if gone else UNPROVEN, f, why, _picture(log, f), picture, _who(key, old, log)))
     problems += [
         _entry(NEW, f, "", None, _picture(log, f), _who(key, new, log))
         for key, (log, f) in found.items() if key not in known
     ]
     problems += _texts(old, new)
-    compared = {_id(p) for p in new}
-    others = {_id(p): p["persona"] for run in (before, after) for p in run["personas"] if _id(p) not in compared}
+    compared = {id_of(p) for p in new}
+    others = {id_of(p): p["persona"] for run in (before, after) for p in run["personas"] if id_of(p) not in compared}
     return {
         "people": [
-            {"persona": b["persona"], "persona_id": _id(b),
-             "before": {"outcome": a["outcome"], "steps": len(a["steps"])},
-             "after": {"outcome": b["outcome"], "steps": len(b["steps"])}}
+            {"persona": b[0]["persona"], "persona_id": id_of(b[0]), "before": _ending(a), "after": _ending(b)}
             for a, b in pairs
         ],
         "left_out": list(others.values()),
@@ -63,11 +70,27 @@ def compare_runs(before: dict, after: dict) -> dict:
     }
 
 
+def _ending(tries: list[dict]) -> dict:
+    return {
+        "outcome": tries[0]["outcome"], "steps": len(tries[0]["steps"]),
+        "tries": len(tries), "completed": _completed(tries),
+    }
+
+
+def _completed(tries: list[dict]) -> int:
+    return sum(p["outcome"] == "completed" for p in tries)
+
+
 # ---- Which problem is the same one
 
 
-def _id(log: dict) -> str:
+def id_of(log: dict) -> str:
     return log.get("persona_id") or log["persona"].lower()  # older runs only noted the name
+
+
+def folder_of(log: dict) -> str:
+    """Where this try is kept inside its run."""
+    return log.get("folder") or id_of(log)
 
 
 def _kit(log: dict) -> tuple:
@@ -92,11 +115,11 @@ def _name(step: dict) -> str:
     return label if label and not target.get("twins") else f"{label} {target['key']}"
 
 
-def _key(log: dict, f: dict) -> tuple:
+def problem_key(log: dict, f: dict) -> tuple:
     spot = _name(_step(log, f)) if f["kind"] in SPOTS else ""
     if f["kind"] == "page_error":
         return "page_error", _kit(log), page_of(f["url"]), f["errors"][0], spot if f["place"] else ""
-    who = _id(log) if f["kind"] in PERSONAL else ""
+    who = id_of(log) if f["kind"] in PERSONAL else ""
     # Running out of steps can happen on any page and is still the same problem.
     page = "" if f["kind"] == "step_limit" else page_of(f["url"])
     return f["kind"], _kit(log), page, spot, who
@@ -110,7 +133,7 @@ def _problems(logs: list[dict]) -> dict[tuple, tuple[dict, dict]]:
             if f["kind"] in ("comment", "hard_to_read") or f["persona_mistake"]:
                 continue
             for one in _each_error(f) if f["kind"] == "page_error" else [f]:
-                found.setdefault(_key(log, one), (log, one))
+                found.setdefault(problem_key(log, one), (log, one))
     return found
 
 
@@ -123,29 +146,39 @@ def _each_error(f: dict) -> list[dict]:
 
 
 def _who(key: tuple, logs: list[dict], first: dict) -> list[str]:
-    return [log["persona"] for log in logs if log is first or key in _problems([log])]
+    return list(dict.fromkeys(log["persona"] for log in logs if log is first or key in _problems([log])))
 
 
 # ---- What the later run says about an earlier problem
 
 
-def _look_again(log: dict, f: dict, later: list[dict]) -> tuple[bool, str, dict | None]:
-    kind = f["kind"]
-    if kind in PERSONAL:
-        return _fared_better(log, f, later)
-    if kind == "out_of_reach":
+def _look_again(log: dict, f: dict, later: list[dict], earlier: list[dict]) -> tuple[bool, str, dict | None]:
+    if f["kind"] in PERSONAL:
+        return _fared_better(log, f, later, earlier)
+    gone, why, picture = _evidence(log, f, later)
+    other_tries = [p for p in earlier if id_of(p) == id_of(log) and p is not log]
+    if gone and any(_evidence(log, f, [p])[0] for p in other_tries):
+        return False, why + " But it was also fine in another try of the earlier run, so it may come and go.", picture
+    return gone, why, picture
+
+
+def _evidence(log: dict, f: dict, later: list[dict]) -> tuple[bool, str, dict | None]:
+    if f["kind"] == "out_of_reach":
         name = _name(_step(log, f))
         for p, s in _uses(later, f, name, None):
             if s["result"].get("reach") == REACHED:
                 return True, "This time the keyboard got to it.", _picture_of(p, s)
         return False, "Nobody tried to get to it with the keyboard this time.", None
-    if kind == "page_error" and not f["place"]:
+    if f["kind"] == "page_error" and not f["place"]:
         return _opened_again(f, later)
     return _used_again(log, f, later)
 
 
-def _fared_better(log: dict, f: dict, later: list[dict]) -> tuple[bool, str, dict | None]:
-    now = next(p for p in later if _id(p) == _id(log))
+def _fared_better(log: dict, f: dict, later: list[dict], earlier: list[dict]) -> tuple[bool, str, dict | None]:
+    tries, then = ([p for p in logs if id_of(p) == id_of(log)] for logs in (later, earlier))
+    if len(tries) > 1 or len(then) > 1:
+        return _fared_better_often(log, f, tries, then)
+    (now,) = tries
     steps = len(now["steps"])
     how = f"This time {now['persona']} {OUTCOMES.get(now['outcome'], 'stopped')} after {steps} step{'' if steps == 1 else 's'}."
     if now["outcome"] != "completed":
@@ -156,6 +189,19 @@ def _fared_better(log: dict, f: dict, later: list[dict]) -> tuple[bool, str, dic
             return False, how + (f" The field was filled in {fills} times." if fills else " The field was not used."), None
         how += " The field was filled in once."
     return True, how, _picture_of(now, None)
+
+
+def _fared_better_often(log: dict, f: dict, now: list[dict], then: list[dict]) -> tuple[bool, str, dict | None]:
+    """Luck alone can end well. So no try may fail now, and the problem must have been common before."""
+    met = sum(problem_key(log, f) in _problems([p]) for p in then)
+    how = f"This came up in {met} of {len(then)} tries before. This time {log['persona']} {OUTCOMES['completed']} in {_completed(now)} of {len(now)}."
+    if _completed(now) < len(now):
+        return False, how, None
+    if f["kind"] == "refilled" and any(len(_uses([p], f, _name(_step(log, f)), "type")) != 1 for p in now):
+        return False, how + " But the field was not filled in exactly once each time.", None
+    if len(now) < len(then) or 2 * met < len(then):
+        return False, how + " That is too few tries to rule out luck.", None
+    return True, how, _picture_of(now[0], None)
 
 
 def _opened_again(f: dict, later: list[dict]) -> tuple[bool, str, dict | None]:
@@ -197,6 +243,12 @@ def _used_again(log: dict, f: dict, later: list[dict]) -> tuple[bool, str, dict 
     return False, f"It was used again and {better}, but the steps before it were different. The problem may still be there the other way.", None
 
 
+def uses_of_spot(log: dict, f: dict, logs: list[dict]) -> list[tuple[dict, dict]]:
+    """The steps in these logs that used the control this finding is about."""
+    step = _step(log, f)
+    return _uses(logs, f, _name(step), None if f["kind"] == "out_of_reach" else step["kind"])
+
+
 def _uses(logs: list[dict], f: dict, name: str, kind: str | None) -> list[tuple[dict, dict]]:
     """The steps that used this control. With no kind given, attempts that never got there count too."""
     return [
@@ -225,7 +277,7 @@ def _done_until(log: dict, step: dict, name: str) -> set[tuple]:
 def _first_in_each_state(uses: list[tuple[dict, dict]], name: str) -> list[tuple[dict, dict]]:
     first = {}
     for p, s in uses:
-        first.setdefault((_id(p), frozenset(_done_until(p, s, name))), (p, s))
+        first.setdefault((folder_of(p), frozenset(_done_until(p, s, name))), (p, s))
     return list(first.values())
 
 
@@ -270,7 +322,8 @@ def _texts(old: list[dict], new: list[dict]) -> list[dict]:
                 p, (number, *spot) = fine_now[first]
                 after = _picture_of(p, p["steps"][number - 1], spot=spot)
             logs = then if status in (GONE, UNPROVEN) else now
-            entries.append(_entry(status, f, why, before, after, [p["persona"] for p in logs if set(keys) & _hard([p]).keys()]))
+            entries.append(_entry(status, f, why, before, after, list(dict.fromkeys(
+                p["persona"] for p in logs if set(keys) & _hard([p]).keys()))))
     return entries
 
 
@@ -309,7 +362,8 @@ def _picture_of(log: dict, step: dict | None, later: int = 0, spot: list[int] | 
     """The screen at a step, or `later` steps after it. Without a step, the last screen."""
     at = step["number"] - 1 + later if step else len(log["steps"])
     name = log["steps"][at]["screenshot"] if at < len(log["steps"]) else "final.png"
-    return {"persona": log["persona"], "persona_id": _id(log), "viewport": log.get("viewport"), "screenshot": name, "spot": spot}
+    return {"persona": log["persona"], "persona_id": id_of(log), "folder": folder_of(log),
+            "viewport": log.get("viewport"), "screenshot": name, "spot": spot}
 
 
 def _entry(status: str, f: dict, why: str, before: dict | None, after: dict | None, who: list[str]) -> dict:
