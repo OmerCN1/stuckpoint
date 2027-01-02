@@ -36,3 +36,17 @@ jobs:
       # Recorded model answers are used, so no model or API key is needed.
       - name: Run the tests
         run: uv run --locked pytest
+
+  package:
+    name: Installed package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build it
+        run: uv build
+      - name: Install it and start it like a user
+        run: .github/try-package.sh dist/*.whl
